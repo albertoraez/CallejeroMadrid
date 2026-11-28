@@ -962,7 +962,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.1.14";
+const APPVER="0.1.15";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -1310,7 +1310,7 @@ function driveStep(){const s=session,D=s.drive;s.answered=false;
         D.st=ex.length?{A:cnB(ex[0]),h:drExitH(ex[0]),P:[ex[0].x,ex[0].y],prev:'Has llegado a <b>'+esc(pz.n)+'</b> y sales por <b>'+esc(cnB(ex[0]).n)+'</b>.'}:cont;}}
     else{const ns=drAfterTurn(ins.c);D.st=ns||{A:B,h:drExitH(ins.c),P:[ins.c.x,ins.c.y],prev:''};}
     $("st-left").textContent="Aciertos "+s.ok+"/"+s.done+(s.streak>=3?" · racha "+s.streak+" 🔥":"");};
-  if(DR.ans==="write"){writeQ(right,v=>gradeWritten(v,ins.B,"s"),r=>after(r===2),{ph:"Nombre de la vía"});}
+  if(DR.ans==="write"){writeQ(right,v=>gradeWritten(v,ins.B,"s"),r=>after(r>=1),{ph:"Nombre de la vía"}); /* escribiendo, un «casi» también vale */}
   else{const ex=new Set([right,st.A.n]);const ds=[];
     for(const p of plan)if(!ex.has(p.B.n)){ds.push(p.B.n);ex.add(p.B.n);}
     for(const j of drAhead(st))for(const c of j.cs){const n=cnB(c).n;if(ds.length<3&&!ex.has(n)){ds.push(n);ex.add(n);}}
