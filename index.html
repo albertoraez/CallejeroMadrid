@@ -960,7 +960,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.1.12";
+const APPVER="0.1.13";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -1253,7 +1253,7 @@ function drAhead(st){const [hx,hy]=drDir(st.h),J=[];
 /* plaza por delante en la misma vía (para «sigue recto hasta la siguiente plaza») */
 function drPlaza(st){const [hx,hy]=drDir(st.h);let best=null;
   for(const o of S){if(!/^(Plaza|Glorieta)/.test(o.n)||!drIn(o))continue;const d=(o.c[0]-st.P[0])*hx+(o.c[1]-st.P[1])*hy,lat=Math.abs(-(o.c[0]-st.P[0])*hy+(o.c[1]-st.P[1])*hx);
-    if(d<30||d>900||lat>90||!touches(st.A,o,20))continue;if(!best||d<best.d)best={o,d};}
+    if(o===st.A||o.n===st.A.n||d<30||d>900||lat>90||!touches(st.A,o,20))continue;if(!best||d<best.d)best={o,d};}
   return best;}
 const ORD=["siguiente","segunda","tercera"];
 function drPlan(st){const J=drAhead(st),opts=[];
@@ -1266,8 +1266,15 @@ function drPlan(st){const J=drAhead(st),opts=[];
       n++;if(n>=2)break;}}
   const pz=drPlaza(st);if(pz)opts.push({txt:'Sigue <span class="k">recto hasta la siguiente plaza</span>',B:pz.o,plaza:true,w:.6,d:pz.d});
   return opts;}
-function drNewStart(near){let L=drStarts();if(near)L=L.map(c=>[Math.hypot(c.f[0]-near[0],c.f[1]-near[1]),c]).sort((a,b)=>a[0]-b[0]).slice(0,12).map(x=>x[1]);
-  for(let t=0;t<40;t++){const c=L[Math.floor(Math.random()*L.length)];const st={A:cnA(c),h:c.h,P:c.f};if(drPlan(st).length)return st;}return null;}
+const isPlz=o=>/^(Plaza|Glorieta|Plazuela|Puerta)/.test(o.n);
+/* estado tras hacer el giro c (vienes por A y giras a B); si B es una plaza, sales de ella por una de sus calles */
+function drAfterTurn(c){const A=cnA(c),B=cnB(c),side=c.k===1?"a la izquierda":c.k===2?"a la derecha":"recto";
+  let st={A:B,h:drExitH(c),P:[c.x,c.y]},prev='Vienes por <b>'+esc(A.n)+'</b> y giras '+side+' a <b>'+esc(B.n)+'</b>';
+  if(isPlz(B)){const ex=shuffle(CN.filter(d=>d.a==="s"+B.i&&drLegal(d)&&!isPlz(cnB(d))&&cnB(d).n!==A.n));if(!ex.length)return null;const d=ex[0];
+    st={A:cnB(d),h:drExitH(d),P:[d.x,d.y]};prev+=' y sales de la plaza por <b>'+esc(cnB(d).n)+'</b>';}
+  st.prev=prev+'.';return st;}
+function drNewStart(near){let L=drStarts();if(near)L=L.map(c=>[Math.hypot(c.x-near[0],c.y-near[1]),c]).sort((a,b)=>a[0]-b[0]).slice(0,12).map(x=>x[1]);
+  for(let t=0;t<40;t++){const c=L[Math.floor(Math.random()*L.length)];if(!c||isPlz(cnA(c)))continue;const st=drAfterTurn(c);if(st&&drPlan(st).length)return st;}return null;}
 function startDrive(){if(!CN.length){loadCN().then(startDrive);return;}const st=drNewStart();if(!st)return;
   session={practice:true,drive:{st,trail:[],n:0,max:DR.n},rev:[],learn:[],news:[],n:0,sinceNew:0,cur:null,answered:false,done:0,ok:0,total:DR.n||"∞"};refreshKnown();show("study");driveStep();}
 function driveStep(){const s=session,D=s.drive;s.answered=false;
@@ -1276,7 +1283,7 @@ function driveStep(){const s=session,D=s.drive;s.answered=false;
   if(!plan.length){const ns=drNewStart(st.P)||drNewStart();if(!ns){driveEnd();return;}D.st=st=ns;plan=drPlan(st);restart="No hay más giros permitidos por aquí sin salir de la zona: <b>empiezas de nuevo</b>. ";}
   let tot=plan.reduce((a,b)=>a+b.w,0),r=Math.random()*tot,ins=plan[0];for(const p of plan){if(r<p.w){ins=p;break;}r-=p.w;}
   D.n++;$("st-tag").textContent="Conducción · "+D.n+(D.max?"/"+D.max:"");$("st-tag").className="tag";$("st-left").textContent=s.done?("Aciertos "+s.ok+"/"+s.done):"";
-  $("prompt").innerHTML=(restart?'<div class="extra">'+restart+'</div>':'')+'<div class="extra">Vas por <b>'+esc(st.A.n)+'</b> hacia el <b>'+DIRN[st.h]+'</b>.</div><div class="q">'+ins.txt+': ¿<span class="k">cómo se llama</span>?</div>';
+  $("prompt").innerHTML=(restart?'<div class="extra">'+restart+'</div>':'')+'<div class="extra">'+(st.prev?st.prev+' ':'')+'Ahora vas por <b>'+esc(st.A.n)+'</b> hacia el <b>'+DIRN[st.h]+'</b>.</div><div class="q">'+ins.txt+': ¿<span class="k">cómo se llama</span>?</div>';
   /* mapa */
   mapS.hl=D.trail.slice(-4).map(o=>({s:o,color:"#9ca3af",w:2})).concat([{s:st.A,color:COL.target,w:2.4}]);mapS.labels=[];mapS.showNames=false;mapS.pins=[];
   const [hx,hy]=drDir(st.h),car=[[st.P[0]-hx*25,st.P[1]-hy*25],[st.P[0]+hx*45,st.P[1]+hy*45]];
@@ -1293,8 +1300,13 @@ function driveStep(){const s=session,D=s.drive;s.answered=false;
     $("prompt").insertAdjacentHTML("beforeend",'<div class="extra">'+(ok?"✓ ":"✗ ")+'Era <b>'+esc(B.n)+'</b>'+(ins.d?' (a unos '+Math.round(ins.d/10)*10+' m)':'')+'.</div>');
     /* avanzar */
     D.trail.push(st.A);
-    if(ins.plaza){const pz=ins.B;D.st={A:st.A,h:st.h,P:[pz.c[0]+hx*30,pz.c[1]+hy*30]};}
-    else{const c=ins.c;D.st={A:B,h:drExitH(c),P:[c.x,c.y]};}
+    if(ins.plaza){const pz=ins.B;
+      /* pasada la plaza: sigues por la misma vía si continúa; si no, sales de la plaza por otra calle */
+      const cont={A:st.A,h:st.h,P:[pz.c[0]+hx*30,pz.c[1]+hy*30],prev:'Has llegado a <b>'+esc(pz.n)+'</b> y sigues recto por <b>'+esc(st.A.n)+'</b>.'};
+      if(drPlan(cont).length)D.st=cont;
+      else{const ex=shuffle(CN.filter(d=>d.a==="s"+pz.i&&drLegal(d)&&!isPlz(cnB(d))&&cnB(d).n!==st.A.n));
+        D.st=ex.length?{A:cnB(ex[0]),h:drExitH(ex[0]),P:[ex[0].x,ex[0].y],prev:'Has llegado a <b>'+esc(pz.n)+'</b> y sales por <b>'+esc(cnB(ex[0]).n)+'</b>.'}:cont;}}
+    else{const ns=drAfterTurn(ins.c);D.st=ns||{A:B,h:drExitH(ins.c),P:[ins.c.x,ins.c.y],prev:''};}
     $("st-left").textContent="Aciertos "+s.ok+"/"+s.done+(s.streak>=3?" · racha "+s.streak+" 🔥":"");};
   if(DR.ans==="write"){writeQ(right,v=>gradeWritten(v,ins.B,"s"),r=>after(r===2),{ph:"Nombre de la vía"});}
   else{const ex=new Set([right,st.A.n]);const ds=[];
