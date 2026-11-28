@@ -753,7 +753,9 @@ class MapView{
     this.drawBase(c,d,k);
     if(this.sat)this.drawSat(c,d,k);
     c.setTransform(k*d,0,0,k*d,(this.W/2-this.cx*k)*d,(this.H/2+this.cy*k)*d);c.lineJoin="round";
-    for(const h of this.hl){c.globalAlpha=h.alpha||1;c.fillStyle=h.color;c.strokeStyle=h.color;c.lineWidth=(h.w||4.5)/k;c.fill(h.s.P);c.stroke(h.s.P);}c.globalAlpha=1;
+    /* con satélite: relleno translúcido y borde marcado, para ver la calle debajo */
+    for(const h of this.hl){if(this.sat){c.globalAlpha=(h.alpha||1)*.38;c.fillStyle=h.color;c.fill(h.s.P);c.globalAlpha=h.alpha||1;c.strokeStyle=h.color;c.lineWidth=2.2/k;c.stroke(h.s.P);}
+      else{c.globalAlpha=h.alpha||1;c.fillStyle=h.color;c.strokeStyle=h.color;c.lineWidth=(h.w||4.5)/k;c.fill(h.s.P);c.stroke(h.s.P);}}c.globalAlpha=1;
     if(this.route){c.save();c.globalAlpha=1;c.strokeStyle=this.route.color;c.lineWidth=5/k;c.strokeStyle=COL.halo;c.setLineDash([]);c.stroke(this.route.P);c.strokeStyle=this.route.color;c.lineWidth=3/k;c.lineCap="round";c.lineJoin="round";c.setLineDash(this.route.dash?[10/k,8/k]:[]);c.stroke(this.route.P);c.restore();}
     if(this.showAdm){c.save();c.lineJoin="round";
       const L=k>=ADMK?ADMB:ADMD;c.globalAlpha=this.sat?.3:(k>=ADMK?.26:.2);for(const o of L){c.fillStyle=o.col;c.fill(o.P);}c.globalAlpha=1;c.strokeStyle=COL.adm;
@@ -948,7 +950,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.1.10";
+const APPVER="0.1.11";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
