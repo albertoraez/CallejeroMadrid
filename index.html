@@ -962,7 +962,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.1.17";
+const APPVER="0.1.18";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -1288,9 +1288,7 @@ function drPastPlaza(st,pz){const [hx,hy]=drDir(st.h);
   return ex[0]||any.find(x=>!drStuck(x))||any[0]||cont;}
 /* sin ninguna salida legal por delante (ni dentro ni fuera de la zona) */
 function drStuck(st){return !drAheadAny(st,1500).length&&!drPlazaAny(st);}
-function drPlazaAny(st){const [hx,hy]=drDir(st.h);
-  for(const o of S){if(!isPlz(o)||o===st.A||o.n===st.A.n)continue;const d=(o.c[0]-st.P[0])*hx+(o.c[1]-st.P[1])*hy,lat=Math.abs(-(o.c[0]-st.P[0])*hy+(o.c[1]-st.P[1])*hx);
-    if(d<30||d>900||lat>90)continue;if(touches(st.A,o,20)&&drFrom(o).some(drLegalAny))return true;}return false;}
+function drPlazaAny(st){for(const o of S){if(!isPlz(o)||o===st.A||o.n===st.A.n||!touches(st.A,o,20))continue;const ax=drAxisIn(o,st);if(ax&&ax.d<=900&&drFrom(o).some(drLegalAny))return true;}return false;}
 function drStarts(){return drAll().filter(c=>drLegal(c)&&(c.k===1||c.k===2));}
 function drExitH(c){if(c.e!=null)return c.e;const P=c.p||[];if(P.length<2)return c.h;const E=P[P.length-1];let Q=P[0];for(let i=P.length-2;i>=0;i--){if(Math.hypot(E[0]-P[i][0],E[1]-P[i][1])>=30){Q=P[i];break;}}
   const a=Math.atan2(E[0]-Q[0],E[1]-Q[1])*180/Math.PI;return ((Math.round(a/45)%8)+8)%8;}
@@ -1300,9 +1298,31 @@ function drAhead(st){const [hx,hy]=drDir(st.h),J=[];
     if(d<8||d>1500||lat>80)continue;let j=J.find(j=>Math.hypot(j.x-c.x,j.y-c.y)<25);if(!j){j={x:c.x,y:c.y,d,cs:[]};J.push(j);}j.cs.push(c);}
   J.sort((a,b)=>a.d-b.d);return J;}
 /* plaza por delante en la misma vía (para «sigue recto hasta la siguiente plaza») */
-function drPlaza(st){const [hx,hy]=drDir(st.h);let best=null;
-  for(const o of S){if(!/^(Plaza|Glorieta)/.test(o.n)||!drIn(o))continue;const d=(o.c[0]-st.P[0])*hx+(o.c[1]-st.P[1])*hy,lat=Math.abs(-(o.c[0]-st.P[0])*hy+(o.c[1]-st.P[1])*hx);
-    if(o===st.A||o.n===st.A.n||d<30||d>900||lat>90||!touches(st.A,o,20))continue;if(!best||d<best.d)best={o,d};}
+/* plaza en la que desembocas siguiendo recto: el eje de tu calle tiene que meterse dentro de la plaza (no vale una plaza a un lado) */
+function drAxisIn(o,st){const [hx,hy]=drDir(st.h),T=[];
+  for(const R of o.R){const n=R.length/2;for(let i=0;i<n;i++){const j=(i+1)%n,ax=R[2*i]-st.P[0],ay=R[2*i+1]-st.P[1],bx=R[2*j]-st.P[0],by=R[2*j+1]-st.P[1];
+    const la=-ax*hy+ay*hx,lb=-bx*hy+by*hx;if((la>0)===(lb>0))continue;const f=la/(la-lb);T.push((ax+(bx-ax)*f)*hx+(ay+(by-ay)*f)*hy);}}
+  T.sort((a,b)=>a-b);let best=null;
+  for(let i=0;i+1<T.length;i+=2){const t0=T[i],t1=T[i+1];if(t1<25||t1-Math.max(t0,0)<15)continue;best={d:Math.max(t0,0),len:t1-Math.max(t0,0)};break;}
+  return best;}
+function drAxisEnd(st){if(st._end!=null)return st._end;const [hx,hy]=drDir(st.h);let m=0;
+  for(const R of st.A.R)for(let i=0;i<R.length;i+=2){const ax=R[i]-st.P[0],ay=R[i+1]-st.P[1],t=ax*hx+ay*hy,l=Math.abs(-ax*hy+ay*hx);if(l<60&&t>m)m=t;}
+  return st._end=m;}
+function drLatRange(o,st,t0,t1){const [hx,hy]=drDir(st.h);let mn=1e9,mx=-1e9;
+  for(const R of o.R){const n=R.length/2;for(let i=0;i<n;i++){const j=(i+1)%n;for(const f of [0,.25,.5,.75]){const x=R[2*i]+(R[2*j]-R[2*i])*f-st.P[0],y=R[2*i+1]+(R[2*j+1]-R[2*i+1])*f-st.P[1],t=x*hx+y*hy;
+    if(t<t0||t>t1)continue;const l=-x*hy+y*hx;if(Math.abs(l)>120)continue;mn=Math.min(mn,l);mx=Math.max(mx,l);}}}
+  return [mn,mx];}
+function drCovers(o,st,d){const A=drLatRange(st.A,st,d-50,d-3),Pz=drLatRange(o,st,d-5,d+40);if(A[0]>A[1])return true;
+  return Pz[0]<=A[0]+4&&Pz[1]>=A[1]-4;}
+function drPlaza(st){let best=null;
+  for(const o of S){if(!/^(Plaza|Glorieta)/.test(o.n)||!drIn(o))continue;if(o===st.A||o.n===st.A.n||!touches(st.A,o,20))continue;
+    const ax=drAxisIn(o,st);if(!ax||ax.d>900)continue;
+    /* la calle tiene que acabar en la plaza (si sigue más allá, la plaza queda a un lado o la cruzas: no es «hasta la plaza») */
+    if(drAxisEnd(st)>ax.d+ax.len+30)continue;
+    /* y la plaza tiene que ocupar todo el ancho de tu calle donde llegas (en un paseo ancho, una plaza a un lado no cuenta) */
+    if(!drCovers(o,st,ax.d))continue;
+    /* tiene que haber algo de calle antes: si ya estás pegado a la plaza no es «hasta la siguiente» */
+    if(ax.d<20)continue;if(!best||ax.d<best.d)best={o,d:ax.d+ax.len/2};}
   return best;}
 const ORD=["siguiente","segunda","tercera"];
 function drPlan(st,shallow){const J=drAhead(st),opts=[];
