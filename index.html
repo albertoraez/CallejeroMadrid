@@ -152,7 +152,9 @@ h2{font-family:var(--f-display);font-weight:600;font-size:20px;margin:0;letter-s
 .k{background:var(--accent-soft);color:var(--accent);padding:0 5px;border-radius:5px;font-weight:800;white-space:nowrap}
 #prompt .extra{font-size:15px;line-height:1.45}
 .placa{align-self:flex-start;max-width:100%;font-family:var(--f-display);font-weight:700;font-size:25px;line-height:1.08;color:var(--accent);background:var(--surface);border:2px solid var(--accent);border-radius:6px;padding:5px 12px 6px;box-shadow:inset 0 0 0 2px var(--surface),inset 0 0 0 3px var(--accent);text-wrap:balance}
-#prompt .extra{font-size:13.5px;color:var(--muted)}
+#prompt .extra{font-size:15.5px;line-height:1.45;color:var(--muted)}
+#prompt .ctx{font-size:19px;line-height:1.45;color:var(--ink);margin-bottom:6px}
+#prompt .ctx b{color:var(--accent)}
 .mapwrap{flex:1;min-height:0;position:relative;background:var(--map-bg)}
 canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
 .svbtn{position:absolute;left:10px;bottom:10px;width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--surface);display:flex;align-items:center;justify-content:center}
@@ -960,7 +962,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.1.13";
+const APPVER="0.1.14";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -1283,7 +1285,7 @@ function driveStep(){const s=session,D=s.drive;s.answered=false;
   if(!plan.length){const ns=drNewStart(st.P)||drNewStart();if(!ns){driveEnd();return;}D.st=st=ns;plan=drPlan(st);restart="No hay más giros permitidos por aquí sin salir de la zona: <b>empiezas de nuevo</b>. ";}
   let tot=plan.reduce((a,b)=>a+b.w,0),r=Math.random()*tot,ins=plan[0];for(const p of plan){if(r<p.w){ins=p;break;}r-=p.w;}
   D.n++;$("st-tag").textContent="Conducción · "+D.n+(D.max?"/"+D.max:"");$("st-tag").className="tag";$("st-left").textContent=s.done?("Aciertos "+s.ok+"/"+s.done):"";
-  $("prompt").innerHTML=(restart?'<div class="extra">'+restart+'</div>':'')+'<div class="extra">'+(st.prev?st.prev+' ':'')+'Ahora vas por <b>'+esc(st.A.n)+'</b> hacia el <b>'+DIRN[st.h]+'</b>.</div><div class="q">'+ins.txt+': ¿<span class="k">cómo se llama</span>?</div>';
+  $("prompt").innerHTML=(restart?'<div class="extra">'+restart+'</div>':'')+'<div class="ctx">'+(st.prev?st.prev+' ':'')+'Ahora vas por <b>'+esc(st.A.n)+'</b> hacia el <b>'+DIRN[st.h]+'</b>.</div><div class="q">'+ins.txt+': ¿<span class="k">cómo se llama</span>?</div>';
   /* mapa */
   mapS.hl=D.trail.slice(-4).map(o=>({s:o,color:"#9ca3af",w:2})).concat([{s:st.A,color:COL.target,w:2.4}]);mapS.labels=[];mapS.showNames=false;mapS.pins=[];
   const [hx,hy]=drDir(st.h),car=[[st.P[0]-hx*25,st.P[1]-hy*25],[st.P[0]+hx*45,st.P[1]+hy*45]];
