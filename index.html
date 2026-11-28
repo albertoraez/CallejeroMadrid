@@ -409,6 +409,16 @@ textarea{width:100%;min-height:90px;font:12px/1.3 ui-monospace,Menlo,monospace;b
         <p class="note" id="pr-info"></p>
         <button class="btn primary block" id="pr-go">Empezar práctica</button>
       </div>
+      <div class="card">
+        <h2>Modo conducción</h2>
+        <p class="note">Empiezas en una calle de la zona elegida arriba y te voy dando indicaciones («la siguiente a la derecha», «la segunda a la izquierda», «sigue recto hasta la siguiente plaza»…). Tienes que decir cómo se llama. Solo cuentan los giros permitidos y nunca sales de la zona.</p>
+        <div class="chips" id="dr-map" style="padding:0"></div>
+        <div class="chips" id="dr-ans" style="padding:0"></div>
+        <h2>Indicaciones</h2>
+        <div class="chips" id="dr-n" style="padding:0"></div>
+        <p class="note" id="dr-info"></p>
+        <button class="btn primary block" id="dr-go">Empezar a conducir</button>
+      </div>
     </div>
   </section>
 
@@ -950,7 +960,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.1.11";
+const APPVER="0.1.12";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -1087,7 +1097,7 @@ async function startSession(){
   session={rev,learn,news:nextNew(newBudget()),cnews:nextConn(connBudget()),cq:[],n:0,sinceNew:9,cur:null,answered:false,done:0,studyEnd:Date.now()+(ST.meta.min||20)*6e4};
   refreshKnown();show("study");nextCard();
 }
-function remaining(){const s=session;return s.rev.length+s.learn.length+s.news.length*3+(s.cnews?s.cnews.length*2:0);}
+function remaining(){const s=session;if(s.drive)return s.drive.max?Math.max(0,s.drive.max-s.drive.n):"∞";return s.rev.length+s.learn.length+s.news.length*3+(s.cnews?s.cnews.length*2:0);}
 /* espaciado: la misma vía o hito no vuelve hasta pasadas al menos 4 tarjetas de otras cosas */
 const itemOfKey=k=>k[0]==="q"?k:k[0]==="j"?(()=>{const c=CNI.get(+k.slice(1,-1));return c?c.a:k;})():k.slice(0,-1);
 const isRecent=k=>(session.recent||[]).includes(itemOfKey(k));
@@ -1150,6 +1160,7 @@ function pick(){const s=session;s.n++;
     const r=ks.size>=4?(groupRoute(ks,3,true)||groupRoute(ks,3)):null;if(r)return{type:"groute",r};}
   return null;}
 function nextCard(){
+  if(session&&session.drive){driveStep();return;}
   const s=session;if(s.deadline&&Date.now()>s.deadline){s.rev=[];s.learn=[];}
   /* estudio diario: pasado el tiempo elegido no entra nada nuevo; se cierran las que están a medias y los repasos quedan para mañana */
   if(s.studyEnd&&Date.now()>s.studyEnd&&!s.overtime){s.news=[];s.cnews=[];s.cq=[];s.rev=[];s.timeUp=true;}
@@ -1200,7 +1211,8 @@ function renderPrac(){if(PR.types.includes("rp")&&!EX.length)loadEX();if(!CN.len
   $("pr-rlen-box").style.display=PR.types.includes("rt")?"flex":"none";
   $("pr-seen").classList.toggle("on",PR.seen);$("pr-fails").classList.toggle("on",PR.fails);
   const n=prPool().length;$("pr-info").textContent=n?n.toLocaleString("es-ES")+" preguntas posibles con estos filtros.":(PR.seen?"No hay preguntas: aún no has visto nada de estos distritos. Quita «Solo lo que ya he visto» para practicar con todo.":"Elige al menos un tipo y una zona.");
-  $("pr-go").disabled=!n;}
+  $("pr-go").disabled=!n;renderDriveCfg();}
+$("dr-go").onclick=startDrive;
 $("pr-seen").onclick=()=>{PR.seen=!PR.seen;lsSet("prac",PR);renderPrac();};
 $("pr-fails").onclick=()=>{PR.fails=!PR.fails;lsSet("prac",PR);renderPrac();};
 $("pr-all").onclick=()=>{if(PR.zm==="b")PR.bars=BG.map((_,i)=>i);else PR.zones=G.map((_,i)=>i);lsSet("prac",PR);renderPrac();};
@@ -1217,6 +1229,88 @@ $("pr-go").onclick=()=>{const timed=PR.n==="t";let pool=shuffle(prPool());
   const keys=pool.slice(0,timed?400:PR.n);if(!keys.length)return;
   session={practice:true,rev:keys,learn:[],news:[],n:0,sinceNew:0,cur:null,answered:false,done:0,ok:0,total:timed?"∞":keys.length,deadline:timed?Date.now()+60000:0};refreshKnown();show("study");nextCard();
   if(timed){clearInterval(window._tmr);window._tmr=setInterval(()=>{if(!session||!session.deadline){clearInterval(window._tmr);return;}const l=Math.max(0,Math.ceil((session.deadline-Date.now())/1000));$("st-left").textContent="⏱ "+l+" s";if(!l){clearInterval(window._tmr);}},250);}};
+/* ---------- modo conducción ---------- */
+const DR=Object.assign({map:1,ans:"opt",n:20},lsGet("drive")||{});
+function renderDriveCfg(){
+  const mk=(box,list,isOn,set)=>{const e=$(box);e.innerHTML="";list.forEach(([v,l])=>{const b=document.createElement("button");b.className="chip"+(isOn(v)?" on":"");b.textContent=l;b.onclick=()=>{set(v);lsSet("drive",DR);renderDriveCfg();};e.appendChild(b);});};
+  mk("dr-map",[[1,"Con mapa"],[0,"Sin mapa"]],v=>DR.map===v,v=>DR.map=v);
+  mk("dr-ans",[["opt","Eligiendo"],["write","Escribiendo"]],v=>DR.ans===v,v=>DR.ans=v);
+  mk("dr-n",[[10,"10"],[20,"20"],[30,"30"],[0,"Sin límite (hasta fallar)"]],v=>DR.n===v,v=>DR.n=v);
+  const n=CN.length?drStarts().length:0;$("dr-info").textContent=!CN.length?"Cargando conexiones…":n?"":"No hay calles con giros en la zona elegida (o aún no has visto ninguna: quita «Solo lo que ya he visto»).";
+  $("dr-go").disabled=!n;}
+const drIn=o=>!!o&&prIn(o)&&(!PR.seen||introduced(o));
+const n8=(a,b)=>Math.min((a-b+8)%8,(b-a+8)%8)<=1;
+const drDir=h=>[Math.sin(h*Math.PI/4),Math.cos(h*Math.PI/4)];
+function drLegal(c){if(c.s!==0||c.a[0]!=="s"||c.k===4||hwConn(c))return false;const A=cnA(c),B=cnB(c);return !!(A&&B&&A.n!==B.n&&drIn(A)&&drIn(B));}
+function drStarts(){return CN.filter(c=>drLegal(c)&&(c.k===1||c.k===2));}
+function drExitH(c){if(c.e!=null)return c.e;const P=c.p||[];if(P.length<2)return c.h;const E=P[P.length-1];let Q=P[0];for(let i=P.length-2;i>=0;i--){if(Math.hypot(E[0]-P[i][0],E[1]-P[i][1])>=30){Q=P[i];break;}}
+  const a=Math.atan2(E[0]-Q[0],E[1]-Q[1])*180/Math.PI;return ((Math.round(a/45)%8)+8)%8;}
+/* cruces que vienen por delante en la vía actual (en el sentido en que vas), con sus giros permitidos */
+function drAhead(st){const [hx,hy]=drDir(st.h),J=[];
+  for(const c of CN){if(c.a!=="s"+st.A.i||!drLegal(c)||c.h==null||!n8(c.h,st.h))continue;const d=(c.x-st.P[0])*hx+(c.y-st.P[1])*hy,lat=Math.abs(-(c.x-st.P[0])*hy+(c.y-st.P[1])*hx);
+    if(d<8||d>1500||lat>80)continue;let j=J.find(j=>Math.hypot(j.x-c.x,j.y-c.y)<25);if(!j){j={x:c.x,y:c.y,d,cs:[]};J.push(j);}j.cs.push(c);}
+  J.sort((a,b)=>a.d-b.d);return J;}
+/* plaza por delante en la misma vía (para «sigue recto hasta la siguiente plaza») */
+function drPlaza(st){const [hx,hy]=drDir(st.h);let best=null;
+  for(const o of S){if(!/^(Plaza|Glorieta)/.test(o.n)||!drIn(o))continue;const d=(o.c[0]-st.P[0])*hx+(o.c[1]-st.P[1])*hy,lat=Math.abs(-(o.c[0]-st.P[0])*hy+(o.c[1]-st.P[1])*hx);
+    if(d<30||d>900||lat>90||!touches(st.A,o,20))continue;if(!best||d<best.d)best={o,d};}
+  return best;}
+const ORD=["siguiente","segunda","tercera"];
+function drPlan(st){const J=drAhead(st),opts=[];
+  for(const side of [2,1]){let n=0;const seen=new Set();
+    for(const j of J){const cs=j.cs.filter(c=>c.k===side&&!seen.has(cnB(c).n));if(!cs.length)continue;
+      /* en un mismo cruce puede haber dos salidas al mismo lado: entonces la indicación no sería clara */
+      const names=new Set(cs.map(c=>cnB(c).n));if(names.size>1){n++;continue;}
+      const c=cs[0];seen.add(cnB(c).n);
+      if(n<2)opts.push({txt:'Toma <span class="k">la '+ORD[n]+' a la '+(side===1?"izquierda":"derecha")+'</span>',c,B:cnB(c),w:side===1?1.3:1,d:j.d});
+      n++;if(n>=2)break;}}
+  const pz=drPlaza(st);if(pz)opts.push({txt:'Sigue <span class="k">recto hasta la siguiente plaza</span>',B:pz.o,plaza:true,w:.6,d:pz.d});
+  return opts;}
+function drNewStart(near){let L=drStarts();if(near)L=L.map(c=>[Math.hypot(c.f[0]-near[0],c.f[1]-near[1]),c]).sort((a,b)=>a[0]-b[0]).slice(0,12).map(x=>x[1]);
+  for(let t=0;t<40;t++){const c=L[Math.floor(Math.random()*L.length)];const st={A:cnA(c),h:c.h,P:c.f};if(drPlan(st).length)return st;}return null;}
+function startDrive(){if(!CN.length){loadCN().then(startDrive);return;}const st=drNewStart();if(!st)return;
+  session={practice:true,drive:{st,trail:[],n:0,max:DR.n},rev:[],learn:[],news:[],n:0,sinceNew:0,cur:null,answered:false,done:0,ok:0,total:DR.n||"∞"};refreshKnown();show("study");driveStep();}
+function driveStep(){const s=session,D=s.drive;s.answered=false;
+  if((D.max&&D.n>=D.max)||D.over){driveEnd();return;}
+  let st=D.st,plan=drPlan(st),restart="";
+  if(!plan.length){const ns=drNewStart(st.P)||drNewStart();if(!ns){driveEnd();return;}D.st=st=ns;plan=drPlan(st);restart="No hay más giros permitidos por aquí sin salir de la zona: <b>empiezas de nuevo</b>. ";}
+  let tot=plan.reduce((a,b)=>a+b.w,0),r=Math.random()*tot,ins=plan[0];for(const p of plan){if(r<p.w){ins=p;break;}r-=p.w;}
+  D.n++;$("st-tag").textContent="Conducción · "+D.n+(D.max?"/"+D.max:"");$("st-tag").className="tag";$("st-left").textContent=s.done?("Aciertos "+s.ok+"/"+s.done):"";
+  $("prompt").innerHTML=(restart?'<div class="extra">'+restart+'</div>':'')+'<div class="extra">Vas por <b>'+esc(st.A.n)+'</b> hacia el <b>'+DIRN[st.h]+'</b>.</div><div class="q">'+ins.txt+': ¿<span class="k">cómo se llama</span>?</div>';
+  /* mapa */
+  mapS.hl=D.trail.slice(-4).map(o=>({s:o,color:"#9ca3af",w:2})).concat([{s:st.A,color:COL.target,w:2.4}]);mapS.labels=[];mapS.showNames=false;mapS.pins=[];
+  const [hx,hy]=drDir(st.h),car=[[st.P[0]-hx*25,st.P[1]-hy*25],[st.P[0]+hx*45,st.P[1]+hy*45]];
+  mapS.extraDraw=cx=>{cnDot(cx,car[0][0],car[0][1],COL.accent||"#2563eb");cnArrow(cx,car,COL.accent||"#2563eb",6);};
+  const R=Math.max(260,Math.min(700,(ins.d||300)+150));mapS.fit([st.P[0]-R,st.P[1]-R,st.P[0]+R,st.P[1]+R],R*1.6);
+  hideMap(!DR.map);
+  const right=ins.B.n;
+  const after=ok=>{s.done++;if(ok)s.ok++;s.streak=ok?(s.streak||0)+1:0;s.bestRun=Math.max(s.bestRun||0,s.streak);
+    if(!ok&&!D.max)D.over=true;
+    hideMap(false);mapS.resize();mapS.showNames=true;
+    const B=ins.B;mapS.hl=D.trail.slice(-4).map(o=>({s:o,color:"#9ca3af",w:2})).concat([{s:st.A,color:COL.target,w:2.2},{s:B,color:ok?(COL.ok||"#16a34a"):"#dc2626",w:2.6}]);mapS.labels=[{s:st.A,force:true},{s:B,force:true}];
+    if(ins.c){const c=ins.c,P=cnPath(c);mapS.extraDraw=cx=>{cnArrow(cx,[st.P].concat([[c.x,c.y]]),COL.accent||"#2563eb",4);cnArrow(cx,P.slice(P.length-c.p.length),COL.ok||"#16a34a",4);};}
+    mapS.draw();
+    $("prompt").insertAdjacentHTML("beforeend",'<div class="extra">'+(ok?"✓ ":"✗ ")+'Era <b>'+esc(B.n)+'</b>'+(ins.d?' (a unos '+Math.round(ins.d/10)*10+' m)':'')+'.</div>');
+    /* avanzar */
+    D.trail.push(st.A);
+    if(ins.plaza){const pz=ins.B;D.st={A:st.A,h:st.h,P:[pz.c[0]+hx*30,pz.c[1]+hy*30]};}
+    else{const c=ins.c;D.st={A:B,h:drExitH(c),P:[c.x,c.y]};}
+    $("st-left").textContent="Aciertos "+s.ok+"/"+s.done+(s.streak>=3?" · racha "+s.streak+" 🔥":"");};
+  if(DR.ans==="write"){writeQ(right,v=>gradeWritten(v,ins.B,"s"),r=>after(r===2),{ph:"Nombre de la vía"});}
+  else{const ex=new Set([right,st.A.n]);const ds=[];
+    for(const p of plan)if(!ex.has(p.B.n)){ds.push(p.B.n);ex.add(p.B.n);}
+    for(const j of drAhead(st))for(const c of j.cs){const n=cnB(c).n;if(ds.length<3&&!ex.has(n)){ds.push(n);ex.add(n);}}
+    for(const x of shuffle(nearest(ins.B,S,14))){if(ds.length>=3)break;if(!ex.has(x.n)&&!/^(Autov|Autopista)/.test(x.n)){ds.push(x.n);ex.add(x.n);}}
+    options(shuffle(ds.slice(0,3).concat([right])),right,ok=>after(ok));}}
+function driveEnd(){const s=session,D=s.drive;hideMap(false);mapS.resize();
+  $("st-tag").textContent="Fin";$("st-tag").className="tag";
+  const tr=D.trail;mapS.hl=tr.map((o,i)=>({s:o,color:FCCOL[i%FCCOL.length],w:2}));mapS.labels=tr.slice(-8).map(o=>({s:o,force:true}));mapS.extraDraw=null;
+  if(tr.length){const b=[1e9,1e9,-1e9,-1e9];for(const o of tr){b[0]=Math.min(b[0],o.b[0]);b[1]=Math.min(b[1],o.b[1]);b[2]=Math.max(b[2],o.b[2]);b[3]=Math.max(b[3],o.b[3]);}mapS.fit(b,500);}
+  const best=lsGet("drBest")||0;if(!D.max&&s.ok>best)lsSet("drBest",s.ok);
+  $("prompt").innerHTML='<div class="q">'+(D.max?"Recorrido terminado":"Te has perdido")+'</div><div class="extra">Aciertos: <b>'+s.ok+'</b> de '+s.done+((s.bestRun||0)>=3?' · mejor racha '+s.bestRun+' 🔥':'')+(!D.max?' · récord sin límite: '+Math.max(best,s.ok):'')+'</div><div class="extra">'+tr.map(o=>esc(o.n)).join(" → ")+'</div>';
+  $("panel").innerHTML='<button class="btn primary block" id="dr-again">Otra vez</button><button class="btn block" id="dr-fin">Volver</button>';
+  $("dr-again").onclick=()=>{session=null;startDrive();};$("dr-fin").onclick=exitStudy;}
+
 function finish(){
   if(session.practice){$("st-tag").textContent="Fin";$("st-tag").className="tag";
     const pc=Math.round(100*session.ok/Math.max(1,session.done)),hf=session.half||0,bien=session.ok-hf/2,mal=session.done-bien-hf;
