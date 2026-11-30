@@ -971,7 +971,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.2.1";
+const APPVER="0.2.2";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -1205,10 +1205,10 @@ function prPool(){const out=[];for(const o of [...S,...H]){if(!prIn(o))continue;
   for(const t of ["jc","jC"]){if(!PR.types.includes(t))continue;for(const c of CN){const A=cnA(c);if(!A||!prIn(A))continue;if(PR.seen&&!connReady(c))continue;
     if(PR.fails){const cc=ST.cards["j"+c.i+"j"];if(!cc||(cc[4]<1&&cc[2]>=230))continue;}out.push("j"+c.i+(t==="jC"?"J":"j"));}}
   if(PR.types.includes("vf"))for(const c of CN){if(c.a[0]!=="s"||c.k===3)continue;const A=cnA(c);if(!A||!prIn(A))continue;if(PR.seen&&!connReady(c))continue;out.push("j"+c.i+"V");}
-  if(PR.types.includes("rp"))EX.forEach((q,i)=>{if(q.o[q.c].length>10)return;const A=q.at==="s"?S.find(x=>x.n===q.a):H.find(h=>h.n===q.a);if(A&&!prIn(A))return;out.push("p"+i+"p");});
+  if(PR.types.includes("rp"))EX.forEach((q,i)=>{if(q.o[q.c].length>10)return;const A=exEP(q,"a");if(A&&!prIn(A))return;out.push("p"+i+"p");});
   if(PR.types.includes("rt")){const fails=lsGet("rtf")||{};TR.forEach((q,i)=>{if(!q||!PR.rlen.includes(q.s.length))return;const B=byKey["s"+q.s[Math.min(1,q.s.length-1)]];if(!B||!prIn(B))return;
     if(PR.seen&&!q.s.every(id=>introduced(byKey["s"+id])))return;if(PR.fails&&!fails[i])return;out.push("r"+i+"t");});}
-  if(PR.types.includes("rt")&&PR.rlen.some(v=>String(v).startsWith("ex"))){const fx=lsGet("exf3")||{};EX.forEach((q,i)=>{if(!PR.rlen.includes(exBand(q)))return;const A=q.at==="s"?S.find(x=>x.n===q.a):H.find(h=>h.n===q.a);if(A&&!prIn(A))return;if(PR.fails&&!fx[i])return;out.push("e"+i+"e");});}
+  if(PR.types.includes("rt")&&PR.rlen.some(v=>String(v).startsWith("ex"))){const fx=lsGet("exf3")||{};EX.forEach((q,i)=>{if(!PR.rlen.includes(exBand(q)))return;const A=exEP(q,"a");if(A&&!prIn(A))return;if(PR.fails&&!fx[i])return;out.push("e"+i+"e");});}
   return out;}
 function renderPrac(){if(PR.types.includes("rp")&&!EX.length)loadEX();if(!CN.length)loadCN().then(()=>{if(CN.length&&$("v-prac").classList.contains("on"))renderPrac();});if(!EX.length&&PR.rlen.some(v=>String(v).startsWith("ex")))loadEX();
   const mk=(box,list,isOn,toggle)=>{const e=$(box);e.innerHTML="";list.forEach(([v,l])=>{const b=document.createElement("button");b.className="chip"+(isOn(v)?" on":"");b.textContent=l;b.onclick=()=>{toggle(v);lsSet("prac",PR);renderPrac();};e.appendChild(b);});};
@@ -1954,7 +1954,7 @@ function renderStep(p){
   const key=p.key,q=EX[+key.slice(1,-1)];if(!q){nextCard();return;}
   const route=q.o[q.c].map(id=>byKey["s"+id]).filter(Boolean);if(route.length<2){nextCard();return;}
   const st={i:0,err:0};
-  const endTxt=(q.bt==="s"?"la vía ":"")+q.b,dest=q.bt==="s"?S.find(z=>z.n===q.b):H.find(z=>z.n===q.b);
+  const endTxt=(q.bt==="s"?"la vía ":q.bt==="c"?"el cruce de ":"")+q.b,dest=exEP(q,"b");
   const step=()=>{
     session.answered=false;const cur=route[st.i],nxt=route[st.i+1];
     $("st-tag").textContent="Ruta · paso "+(st.i+1)+"/"+(route.length-1)+(session.practice?" · "+(session.done+1)+"/"+session.total:"");$("st-tag").className="tag";
@@ -2064,16 +2064,19 @@ setTimeout(loadEX,2500);
 const exBand=q=>{const n=q.o[q.c].length;return n<10?"ex1":n<15?"ex2":"ex3";};
 const EXWHY={ok:"Correcto",sentido:"Incorrecto: dirección prohibida",giro:"Incorrecto: giro prohibido",cont:"Incorrecto: sin continuidad",largo:"Válido, pero más largo"};
 /* los extremos pueden ser hitos o calles; entre medias, solo calles */
+/* extremo de una pregunta de examen: hito, vía o cruce de dos vías («c»: q.a2/q.b2 con los dos ids y q.axy/q.bxy) */
+function exEP(q,e){const t=q[e+"t"],nm=q[e];if(t==="h")return H.find(h=>h.n===nm);if(t==="c")return byKey["s"+q[e+"2"][0]];return S.find(z=>z.n===nm);}
+const exLbl=(q,e)=>(q[e+"t"]==="c"?"el cruce de ":"")+q[e];
 function exItems(q,o){const sIt=id=>{const x=byKey["s"+id];return {n:x.n,sid:x.i,b:x.b,o:x};};
-  const ep=(nm,t,id)=>{if(t==="s")return sIt(id);const h=H.find(h=>h.n===nm),st=byKey["s"+h.st];return {n:h.n,sid:st.i,b:st.b,o:h,hito:true,via:st.n};};
+  const ep=(nm,t,id)=>{if(t!=="h")return sIt(id);const h=H.find(h=>h.n===nm),st=byKey["s"+h.st];return {n:h.n,sid:st.i,b:st.b,o:h,hito:true,via:st.n};};
   return [ep(q.a,q.at,o[0])].concat(o.slice(1,-1).map(sIt)).concat([ep(q.b,q.bt,o[o.length-1])]);}
-function exText(q,o){return (q.at==="s"?[]:[q.a]).concat(o.map(id=>byKey["s"+id].n)).concat(q.bt==="s"?[]:[q.b]).join(" – ")+".";}
+function exText(q,o){return (q.at!=="h"?[]:[q.a]).concat(o.map(id=>byKey["s"+id].n)).concat(q.bt!=="h"?[]:[q.b]).join(" – ")+".";}
 const EXDAY=6;
 /* preguntas de examen que ya puedes hacer: todas sus vías e hitos vistos */
-function exKnownEnd(nm,t){const o=t==="s"?S.find(z=>z.n===nm):H.find(z=>z.n===nm);return !!o&&introduced(o);}
+function exKnownEnd(q,e){if(q[e+"t"]==="c")return q[e+"2"].every(id=>byKey["s"+id]&&introduced(byKey["s"+id]));const o=exEP(q,e);return !!o&&introduced(o);}
 function exReady(q){if(q._r!=null&&q._rd===ST.meta.dNew+"|"+dayNum())return q._r;
   /* la buena y los extremos, todo visto; en las incorrectas como mucho una vía sin ver */
-  let ok=exKnownEnd(q.a,q.at)&&exKnownEnd(q.b,q.bt),unk=0;
+  let ok=exKnownEnd(q,"a")&&exKnownEnd(q,"b"),unk=0;
   if(ok)q.o.forEach((o,j)=>{for(const id of o){const x=byKey["s"+id];if(x&&introduced(x))continue;if(j===q.c||!x)ok=false;else unk++;}});
   if(unk>1)ok=false;
   q._rd=ST.meta.dNew+"|"+dayNum();return q._r=ok;}
@@ -2094,10 +2097,10 @@ function renderExam(key){
   const hoy=session.cur&&session.cur.type==="exh",sim=session.sim;
   $("st-tag").textContent=hoy?"Recorrido tipo examen":sim?"Simulacro · "+(session.done+(sim.blank||0)+1)+"/"+session.total:"Examen · "+(session.done+1)+"/"+session.total;$("st-tag").className="tag";
   $("v-study").classList.add("exmode");
-  $("prompt").innerHTML='<div class="q" style="font-size:17px">Indicar el recorrido correcto '+(q.at==="s"&&q.bt==="s"?"entre las siguientes vías":q.at==="h"&&q.bt==="h"?"entre los siguientes hitos":"entre los siguientes puntos")+': de <b>'+esc(q.a)+'</b> a <b>'+esc(q.b)+'</b> (turismo no prioritario):</div>';
+  $("prompt").innerHTML='<div class="q" style="font-size:17px">'+(q.k==="dist"?'<span class="k">Según el criterio de distancia</span>, indicar el recorrido más corto ':'Indicar el recorrido correcto ')+(q.at==="s"&&q.bt==="s"?"entre las siguientes vías":q.at==="h"&&q.bt==="h"?"entre los siguientes hitos":"entre los siguientes puntos")+': de <b>'+esc(exLbl(q,"a"))+'</b> a <b>'+esc(exLbl(q,"b"))+'</b> (turismo no prioritario):</div>';
   /* pista: el mapa con el origen y el destino marcados (sin el recorrido) */
-  const ep=(nm,t)=>{if(t==="s"){const x=S.find(z=>z.n===nm);return x?{s:x}:null;}const h=H.find(z=>z.n===nm);return h?{h}:null;};
-  hideMap(true,()=>{$("v-study").classList.remove("exq");if(mapS.resize)mapS.resize();const a=ep(q.a,q.at),b=ep(q.b,q.bt),bb=[1e9,1e9,-1e9,-1e9],add=(x,y)=>{bb[0]=Math.min(bb[0],x);bb[1]=Math.min(bb[1],y);bb[2]=Math.max(bb[2],x);bb[3]=Math.max(bb[3],y);};
+  const ep=(nm,t,e)=>{if(t==="c"){const p=q[e+"xy"];return {h:{x:p[0],y:p[1],n:"cruce de "+nm}};}if(t==="s"){const x=S.find(z=>z.n===nm);return x?{s:x}:null;}const h=H.find(z=>z.n===nm);return h?{h}:null;};
+  hideMap(true,()=>{$("v-study").classList.remove("exq");if(mapS.resize)mapS.resize();const a=ep(q.a,q.at,'a'),b=ep(q.b,q.bt,'b'),bb=[1e9,1e9,-1e9,-1e9],add=(x,y)=>{bb[0]=Math.min(bb[0],x);bb[1]=Math.min(bb[1],y);bb[2]=Math.max(bb[2],x);bb[3]=Math.max(bb[3],y);};
     mapS.pins=[];mapS.hl=[];mapS.showNames=true;
     for(const [e,col,lab] of [[a,"#2f9e44","Salida"],[b,"#c92a2a","Llegada"]]){if(!e)continue;if(e.h){mapS.pins.push({x:e.h.x,y:e.h.y,color:col,label:lab+": "+e.h.n});add(e.h.x,e.h.y);}else{mapS.hl.push({s:e.s,color:col,w:3});add(e.s.c[0],e.s.c[1]);}}
     mapS.fit([bb[0]-500,bb[1]-500,bb[2]+500,bb[3]+500],0);mapS.draw();});
