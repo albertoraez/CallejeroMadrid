@@ -791,7 +791,7 @@ class MapView{
       const p0=this.toScreen(...ll2w(lon(x),lat(y))),p1=this.toScreen(...ll2w(lon(x+1),lat(y+1)));
       c.drawImage(im,p0[0],p0[1],p1[0]-p0[0]+0.5,p1[1]-p0[1]+0.5);}
   }
-  paint(){const c=this.ctx,d=this.dpr||1,k=this.k;if(!this.W)return;
+  paint(){let c=this.ctx;const d=this.dpr||1,k=this.k;if(!this.W)return;
     c.setTransform(1,0,0,1,0,0);c.fillStyle=COL["map-bg"];c.fillRect(0,0,this.cv.width,this.cv.height);
     c.setTransform(k*d,0,0,k*d,(this.W/2-this.cx*k)*d,(this.H/2+this.cy*k)*d);
     c.lineJoin="round";
@@ -820,7 +820,7 @@ class MapView{
       const seg=(a,b,o,arrowAcc)=>{const A=this.toScreen(a[0],a[1]),B=this.toScreen(b[0],b[1]);let dx=B[0]-A[0],dy=B[1]-A[1];const L=Math.hypot(dx,dy);if(L<.5)return arrowAcc;const ux=dx/L,uy=dy/L,nx=-uy*o,ny=ux*o;
         c.moveTo(A[0]+nx,A[1]+ny);c.lineTo(B[0]+nx,B[1]+ny);
         let acc=arrowAcc;while(acc<L){const x=A[0]+nx+ux*acc,y=A[1]+ny+uy*acc;this._arr.push([x,y,ux,uy]);acc+=110;}return acc-L;};
-      const allW=visWays(tl,v0,v1);this.visW=allW;
+      const allW=visWays(tl,v0,v1);this.visW=allW;const EGo=new Map();
       /* túneles (bajo tierra): primero y atenuados, para que lo de superficie quede encima */
       const tunW=allW.filter(w=>w[5]===1),surW=tunW.length?allW.filter(w=>w[5]!==1):allW;
       /* giros: en calles de doble sentido, ligeramente a la derecha de la línea central */
@@ -869,6 +869,8 @@ class MapView{
         const wd=w=>(w[3]<0||w[4]===3)?Math.max(1.4,lw*.5):lw*(.72+.6*Math.max(0,Math.min(1,(impW(w)-5.6)/3.5)));
         const pts=w=>{const o=[];for(const n of w[2]){const z=P(n);if(!z)return null;o.push(this.toScreen(z[0],z[1]));}return o;};
         const SW=[];for(const w of surW){const p=pts(w);if(p&&p.length>=2)SW.push([w,p,wd(w)]);}
+        /* desplazamiento de cada carril de doble sentido: las flechas de giro van exactamente a ese carril */
+        for(const [w,p,W] of SW){if(w[0]===1||w[3]<0||w[4]===3)continue;const g=W*.75+2,L=w[2];for(let q=1;q<L.length;q++){EGo.set(L[q-1]+","+L[q],g);EGo.set(L[q]+","+L[q-1],g);}}
         /* los sentidos únicos que salen de (o llegan a) una calle de doble sentido se enganchan a su carril correspondiente */
         if((window.L2STYLE||"carriles")==="carriles"){const TG=new Map();for(const [w,p,W] of SW)if(w[0]!==1&&!(w[3]<0||w[4]===3))for(const n of w[2])TG.set(n,Math.max(TG.get(n)||0,W*.75+2));
           const snap=(n,P0,P1,arriving)=>{const T=TWN.get(n),g=TG.get(n);if(!T||!g)return null;let best=null,ba=1e9;const dx=P1[0]-P0[0],dy=P1[1]-P0[1],dl=Math.hypot(dx,dy)||1;
@@ -906,21 +908,40 @@ class MapView{
       const isJn=n=>{const s=new Set();for(const z of ADJ.get(n)||[])s.add(z[0]);for(const z of PRED.get(n)||[])s.add(z[0]);return s.size>=3;};
       /* carriles de salida: cada flecha que sale del mismo cruce va en su propia «franja» (de izquierda a derecha),
          así ninguna tapa a otra y se ven todos los colores */
-      const slots=(a)=>{const L=exAll(a).filter(e=>CX||!e.hid);if(a._sx)L.push(a._sx);const ko={3:0,1:1,0:2,2:3};
-        L.sort((x,y)=>(ko[x.kind]-ko[y.kind])||((x.st===0?0:1)-(y.st===0?0:1)));const iS=L.findIndex(e=>e.kind===0);const c0=iS>=0?iS:(L.length-1)/2;
+      /* las flechas rojas hacia una calle en sentido contrario (dirección prohibida) no se dibujan: no hacen falta (salvo en el editor) */
+      const slots=(a)=>{let L=exAll(a).filter(e=>CX||(!e.hid&&e.st!==1));if(a._sx)L.push(a._sx);const ko={3:0,1:1,0:2,2:3};
+        /* cruce cargado (4 flechas o más, o un giro casi de media vuelta): la de seguir recto, si está permitida, no se dibuja (es la obvia) */
+        a._noStraight=false;
+        /* de izquierda a derecha según el ángulo real del giro (el giro más cerrado a la derecha, el último: el de más abajo/afuera) */
+        const U=NODE.get(a.u),N=NODE.get(a.n);const ang=e=>{if(!U||!N)return 0;let E=null,acc=0,pr=N;for(const q of e.p){const Q=NODE.get(q);if(!Q)continue;acc+=Math.hypot(Q[0]-pr[0],Q[1]-pr[1]);pr=Q;E=Q;if(acc>=25)break;}
+          if(!E)return 0;const ux=N[0]-U[0],uy=N[1]-U[1],vx=E[0]-N[0],vy=E[1]-N[1];let an=Math.atan2(ux*vy-uy*vx,ux*vx+uy*vy);if(e.kind===3&&an<0)an+=2*Math.PI;return an;};
+        for(const e of L)e._ang=ang(e);a._sharp=L.some(e=>Math.abs(e._ang)>1.9);
+        /* cambios de sentido / giros casi de media vuelta prohibidos: no se dibujan (son obvios y llenan el cruce de rojo) */
+        a._noUturn=false;if(window.THIDE!==0&&!CX&&L.some(e=>e.st!==0&&Math.abs(e._ang)>2.45)){a._noUturn=true;L=L.filter(e=>!(e.st!==0&&Math.abs(e._ang)>2.45));}
+        if(window.THIDE!==0&&!CX&&L.some(e=>e.kind===0&&e.st===0)&&(L.length>=4||L.some(e=>Math.abs(e._ang)>1.9))){a._noStraight=true;L=L.filter(e=>!(e.kind===0&&e.st===0));}
+        a._sharp=L.some(e=>Math.abs(e._ang)>1.9);
+        /* flechas repetidas (misma calle, mismo color y acaban casi en el mismo sitio): solo una, la más corta */
+        {const end=e=>NODE.get(e.p[e.p.length-1]),cat=e=>e.st===0?0:e.st===5?5:2,keep=[];
+          for(const e of L.slice().sort((x,y)=>x.p.length-y.p.length)){const E=end(e);
+            if(keep.some(f=>cat(f)===cat(e)&&(()=>{const F=end(f);if(!E||!F)return false;
+              /* el mismo camino (aunque la calle cambie de nombre ahí) o una sigue por donde ya va la otra */
+              if(f.p.every((q,i)=>e.p[i]===q)||e.p.every((q,i)=>f.p[i]===q))return true;
+              return (f.name||"")===(e.name||"")&&Math.hypot(E[0]-F[0],E[1]-F[1])<15;})()))continue;keep.push(e);}
+          L=L.filter(e=>keep.includes(e));a._keep=new Set(L);}
+        L.sort((x,y)=>(y._ang-x._ang)||((x.st===0?0:1)-(y.st===0?0:1)));const iS=L.findIndex(e=>e.kind===0);const c0=iS>=0?iS:(L.length-1)/2;
         L.forEach((e,i)=>{e._slot=i-c0;});};
       const curve=(app,e,col,dash,wd)=>{
-        const seq=[app.u,app.n,...e.p];const need=Math.max(34,Math.min(80,30*k))/k;
+        const seq=[app.u,app.n,...e.p];const need=Math.max(48,Math.min(90,34*k))/k;
         {let len=0;for(let q=2;q<seq.length;q++){const a=P(seq[q-1]),b=P(seq[q]);if(a&&b)len+=Math.hypot(b[0]-a[0],b[1]-a[1]);}
           /* un poco más allá por la calle de salida, pero sin pasar del siguiente cruce */
-          for(let g=0;g<4&&len<need&&seq.length>=2;g++){if(g>0&&isJn(seq[seq.length-1]))break;const c=nextNode(seq[seq.length-2],seq[seq.length-1],e.name);if(c==null)break;const a=P(seq[seq.length-1]),b=P(c);if(!b)break;len+=Math.hypot(b[0]-a[0],b[1]-a[1]);seq.push(c);}}
+          for(let g=0;g<6&&len<need&&seq.length>=2;g++){if(g>0&&isJn(seq[seq.length-1])&&len>=need*.7)break;const c=nextNode(seq[seq.length-2],seq[seq.length-1],e.name);if(c==null)break;const a=P(seq[seq.length-1]),b=P(c);if(!b)break;len+=Math.hypot(b[0]-a[0],b[1]-a[1]);seq.push(c);}}
         const S=[];for(const q of seq){const z=P(q);if(!z)return;S.push(this.toScreen(z[0],z[1]));}
         /* segmentos desplazados igual que las líneas dibujadas: centrados si la vía es de sentido único, a la derecha si es de doble sentido */
         /* nodos muy juntos (cruces partidos en trozos de pocos metros) hacen bucles: se saltan los que quedan a menos de minL píxeles */
         const minL=Math.max(12,off*1.6),K=[0,1];for(let q=2;q<S.length;q++){const lp=S[K[K.length-1]],d=Math.hypot(S[q][0]-lp[0],S[q][1]-lp[1]);if(d>=minL)K.push(q);else if(q===S.length-1&&d>1){if(K.length>2)K[K.length-1]=q;else K.push(q);}}
-        const segs=[];for(let j=1;j<K.length;j++){const A=S[K[j-1]],B=S[K[j]],dx=B[0]-A[0],dy=B[1]-A[1],L=Math.hypot(dx,dy);if(L<0.5)continue;const ow=EDGE1.get(seq[K[j-1]]+","+seq[K[j-1]+1]);const o=(ow===1)?0:offC,ux=dx/L,uy=dy/L,nx=-uy*o,ny=ux*o;segs.push({a:[A[0]+nx,A[1]+ny],b:[B[0]+nx,B[1]+ny],ux,uy,L});}
+        const segs=[];for(let j=1;j<K.length;j++){const A=S[K[j-1]],B=S[K[j]],dx=B[0]-A[0],dy=B[1]-A[1],L=Math.hypot(dx,dy);if(L<0.5)continue;const ek=seq[K[j-1]]+","+seq[K[j-1]+1],ow=EDGE1.get(ek);const o=(ow===1)?0:(EGo.get(ek)??offC),ux=dx/L,uy=dy/L,nx=-uy*o,ny=ux*o;segs.push({a:[A[0]+nx,A[1]+ny],b:[B[0]+nx,B[1]+ny],ux,uy,L});}
         if(segs.length<2)return;
-        const back=Math.max(22,Math.min(60,24*k)),fw=Math.max(34,Math.min(80,30*k));
+        const back=Math.max(22,Math.min(60,24*k))*((window.TCLEAN!==0)&&app._sharp?1.5:1),fw=Math.max(48,Math.min(90,34*k));
         /* polilínea desplazada: en cada vértice, punto medio entre el final de un tramo y el inicio del siguiente (nunca sale un pico) */
         const f=segs[0];const V=[[f.b[0]-f.ux*back,f.b[1]-f.uy*back]];
         /* tramo de llegada: siguiendo la línea real de la calle hacia atrás (no en línea recta), para que la flecha nazca sobre su carril */
@@ -930,7 +951,7 @@ class MapView{
           ap.reverse();
           const AS=ap.map(q=>{const z=P(q);return z?this.toScreen(z[0],z[1]):null;});
           if(AS.every(Boolean)&&ap.length>2){
-            const sg=[];for(let q=1;q<AS.length;q++){const A=AS[q-1],B=AS[q],dx=B[0]-A[0],dy=B[1]-A[1],L=Math.hypot(dx,dy);if(L<0.5)continue;const ow=EDGE1.get(ap[q-1]+","+ap[q]);const o=(ow===1)?0:offC,ux=dx/L,uy=dy/L;sg.push({a:[A[0]-uy*o,A[1]+ux*o],b:[B[0]-uy*o,B[1]+ux*o]});}
+            const sg=[];for(let q=1;q<AS.length;q++){const A=AS[q-1],B=AS[q],dx=B[0]-A[0],dy=B[1]-A[1],L=Math.hypot(dx,dy);if(L<0.5)continue;const ek=ap[q-1]+","+ap[q],ow=EDGE1.get(ek);const o=(ow===1)?0:(EGo.get(ek)??offC),ux=dx/L,uy=dy/L;sg.push({a:[A[0]-uy*o,A[1]+ux*o],b:[B[0]-uy*o,B[1]+ux*o]});}
             if(sg.length){const pl=[sg[0].a];for(let q=1;q<sg.length;q++)pl.push([(sg[q-1].b[0]+sg[q].a[0])/2,(sg[q-1].b[1]+sg[q].a[1])/2]);pl.push(sg[sg.length-1].b);
               /* recortar a "back" píxeles antes del cruce */
               let acc=0,cut=[pl[pl.length-1]];for(let q=pl.length-1;q>0;q--){const A=pl[q-1],B=pl[q],L=Math.hypot(B[0]-A[0],B[1]-A[1]);if(acc+L>=back){const t=(back-acc)/(L||1);cut.unshift([B[0]+(A[0]-B[0])*t,B[1]+(A[1]-B[1])*t]);acc=back;break;}cut.unshift(A);acc+=L;}
@@ -939,34 +960,66 @@ class MapView{
         const lst=segs[segs.length-1];V.push(lst.b);
         /* hasta dónde dibujar después del cruce: toda la maniobra y luego fw píxeles por la calle de salida */
         const lastOrig=1+e.p.length;let Ls=0;for(let q=2;q<lastOrig&&q<S.length;q++)Ls+=Math.hypot(S[q][0]-S[q-1][0],S[q][1]-S[q-1][1]);
-        const endLen=Ls+fw;
+        const endLen=((window.TCLEAN!==0)?Math.min(Ls,2.2*Math.max(12,Math.min(34,10*k))):Ls)+fw;   /* maniobras muy largas (cruces complicados): la flecha muestra el arranque, no todo el recorrido */
         const T=V.preApproach&&V.preApproach.length?V.preApproach.concat([V[1]]):[V[0],V[1]];let acc=0,dir=[f.ux,f.uy];const iJ=T.length-1;
         for(let q=2;q<V.length;q++){const a=V[q-1],b=V[q],L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L<0.5)continue;const ux=(b[0]-a[0])/L,uy=(b[1]-a[1])/L;
           if(acc+L>=endLen){const t=endLen-acc;T.push([a[0]+ux*t,a[1]+uy*t]);dir=[ux,uy];acc=endLen;break;}T.push(b);dir=[ux,uy];acc+=L;}
         if(T.length<iJ+2)return;
         /* varias flechas que salen del mismo sitio: cada tipo de giro va un poco desplazado a su lado
            (izquierda a la izquierda, derecha a la derecha, recto en el centro), así se ven todos los colores */
-        if((window.TSTYLE||"contorno")!=="actual"){const side=e.kind===1?-1:e.kind===2?1:e.kind===3?-2:0;
-          const sl=e._slot!=null?e._slot:side;if(sl){const g=sl*(wd*.95+1.5),O=T.map((p_,q)=>{const A=T[Math.max(0,q-1)],B=T[Math.min(T.length-1,q+1)];const dx=B[0]-A[0],dy=B[1]-A[1],L=Math.hypot(dx,dy)||1;return [p_[0]-dy/L*g,p_[1]+dx/L*g];});for(let q=0;q<T.length;q++)T[q]=O[q];}}
+        if((window.TSTYLE||"contorno")!=="actual"&&!(window.TCLEAN!==0)){const side=e.kind===1?-1:e.kind===2?1:e.kind===3?-2:0;
+          const sl=e._slot!=null?e._slot:side;if(sl){const g0=sl*(window.TGAP?wd*window.TGAP+2:wd*.95+1.5);let cs=0;const cumT=T.map((p_,q)=>q?(cs+=Math.hypot(p_[0]-T[q-1][0],p_[1]-T[q-1][1])):0),sJt=cumT[iJ],RjT=Math.max(14,Math.min(40,12*k));
+            /* separadas en la llegada (se ven todos los colores) y juntándose a su carril después del cruce */
+            const O=T.map((p_,q)=>{const wgt=cumT[q]<=sJt?1:Math.max(0,1-(cumT[q]-sJt)/RjT),g=g0*wgt;const A=T[Math.max(0,q-1)],B=T[Math.min(T.length-1,q+1)];const dx=B[0]-A[0],dy=B[1]-A[1],L=Math.hypot(dx,dy)||1;return [p_[0]-dy/L*g,p_[1]+dx/L*g];});for(let q=0;q<T.length;q++)T[q]=O[q];}}
         /* la parte del cruce se dibuja como una curva propia de cada salida (de carril a carril),
            así las flechas se separan en vez de juntarse todas en el centro del cruce */
         const cum=[0];for(let q=1;q<T.length;q++)cum.push(cum[q-1]+Math.hypot(T[q][0]-T[q-1][0],T[q][1]-T[q-1][1]));
         const at=s_=>{s_=Math.max(0,Math.min(cum[cum.length-1],s_));let q=1;while(q<T.length-1&&cum[q]<s_)q++;const a=T[q-1],b=T[q],L=(cum[q]-cum[q-1])||1,t=(s_-cum[q-1])/L;return {p:[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t],d:[(b[0]-a[0])/L,(b[1]-a[1])/L],q};};
         /* maniobra larga (cruces complicados: Plaza de España, glorietas...): la curva solo suaviza el primer giro y luego la flecha
            sigue la calle de verdad, para que no salgan abanicos de curvas cruzando el cruce en diagonal */
-        const Rj=Math.max(12,Math.min(34,10*k)),sJ=cum[iJ],sA=Math.max(0,sJ-Rj),sB=Math.min(cum[cum.length-1]-1,sJ+Rj*0.9);
+        const SPK=!!window.TSPOKE,Rj=Math.max(12,Math.min(34,10*k)),sJ=cum[iJ],sA=SPK?sJ:Math.max(0,sJ-Rj*.55),sB=Math.min(cum[cum.length-1]-1,sJ+Rj*0.9);
         const r=Math.max(9,Math.min(24,9*k));
-        c.beginPath();c.moveTo(T[0][0],T[0][1]);
+        const CLEAN=(window.TCLEAN!==0),totT=cum[cum.length-1];
+        if(CLEAN&&Ls<2.6*Rj&&totT>sJ+4){
+          /* giro de un solo cruce: sale del borde del cruce (desplazada a su lado según el ángulo) y entra en su carril con una curva tangente a las dos calles */
+          const sharpT=Math.abs(e._ang||0)>1.9,sE=Math.min(totT-.5,sJ+Ls+Rj*(sharpT?2:.7)),B=at(sE);
+          /* giro muy cerrado: empieza a girar en el punto de la llegada más cercano a su carril de salida (no llega al centro del cruce) */
+          /* cuanto más por fuera va una flecha (más cerrado su giro), antes empieza a girar: así ninguna cruza por encima de otra */
+          const sl_=Math.abs(e._slot||0);let sS=Math.max(0,sJ-Rj*(.55+.12*sl_));
+          if(sharpT){let bd=1e9,sc=sS;for(let s_=0;s_<=sJ;s_+=2){const P_=at(s_).p,d_=Math.hypot(P_[0]-B.p[0],P_[1]-B.p[1]);if(d_<bd){bd=d_;sc=s_;}}sS=Math.max(Rj*.5,Math.min(sS,sc-Rj*.5));}
+          const A=at(sS);
+          const g=(e._slot||0)*(wd*1.25+1.5),nx=-A.d[1]*g,ny=A.d[0]*g,S=[A.p[0]+nx,A.p[1]+ny],st0=at(app._sharp?0:Math.max(0,sS-Rj*.6));
+          c.beginPath();c.moveTo(st0.p[0]+nx,st0.p[1]+ny);c.lineTo(S[0],S[1]);
+          const h=Math.min(Math.hypot(B.p[0]-S[0],B.p[1]-S[1])*(sharpT?.55:.42),Rj*1.3);
+          if(sharpT){
+            /* giro muy cerrado: en vez de un pico, una lágrima por el lado de fuera (como un ramal de giro) que entra suave en su carril */
+            const d_=Math.hypot(B.p[0]-S[0],B.p[1]-S[1]);
+            /* sale en diagonal hacia su carril (como un ramal), sin dar la vuelta en pico */
+            /* viene por la llegada (desde atrás) y da la vuelta con una curva redonda hasta su carril */
+            c.bezierCurveTo(S[0]+A.d[0]*d_*.55,S[1]+A.d[1]*d_*.55,B.p[0]-B.d[0]*d_*.55,B.p[1]-B.d[1]*d_*.55,B.p[0],B.p[1]);}
+          else c.bezierCurveTo(S[0]+A.d[0]*h,S[1]+A.d[1]*h,B.p[0]-B.d[0]*h,B.p[1]-B.d[1]*h,B.p[0],B.p[1]);
+          for(let q=B.q;q<T.length-1;q++)c.lineTo(T[q][0],T[q][1]);}
+        else{
+        c.beginPath();if(SPK){const s0=at(sJ).p;c.moveTo(s0[0],s0[1]);}else c.moveTo(T[0][0],T[0][1]);
         const A_=at(sA),B_=at(sB);
-        if(sB-sA>6){const h=Math.hypot(B_.p[0]-A_.p[0],B_.p[1]-A_.p[1])*0.5;
+        if(sB-sA>6&&!(Math.abs(e._ang||0)>1.9)){const h=Math.hypot(B_.p[0]-A_.p[0],B_.p[1]-A_.p[1])*0.5;
           c.lineTo(A_.p[0],A_.p[1]);c.bezierCurveTo(A_.p[0]+A_.d[0]*h,A_.p[1]+A_.d[1]*h,B_.p[0]-B_.d[0]*h,B_.p[1]-B_.d[1]*h,B_.p[0],B_.p[1]);
           /* resto de la salida, con esquinas suaves */
           const R2=[B_.p].concat(T.slice(B_.q));
           for(let q=1;q<R2.length-1;q++){const A=R2[q-1],B=R2[q],C=R2[q+1];const l1=Math.hypot(B[0]-A[0],B[1]-A[1])||1,l2=Math.hypot(C[0]-B[0],C[1]-B[1])||1;const r1=Math.min(r,l1/2),r2=Math.min(r,l2/2);
             c.lineTo(B[0]-(B[0]-A[0])/l1*r1,B[1]-(B[1]-A[1])/l1*r1);c.quadraticCurveTo(B[0],B[1],B[0]+(C[0]-B[0])/l2*r2,B[1]+(C[1]-B[1])/l2*r2);}}
+        else if(Math.abs(e._ang||0)>1.9&&cum[cum.length-1]>sJ+4){
+          /* giro muy cerrado (casi media vuelta): sale por fuera, gira en el propio cruce y se mete en su carril sin cruzar las demás */
+          /* el punto de la llegada más cercano a donde la flecha entra en su carril: ahí es donde gira de verdad */
+          const E=at(Math.min(cum[cum.length-1]-.5,sJ+Ls+Rj*.6));let sb=sJ,bd=1e9;for(let s_=0;s_<=sJ;s_+=2){const P_=at(s_).p,d_=Math.hypot(P_[0]-E.p[0],P_[1]-E.p[1]);if(d_<bd){bd=d_;sb=s_;}}
+          const a0=at(Math.max(0,sb-Rj*.5)),cP=at(sb);
+          c.lineTo(a0.p[0],a0.p[1]);c.quadraticCurveTo(cP.p[0],cP.p[1],E.p[0],E.p[1]);for(let q=E.q;q<T.length;q++)c.lineTo(T[q][0],T[q][1]);}
         else{for(let q=1;q<T.length-1;q++){const A=T[q-1],B=T[q],C=T[q+1];const l1=Math.hypot(B[0]-A[0],B[1]-A[1])||1,l2=Math.hypot(C[0]-B[0],C[1]-B[1])||1;const r1=Math.min(r,l1/2),r2=Math.min(r,l2/2);
             c.lineTo(B[0]-(B[0]-A[0])/l1*r1,B[1]-(B[1]-A[1])/l1*r1);c.quadraticCurveTo(B[0],B[1],B[0]+(C[0]-B[0])/l2*r2,B[1]+(C[1]-B[1])/l2*r2);}}
+        }
         const en=T[T.length-1];c.lineTo(en[0],en[1]);
+        /* zona ocupada por la flecha: los nombres de calle se colocan donde no la tapen */
+        if(this._arrOcc){for(let q=1;q<T.length;q++){const A=T[q-1],B=T[q],L=Math.hypot(B[0]-A[0],B[1]-A[1]),n=Math.max(1,Math.ceil(L/8));for(let i=0;i<=n;i++)this._arrOcc.push([A[0]+(B[0]-A[0])*i/n,A[1]+(B[1]-A[1])*i/n,wd+5]);}}
         const TS=window.TSTYLE||"contorno",isNo=col===COL.no,isBus=col===COL.emt,vx=dir[0],vy=dir[1];
         if(TS==="actual"){c.strokeStyle=col;c.lineWidth=wd;c.setLineDash(dash?[7,6]:[]);c.stroke();c.setLineDash([]);
           const hs=wd>2?9:6;c.beginPath();c.moveTo(en[0]-vx*hs-vy*hs*.7,en[1]-vy*hs+vx*hs*.7);c.lineTo(en[0],en[1]);c.lineTo(en[0]-vx*hs+vy*hs*.7,en[1]-vy*hs-vx*hs*.7);c.stroke();return;}
@@ -982,6 +1035,11 @@ class MapView{
             c.fillStyle=COL["map-bg"];c.beginPath();c.roundRect(bx-tw/2-2,by-9,tw+4,18,6);c.fill();c.fillStyle=col;c.beginPath();c.roundRect(bx-tw/2,by-7,tw,14,5);c.fill();
             c.fillStyle="#fff";c.textAlign="center";c.textBaseline="middle";c.fillText(TS==="senal"?"BUS":"B",bx,by+.5);}}};
       this._curve=curve;
+      /* las flechas del cruce pulsado se dibujan aparte, para decidir luego si van encima o debajo de los nombres */
+      const mainC=c;this._fcOn=!!(this.focus&&window.TLBL);this._fcMode=window.TLBL;this._arrOcc=this.focus?[]:null;
+      if(this._fcOn){if(!this._fc||this._fc.width!==this.cv.width||this._fc.height!==this.cv.height){this._fc=document.createElement("canvas");this._fc.width=this.cv.width;this._fc.height=this.cv.height;}
+        const fx=this._fc.getContext("2d");fx.setTransform(1,0,0,1,0,0);fx.clearRect(0,0,this._fc.width,this._fc.height);fx.setTransform(mainC.getTransform());fx.lineCap="round";fx.lineJoin="round";c=fx;}
+      {
       if(this.focus){const app=this.focus,run=this.focusRun||[{app,path:[app.u,app.n]}];
         /* un toque: solo la llegada a este cruce; dos toques: toda la calle resaltada con todos sus cruces */
         const ALL=this.focusAll;
@@ -992,24 +1050,29 @@ class MapView{
         if(ALL){const sid=this.focusSid;c.beginPath();for(const w of this.visW||[]){if(w[3]!==sid||sid<0)continue;let f=true;for(const q of w[2]){const z=P(q);if(!z){f=true;continue;}const Z=this.toScreen(z[0],z[1]);if(f)c.moveTo(Z[0],Z[1]);else c.lineTo(Z[0],Z[1]);f=false;}}
           c.strokeStyle=COL.go;c.lineWidth=Math.max(7,lw*2.4);c.globalAlpha=.22;c.stroke();c.globalAlpha=1;
           for(const a of ALL){if(a===app)continue;const Z=P(a.n);if(!inV(Z))continue;if(a._sx===undefined){a._sx=null;if(!exAll(a).some(e=>e.kind===0)){const nx=nextNode(a.u,a.n,a.name);if(nx!=null&&(ADJ.get(a.n)||[]).some(z=>z[0]===nx))a._sx={p:[nx],st:0,kind:0,name:a.name,lab:""};}}slots(a);
-            for(const e of exAll(a)){if(e.st>=2&&showEx(e)&&!e.hid)curve(a,e,e.st===5?COL.emt:e.st===4?COL.warn:COL.no,e.st!==5,Math.max(2.4,lw-.5));}
+            for(const e of exAll(a)){if(a._keep&&!a._keep.has(e))continue;if(e.st>=2&&showEx(e)&&!e.hid&&!(a._noUturn&&Math.abs(e._ang||0)>2.45))curve(a,e,e.st===5?COL.emt:e.st===4?COL.warn:COL.no,e.st!==5,Math.max(2.4,lw-.5));}
             if(a._sx===undefined){a._sx=null;if(!exAll(a).some(e=>e.kind===0)){const nx=nextNode(a.u,a.n,a.name);if(nx!=null&&(ADJ.get(a.n)||[]).some(z=>z[0]===nx))a._sx={p:[nx],st:0,kind:0,name:a.name,lab:""};}}
-            if(a._sx)curve(a,a._sx,COL.go,false,Math.max(2.6,lw));
-            for(const e of exAll(a)){if(e.st===0&&!e.hid)curve(a,e,COL.go,false,Math.max(2.6,lw));}
-            const F=this.toScreen(Z[0],Z[1]);c.beginPath();c.arc(F[0],F[1],4.5,0,6.283);c.fillStyle=COL.go;c.fill();}}
+            if(a._sx&&!a._noStraight)curve(a,a._sx,COL.go,false,Math.max(2.6,lw));
+            for(const e of exAll(a)){if(a._keep&&!a._keep.has(e))continue;if(e.st===0&&!e.hid&&!(a._noStraight&&e.kind===0))curve(a,e,COL.go,false,Math.max(2.6,lw));}
+            const F=this.toScreen(Z[0],Z[1]);c.beginPath();c.arc(F[0],F[1],4.5,0,6.283);c.fillStyle=COL.ink;c.fill();c.lineWidth=1.5;c.strokeStyle=COL.halo;c.stroke();}}
         for(let j=1;j<run.length&&false;j++){const r=run[j];const Z=P(r.app.n);if(!inV(Z))continue;
           for(const e of exAll(r.app)){if(e.st>=2&&e.name&&!e.hid)curve(r.app,e,e.st===5?COL.emt:e.st===4?COL.warn:COL.no,e.st!==5,Math.max(2.4,lw-.5));}
           for(const e of exAll(r.app)){if(e.st===0&&!e.hid&&!isCont(r,e,j))curve(r.app,e,COL.go,false,Math.max(2.6,lw));}}
         /* cruce pulsado: todo, más grueso */
         if(app._sx===undefined){app._sx=null;if(!exAll(app).some(e=>e.kind===0)){const nx=nextNode(app.u,app.n,app.name);if(nx!=null&&(ADJ.get(app.n)||[]).some(z=>z[0]===nx))app._sx={p:[nx],st:0,kind:0,name:app.name,lab:""};}}
         slots(app);
-        if(CX)for(const e of exAll(app)){if(e.hid)curve(app,e,COL.muted||"#8a93a6",true,Math.max(2.4,lw-.5));}
-        for(const e of exAll(app)){if(e.st>=2&&showEx(e)&&!e.hid)curve(app,e,e.st===5?COL.emt:e.st===4?COL.warn:COL.no,e.st!==5,Math.max(3,lw));}
+        /* orden de dibujo: primero el recto y luego los giros de menos a más cerrados (los cerrados, que pasan por encima de la llegada, quedan arriba) */
+        {const L=exAll(app).filter(e=>CX||!e.hid);if(app._sx)L.push(app._sx);const sharp=e=>Math.abs(e._ang||0);
+          L.sort((x,y)=>sharp(x)-sharp(y));
+          for(const e of L){if(app._keep&&!app._keep.has(e))continue;if(!CX&&e.st===1)continue;if(app._noStraight&&e.kind===0&&e.st===0)continue;if(app._noUturn&&e.st!==0&&Math.abs(e._ang||0)>2.45)continue;if(e.hid){curve(app,e,COL.muted||"#8a93a6",true,Math.max(2.4,lw-.5));continue;}
+            if(e.st===0)curve(app,e,COL.go,false,Math.max(3.4,lw+1));else if(e.st===5)curve(app,e,COL.emt,false,Math.max(3,lw));else if(showEx(e))curve(app,e,e.st===4?COL.warn:COL.no,true,Math.max(3,lw));}}
+        if(false){
         /* seguir recto por la misma calle: si el cruce no lo trae como salida propia, se dibuja igual (si la calle sigue y se puede circular) */
         if(app._sx===undefined){app._sx=null;if(!exAll(app).some(e=>e.kind===0)){const nx=nextNode(app.u,app.n,app.name);if(nx!=null&&(ADJ.get(app.n)||[]).some(z=>z[0]===nx))app._sx={p:[nx],st:0,kind:0,name:app.name,lab:""};}}
         if(app._sx)curve(app,app._sx,COL.go,false,Math.max(3.4,lw+1));
-        for(const e of app.ex){if(e.st===5&&!e.name&&!e.hid)curve(app,e,COL.emt,false,Math.max(3,lw));}for(const e of exAll(app)){if(e.st===0&&!e.hid)curve(app,e,COL.go,false,Math.max(3.4,lw+1));}
-        const Zf=P(app.n);if(Zf){const F=this.toScreen(Zf[0],Zf[1]);c.beginPath();c.arc(F[0],F[1],7,0,6.283);c.fillStyle=COL.go;c.fill();c.lineWidth=2;c.strokeStyle=COL.halo;c.stroke();}}
+        for(const e of app.ex){if(e.st===5&&!e.name&&!e.hid)curve(app,e,COL.emt,false,Math.max(3,lw));}for(const e of exAll(app)){if(e.st===0&&!e.hid)curve(app,e,COL.go,false,Math.max(3.4,lw+1));}}
+        const Zf=P(app.n);if(Zf){const F=this.toScreen(Zf[0],Zf[1]);c.beginPath();c.arc(F[0],F[1],7,0,6.283);c.fillStyle=COL.ink;c.fill();c.lineWidth=2.5;c.strokeStyle=COL.halo;c.stroke();c.beginPath();c.arc(F[0],F[1],2.6,0,6.283);c.fillStyle=COL.halo;c.fill();   /* punto del cruce: neutro (no verde) */}}
+      c=mainC;}
     }
     if(this.showDir&&k>=0.22&&!laneOn&&this.dirArrows!==false){const v0=this.toWorld(-20,this.H+20),v1=this.toWorld(this.W+20,-20),step=k>=0.6?90:120,sz=k>=0.6?5.5:4.5;
       c.strokeStyle=COL.arrow;c.lineWidth=2;c.lineCap="round";c.lineJoin="round";c.beginPath();
@@ -1028,7 +1091,10 @@ class MapView{
     if(this.showDir&&this===mapE&&k>=0.35){this.sgVis=[];for(const g of SG){const p=this.toScreen(g[0],g[1]);if(p[0]<-12||p[1]<-12||p[0]>this.W+12||p[1]>this.H+12)continue;this.sgVis.push([p[0],p[1],g]);
         c.save();c.globalAlpha=g[3]===3||g[3]===2?0.45:g[3]===4?0.7:1;c.translate(p[0],p[1]);c.scale(.8,.8);drawRestr(c,0,0,[0,0,g[2]===4?4:g[2],90,0]);c.restore();}}else this.sgVis=[];
     if(this.showHitos){c.fillStyle=COL.pin;for(const h of H){const p=this.toScreen(h.x,h.y);if(p[0]<-5||p[1]<-5||p[0]>this.W+5||p[1]>this.H+5)continue;c.beginPath();c.arc(p[0],p[1],k>0.15?4.5:2.6,0,6.283);c.fill();}}
-    const discs=[];
+    /* nombres encima de las flechas pero translúcidos (opción A) o normal */
+    if(this._fcOn&&this._fcMode!=="flechas"){c.save();c.setTransform(1,0,0,1,0,0);c.drawImage(this._fc,0,0);c.restore();}
+    const lblA=this._fcOn&&this._fcMode==="nombres";if(lblA)c.globalAlpha=.7;
+    const discs=[];if(this._arrOcc)for(const o of this._arrOcc)discs.push(o);   /* no escribir nombres encima de las flechas del cruce pulsado */
     const hit=(x,y,r)=>{for(const o of discs){const dx=o[0]-x,dy=o[1]-y,rr=o[2]+r;if(dx*dx+dy*dy<rr*rr)return true;}return false;};
     const text=(t,x,y,ang,o)=>{const size=o.size||12;c.font=(o.bold?"700 ":"500 ")+size+"px Barlow, system-ui, sans-serif";
       const w=c.measureText(t).width,r=size*0.62,ca=Math.cos(ang),sa=Math.sin(ang),n=Math.max(1,Math.ceil(w/(r*1.6)));
@@ -1041,6 +1107,11 @@ class MapView{
       if(a&&a.length){const cand=[];for(let i=0;i<a.length;i+=4){const p=this.toScreen(a[i],a[i+1]);if(p[0]<24||p[1]<12||p[0]>this.W-24||p[1]>this.H-12)continue;cand.push([(a[i]-ref[0])**2+(a[i+1]-ref[1])**2,p[0],p[1],-a[i+2]*Math.PI/180]);}
         cand.sort((x,y)=>x[0]-y[0]);const used=[],gap=(o.gap||380)**2;
         for(const q of cand){if(n>=(o.max||1))break;if(used.some(u=>(u[0]-q[1])**2+(u[1]-q[2])**2<gap))continue;if(text(s.n,q[1],q[2],q[3],o)){used.push([q[1],q[2]]);n++;}}
+        /* con un cruce pulsado: si el sitio de siempre lo tapan las flechas, buscar otro trozo de la calle libre */
+        if(!n&&this._arrOcc&&this._arrOcc.length&&s.R){const c2=[];for(const r of s.R)for(let i=2;i<r.length;i+=2){const A=this.toScreen(r[i-2],r[i-1]),B=this.toScreen(r[i],r[i+1]),L=Math.hypot(B[0]-A[0],B[1]-A[1]);if(L<1)continue;
+            let an=Math.atan2(B[1]-A[1],B[0]-A[0]);if(an>Math.PI/2)an-=Math.PI;if(an<-Math.PI/2)an+=Math.PI;
+            for(let d_=0;d_<L;d_+=28){const x=A[0]+(B[0]-A[0])*d_/L,y=A[1]+(B[1]-A[1])*d_/L;if(x<24||y<12||x>this.W-24||y>this.H-12)continue;const w_=this.toWorld(x,y);c2.push([(w_[0]-ref[0])**2+(w_[1]-ref[1])**2,x,y,an]);}}
+          c2.sort((x,y)=>x[0]-y[0]);for(const q of c2){if(text(s.n,q[1],q[2],q[3],o)){n++;break;}}}
         if(n||!o.force)return n;}
       const p=this.toScreen(s.c[0],s.c[1]);if(!o.force&&(p[0]<0||p[1]<0||p[0]>this.W||p[1]>this.H))return 0;
       const oo=Object.assign({},o,{bold:true,clamp:true}),sz=oo.size||12,ws=s.n.split(" ");
@@ -1085,6 +1156,9 @@ class MapView{
       for(const s of S){if(n>=120)break;if(forced.has(s)||s.imp<minImp)continue;const b=s.b;if(b[2]<v0[0]||b[0]>v1[0]||b[3]<v0[1]||b[1]>v1[1])continue;if(k<0.8&&Math.max(b[2]-b[0],b[3]-b[1])*k<s.n.length*4)continue;
         n+=sname(s,{size:11.5,color:COL.ink,halo:s.hw?COL.hwy:COL.street,max:3,gap:420});}
       if(this.showHitos&&k>0.3)for(const h of H){if(n>=150)break;const p=this.toScreen(h.x,h.y);if(p[0]<0||p[1]<0||p[0]>this.W||p[1]>this.H)continue;if(text(h.n,p[0],p[1]-10,0,{size:11.5,color:COL.pin,bold:true}))n++;}}
+    if(lblA)c.globalAlpha=1;
+    /* flechas encima de los nombres pero translúcidas (opción B) */
+    if(this._fcOn&&this._fcMode==="flechas"){c.save();c.setTransform(1,0,0,1,0,0);c.globalAlpha=.62;c.drawImage(this._fc,0,0);c.restore();}
   }
 }
 
@@ -1099,7 +1173,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.2.20";
+const APPVER="0.2.21";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -2355,7 +2429,7 @@ function hideMap(on,onHint){const nm=$("nomap");nm.hidden=!on;if(!on)return;sess
 /* ---------- errores de corrección reportados por el usuario ---------- */
 let REP=lsGet("reports")||{list:[],del:[]};
 /* lo que ya he corregido: errores reportados hasta esta fecha y señales ya revisadas */
-const REPDONE=Date.parse("2026-12-01T18:52:00+01:00");
+const REPDONE=Date.parse("2026-12-01T21:52:00+01:00");
 {let ch=false;for(const r of REP.list)if(r.id<=REPDONE&&!REP.del.includes(r.id)){REP.del.push(r.id);ch=true;}if(ch)lsSet("reports",REP);}
 function saveRep(){lsSet("reports",REP);syncDirty=true;}
 function repVisible(){const d=new Set(REP.del);return REP.list.filter(r=>!d.has(r.id)).sort((a,b)=>b.id-a.id);}
@@ -2857,6 +2931,8 @@ function cxPatchApp(o){if(typeof REP==="undefined")return;const L=cxList();if(!L
       const p=[];let cur=o.n,prev=o.u;for(const q of c.pc||[]){const nb=[...(ADJ.get(cur)||[]),...(PRED.get(cur)||[])].map(z=>z[0]).find(x=>x!==prev&&!p.includes(x)&&cxNear(NODE.get(x),q));if(nb==null){p.length=0;break;}p.push(nb);prev=cur;cur=nb;}
       if(p.length){const e={p,st:c.s,kind:c.k,name:c.to||"",lab:"",usr:true,add:true,hid:!!c.h};o.ex.push(e);CXP.push(["add",o,e]);}}}}
 /* giro «largo»: sigue por la calle y gira en un cruce siguiente que tiene su propia flecha → se dibuja solo allí */
+let TNAMES=null;
+function relApp(a){if(!TNAMES)TNAMES=new Set(S.map(s=>s.n));return exAll(a).some(e=>e.name&&e.name!==a.name&&TNAMES.has(e.name));}
 function laterTurn(app,e){if(e.kind===0)return null;if(e._lt!==undefined)return e._lt;
   /* el giro es de un cruce posterior si el camino sigue recto desde este nodo hasta otro cruce que tiene su propia llegada
      (y ahí es donde gira): entonces se dibuja y se cuenta solo allí */
@@ -2987,14 +3063,17 @@ function laneTap(x,y,M,box0){M=M||mapE;if(!M.showLanes||M.k<0.45||!M.laneTiles)r
   if(!best)return false;
   const L=best.w[2];let path=best.fwd?L.slice(best.q-1):L.slice(0,best.q+1).reverse();
   let app=null;for(let q=1;q<path.length&&!app;q++)app=getApp(path[q-1]+","+path[q]);
+  /* cruces solo con calles fuera del temario (o sin nombre): no se muestran; se salta al siguiente cruce con una calle del temario */
+  if(app&&!relApp(app)){const rr=streetRun(app);let nx=null;for(let j=1;j<rr.length&&!nx;j++)if(relApp(rr[j].app))nx=rr[j].app;if(nx)app=nx;}
   if(!app){M.focus=null;M.focusRun=null;M.draw();return false;}
-  const sameSt=M.focus&&(M.focus===app||(ESID.get(app.u+","+app.n)>=0&&ESID.get(app.u+","+app.n)===ESID.get(M.focus.u+","+M.focus.n))||(!!app.name&&app.name===M.focus.name));
+  /* segundo toque sobre el MISMO cruce: todos los giros de la calle; tocar otro cruce enseña solo ese */
+  const sameSt=M.focus&&(M.focus===app||app.n===M.focus.n);
   /* segundo toque en el mismo cruce o en la misma calle: todos los giros de la calle (los dos sentidos); tercero: cerrar */
   if(sameSt&&M.focusAll){M.focus=null;M.focusRun=null;M.focusAll=null;M.draw();(box0||$("info")).style.display="none";return true;}
   if(sameSt&&!M.focusAll&&!CX){const f=M.focus,sid=ESID.get(f.u+","+f.n);const L=[];
-    for(const k of APP.keys()){const s=ESID.get(k);if(sid>=0?s!==sid:(getApp(k)||{}).name!==f.name)continue;const a=getApp(k);if(a)L.push(a);}
+    for(const k of APP.keys()){const s=ESID.get(k);if(sid>=0?s!==sid:(getApp(k)||{}).name!==f.name)continue;const a=getApp(k);if(a&&(a===f||relApp(a)))L.push(a);}
     M.focusAll=L;M.focusSid=sid;M.draw();const bx=box0||$("info");bx.style.display="block";
-    bx.innerHTML=esc("Todos los giros de "+(f.name||"esta vía"))+"<small>"+L.length+" cruces con sus giros (en todos los sentidos en que se circula). Toca otra vez la calle para cerrar.</small>";return true;}
+    bx.innerHTML=esc("Todos los giros de "+(f.name||"esta vía"))+"<small>"+L.length+" cruces con sus giros (en todos los sentidos en que se circula). Toca otra vez el cruce para cerrar.</small>";return true;}
   M.focusAll=null;
   const run=streetRun(app);if(M===mapE){M.hl=[];M.labels=[];}M.focus=app;M.focusRun=run;M.draw();
   const fmt=(a,e)=>KINDTXT[e.kind]+(e.name&&e.name!==a.name?" a "+e.name:e.kind===0?" por "+(e.name||a.name):e.name?"":" (vía sin nombre)")+(e.lab?" ("+e.lab+")":"");
