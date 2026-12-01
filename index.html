@@ -219,8 +219,12 @@ textarea{width:100%;min-height:90px;font:12px/1.3 ui-monospace,Menlo,monospace;b
 #chk-list .n{flex:none;width:26px;height:26px;border-radius:50%;background:var(--accent);color:#fff;font-weight:700;font-size:13px;display:grid;place-items:center}
 #chk-list input{flex:1;min-width:0;font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink)}
 #chk-list .del{flex:none;border:0;background:none;color:var(--muted);font-size:20px;width:32px;height:36px}
-#chk-list .mv{flex:none;border:0;background:none;color:var(--muted);font-size:13px;width:24px;height:36px;padding:0}
-#chk-list .mv:disabled{opacity:.25}
+#chk-list .grip{flex:none;border:0;background:none;color:var(--muted);width:36px;height:42px;padding:0;display:grid;place-items:center;touch-action:none;cursor:grab;border-radius:8px}
+#chk-list .grip:active{cursor:grabbing}
+#chk-list .grip svg{width:20px;height:14px}
+#chk-list li.drag{z-index:7;background:var(--surface);border-radius:12px;box-shadow:0 8px 22px rgba(0,0,0,.25);outline:2px solid var(--accent)}
+#chk-list li.drag .grip{color:var(--accent)}
+#chk-list li.moving{transition:none}
 #chk-list input.bad{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 8%,var(--surface))}
 #ocr-box{margin:10px 0 4px;padding:10px 12px;border:1px dashed var(--line);border-radius:12px}
 #ocr-box .opts{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
@@ -577,6 +581,7 @@ const mkPath=list=>{const p=new Path2D();for(const fl of list){let x=0,y=0;for(l
 function cellPaths(list){const M=new Map();for(const fl of list){let x=0,y=0;const p=new Path2D(),b=[1e9,1e9,-1e9,-1e9];for(let i=0;i<fl.length;i+=2){x+=fl[i];y+=fl[i+1];if(i)p.lineTo(x,-y);else p.moveTo(x,-y);if(x<b[0])b[0]=x;if(x>b[2])b[2]=x;if(y<b[1])b[1]=y;if(y>b[3])b[3]=y;}p.closePath();for(const key of cellsOf(b))addCell(M,key,p);}return M;}
 const GREENC=cellPaths(GW.g),WATERC=cellPaths(GW.w);delete GW.g;delete GW.w;
 /* circulación: líneas por sentido y salidas de cada cruce, por trozos de 4 km */
+let CX=null,CXP=[],CXCP=[],CXI=null,CXLc=null;   /* editor de cruces (más abajo) */
 const NODE=new Map(),LT={},APP=new Map(),EDGE1=new Map(),ADJ=new Map(),TWN=new Map(),PRED=new Map(),ESID=new Map(),PADJ=new Map(),ENM=new Map(),ELINK=new Set();
 const predAdd=(b,a,nm)=>{let L=PRED.get(b);if(!L){L=[];PRED.set(b,L);}if(!L.some(x=>x[0]===a))L.push([a,nm]);};
 const adjAdd=(a,b,nm)=>{let L=ADJ.get(a);if(!L){L=[];ADJ.set(a,L);}if(!L.some(x=>x[0]===b))L.push([b,nm]);};let ltFail=0;
@@ -591,7 +596,7 @@ function lTile(i,j,cb){const k=i+"_"+j;const t=LT[k];if(t)return t.d||null;if(!B
     if(w[0]!==1)for(let q=0;q<L.length;q++){let T=TWN.get(L[q]);if(!T){T=[];TWN.set(L[q],T);}if(q>0)T.push(L[q-1]);if(q<L.length-1)T.push(L[q+1]);}}
     d.cells=new Map();for(const w of d.w){let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const q of w[2]){const p=NODE.get(q);if(!p)continue;if(p[0]<x0)x0=p[0];if(p[0]>x1)x1=p[0];if(p[1]<y0)y0=p[1];if(p[1]>y1)y1=p[1];}if(x0>x1)continue;for(let i=Math.floor(x0/1000);i<=Math.floor(x1/1000);i++)for(let j=Math.floor(y0/1000);j<=Math.floor(y1/1000);j++){const key=i+"_"+j;let L=d.cells.get(key);if(!L){L=[];d.cells.set(key,L);}L.push(w);}}
     LT[k].d=d;cb();}).catch(()=>{ltFail++;delete LT[k];});return null;}
-function getApp(key){const v=APP.get(key);if(!v)return null;if(!Array.isArray(v))return v;const [a,s]=v;const o={u:a[0],n:a[1],name:s[a[2]],ex:a[3].map(e=>({p:e[0],st:e[1],kind:e[2],name:s[e[3]],lab:e.length>4?s[e[4]]:""})),rx:(a[4]||[]).map(e=>({p:e[0],st:e[1]}))};try{cxPatchApp(o);}catch(_){}APP.set(key,o);return o;}
+function getApp(key){const v=APP.get(key);if(!v)return null;if(!Array.isArray(v))return v;const [a,s]=v;const o={u:a[0],n:a[1],name:s[a[2]],ex:a[3].map(e=>({p:e[0],st:e[1],kind:e[2],name:s[e[3]],lab:e.length>4?s[e[4]]:"",hid:e.length>5&&e[5]===1})),rx:(a[4]||[]).map(e=>({p:e[0],st:e[1]}))};try{cxPatchApp(o);}catch(_){}APP.set(key,o);return o;}
 /* siguiente nodo al avanzar de a a b: misma calle y lo más recto posible */
 function nextNode(a,b,nm){const L=ADJ.get(b);if(!L)return null;const A=NODE.get(a),B=NODE.get(b);if(!A||!B)return null;const ux=B[0]-A[0],uy=B[1]-A[1],ul=Math.hypot(ux,uy)||1;let best=null,bs=-9;
   for(const [c,n] of L){if(c===a)continue;const C=NODE.get(c);if(!C)continue;const vx=C[0]-B[0],vy=C[1]-B[1],vl=Math.hypot(vx,vy)||1;const sc=(ux*vx+uy*vy)/(ul*vl)+(nm&&n===nm?1:0);if(sc>bs){bs=sc;best=c;}}return bs>-0.2?best:null;}
@@ -895,11 +900,12 @@ class MapView{
         const nm=app.name;const isCont=(r,e,j)=>j+1<run.length&&e.st===0&&(e.kind===0||(nm&&e.name===nm))&&run[j+1].path[0]===r.app.n&&e.p.every((q,ix)=>run[j+1].path[ix+1]===q);
         /* resto de cruces: solo los giros (no la continuación), permitidos en verde y prohibidos por señal en rojo */
         for(let j=1;j<run.length;j++){const r=run[j];const Z=P(r.app.n);if(!inV(Z))continue;
-          for(const e of r.app.ex){if(e.st>=2&&e.name)curve(r.app,e,e.st===5?COL.emt:e.st===4?COL.warn:COL.no,e.st!==5,Math.max(2.4,lw-.5));}
-          for(const e of r.app.ex){if(e.st===0&&!isCont(r,e,j))curve(r.app,e,COL.go,false,Math.max(2.6,lw));}}
+          for(const e of r.app.ex){if(e.st>=2&&e.name&&!e.hid&&!laterTurn(r.app,e))curve(r.app,e,e.st===5?COL.emt:e.st===4?COL.warn:COL.no,e.st!==5,Math.max(2.4,lw-.5));}
+          for(const e of r.app.ex){if(e.st===0&&!e.hid&&!isCont(r,e,j)&&!laterTurn(r.app,e))curve(r.app,e,COL.go,false,Math.max(2.6,lw));}}
         /* cruce pulsado: todo, más grueso */
-        for(const e of app.ex){if(e.st>=2&&showEx(e))curve(app,e,e.st===5?COL.emt:e.st===4?COL.warn:COL.no,e.st!==5,Math.max(3,lw));}
-        for(const e of app.ex){if(e.st===5&&!e.name)curve(app,e,COL.emt,false,Math.max(3,lw));}for(const e of app.ex){if(e.st===0)curve(app,e,COL.go,false,Math.max(3.4,lw+1));}
+        if(CX)for(const e of app.ex){if(e.hid&&!laterTurn(app,e))curve(app,e,COL.muted||"#8a93a6",true,Math.max(2.4,lw-.5));}
+        for(const e of app.ex){if(e.st>=2&&showEx(e)&&!e.hid&&!laterTurn(app,e))curve(app,e,e.st===5?COL.emt:e.st===4?COL.warn:COL.no,e.st!==5,Math.max(3,lw));}
+        for(const e of app.ex){if(e.st===5&&!e.name&&!e.hid)curve(app,e,COL.emt,false,Math.max(3,lw));}for(const e of app.ex){if(e.st===0&&!e.hid&&!laterTurn(app,e))curve(app,e,COL.go,false,Math.max(3.4,lw+1));}
         const Zf=P(app.n);if(Zf){const F=this.toScreen(Zf[0],Zf[1]);c.beginPath();c.arc(F[0],F[1],7,0,6.283);c.fillStyle=COL.go;c.fill();c.lineWidth=2;c.strokeStyle=COL.halo;c.stroke();}}
     }
     if(this.showDir&&k>=0.22&&!laneOn&&this.dirArrows!==false){const v0=this.toWorld(-20,this.H+20),v1=this.toWorld(this.W+20,-20),step=k>=0.6?90:120,sz=k>=0.6?5.5:4.5;
@@ -990,7 +996,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.2.14";
+const APPVER="0.2.15";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -2246,7 +2252,7 @@ function hideMap(on,onHint){const nm=$("nomap");nm.hidden=!on;if(!on)return;sess
 /* ---------- errores de corrección reportados por el usuario ---------- */
 let REP=lsGet("reports")||{list:[],del:[]};
 /* lo que ya he corregido: errores reportados hasta esta fecha y señales ya revisadas */
-const REPDONE=Date.parse("2026-12-01T17:20:00+01:00");
+const REPDONE=Date.parse("2026-12-01T17:49:00+01:00");
 {let ch=false;for(const r of REP.list)if(r.id<=REPDONE&&!REP.del.includes(r.id)){REP.del.push(r.id);ch=true;}if(ch)lsSet("reports",REP);}
 function saveRep(){lsSet("reports",REP);syncDirty=true;}
 function repVisible(){const d=new Set(REP.del);return REP.list.filter(r=>!d.has(r.id)).sort((a,b)=>b.id-a.id);}
@@ -2468,19 +2474,28 @@ function leadPaths(items,firstN,lastN){const res={};if(firstN===null)return res;
   return res;}
 const CHK={names:[],veh:"t"};
 const CHKCOL=["#2563eb","#9333ea","#ea580c","#0891b2","#db2777","#65a30d"];
-function chkRow(i,val){const li=document.createElement("li");li.innerHTML='<span class="n" style="background:'+CHKCOL[i%CHKCOL.length]+'">'+(i+1)+'</span><input type="text" placeholder="Calle o hito '+(i+1)+'" autocomplete="off"><button class="mv up" aria-label="Subir">▲</button><button class="mv dn" aria-label="Bajar">▼</button><button class="del" aria-label="Quitar">×</button>';
+function chkRow(i,val){const li=document.createElement("li");li.innerHTML='<span class="n" style="background:'+CHKCOL[i%CHKCOL.length]+'">'+(i+1)+'</span><input type="text" placeholder="Calle o hito '+(i+1)+'" autocomplete="off"><button class="grip" aria-label="Arrastrar para mover" title="Arrastra para cambiar el orden"><svg viewBox="0 0 20 14"><path d="M2 4h16M2 10h16" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button><button class="del" aria-label="Quitar">×</button>';
   const inp=li.querySelector("input");inp.value=val||"";
   inp.addEventListener("input",()=>{const v=norm(inp.value.trim());let sg=li.querySelector(".sug");if(sg)sg.remove();if(v.length<2)return;
     inp._o=null;const m=[];for(const o of S){if(o.nn.includes(v))m.push(o);if(m.length>=6)break;}for(const o of H){if(m.length>=10)break;if(o.nn.includes(v))m.push(o);}if(!m.length)return;
     sg=document.createElement("div");sg.className="sug";m.forEach(o=>{const b=document.createElement("button");b.innerHTML=esc(o.n)+(o.kind==="s"?"":' <small style="color:var(--muted)">hito</small>');b.onmousedown=e=>e.preventDefault();b.onclick=()=>{inp.value=o.n;inp._o=o;sg.remove();const nx=li.nextElementSibling;if(nx)nx.querySelector("input").focus();};sg.appendChild(b);});li.appendChild(sg);});
   inp.addEventListener("blur",()=>setTimeout(()=>{const sg=li.querySelector(".sug");if(sg)sg.remove();},150));
   li.querySelector(".del").onclick=()=>{li.remove();chkRenum();};
-  /* mover arriba / abajo (para meter una calle entre otras dos) */
-  li.querySelector(".up").onclick=()=>{const p=li.previousElementSibling;if(p){li.parentNode.insertBefore(li,p);chkRenum();}};
-  li.querySelector(".dn").onclick=()=>{const n=li.nextElementSibling;if(n){li.parentNode.insertBefore(n,li);chkRenum();}};
+  /* arrastrar por la doble barra para cambiar el orden (meter una calle entre otras dos, mover un hito al principio...) */
+  const g=li.querySelector(".grip");
+  g.addEventListener("pointerdown",ev=>{if(ev.button>0)return;ev.preventDefault();const L=li.parentNode;try{g.setPointerCapture(ev.pointerId);}catch(_){}
+    const y0=ev.clientY,top0=li.offsetTop;li.classList.add("drag");document.activeElement&&document.activeElement.blur&&document.activeElement.blur();
+    const mid=el=>el.offsetTop+el.offsetHeight/2;
+    const mv=e=>{e.preventDefault();const cur=top0+(e.clientY-y0)+li.offsetHeight/2;
+      for(let k=0;k<20;k++){const p=li.previousElementSibling,n=li.nextElementSibling;if(p&&cur<mid(p))L.insertBefore(li,p);else if(n&&cur>mid(n))L.insertBefore(n,li);else break;}
+      li.style.transform="translateY("+(top0+(e.clientY-y0)-li.offsetTop)+"px)";chkRenum();
+      /* cerca del borde de la pantalla, desplazar */
+      const sc=li.closest(".view")||document.scrollingElement;if(e.clientY<70)sc.scrollTop-=8;else if(e.clientY>innerHeight-70)sc.scrollTop+=8;};
+    const up=()=>{g.removeEventListener("pointermove",mv);g.removeEventListener("pointerup",up);g.removeEventListener("pointercancel",up);li.style.transform="";li.classList.remove("drag");chkRenum();};
+    g.addEventListener("pointermove",mv);g.addEventListener("pointerup",up);g.addEventListener("pointercancel",up);});
   inp.addEventListener("input",()=>inp.classList.remove("bad"));
   return li;}
-function chkRenum(){const K=[...$("chk-list").children];K.forEach((li,i)=>{const u=li.querySelector(".up"),d=li.querySelector(".dn");if(u)u.disabled=i===0;if(d)d.disabled=i===K.length-1;li.querySelector(".n").textContent=i+1;li.querySelector(".n").style.background=CHKCOL[i%CHKCOL.length];li.querySelector("input").placeholder="Calle o hito "+(i+1);});}
+function chkRenum(){const K=[...$("chk-list").children];K.forEach((li,i)=>{li.querySelector(".n").textContent=i+1;li.querySelector(".n").style.background=CHKCOL[i%CHKCOL.length];li.querySelector("input").placeholder="Calle o hito "+(i+1);});}
 function chkInit(names){const L=$("chk-list");L.innerHTML="";(names&&names.length?names:["","",""]).forEach((n,i)=>{const li=chkRow(i,typeof n==="string"?n:n.n);if(typeof n!=="string"){const inp=li.querySelector("input");if(n.o)inp._o=n.o;else inp.classList.add("bad");}L.appendChild(li);});chkRenum();}
 /* ---- leer un enunciado de examen de una foto (OCR en el propio móvil con Tesseract) ---- */
 let TESS=null;
@@ -2718,17 +2733,29 @@ $("cb-sat").onclick=()=>{CHK.vSat=!CHK.vSat;$("cb-sat").classList.toggle("on",CH
 /* ---------- editor de cruces: el usuario cambia los giros (verde = permitido, rojo = prohibido, morado = solo prioritarios) ----------
    Los cambios confirmados se guardan como un reporte (se sincroniza y me llega con «Errores reportados») y se aplican ya en el mapa,
    el comprobador y las tarjetas de Hoy. Cuando los incorpore a los datos, pasan a ser lo normal de la siguiente versión. */
-const CXCOL={0:"var(--go)",3:"var(--no)",5:"var(--emt)"},CXNAME={0:"Permitido",3:"Prohibido",5:"Solo prioritarios"};
-const cxStN=s=>s===0?"permitido":s===5?"solo prioritarios":s===4?"señal sin confirmar":"prohibido";
-let CX=null,CXP=[],CXCP=[],CXI=null;
-function cxList(){const d=new Set(REP.del);const out=[];for(const r of REP.list)if(r.cx&&!d.has(r.id))for(const c of r.cx)out.push(c);return out;}
+const CXCOL={0:"var(--go)",3:"var(--no)",5:"var(--emt)","-1":"var(--muted)"},CXNAME={0:"Permitido",3:"Prohibido",5:"Solo prioritarios","-1":"Ocultar flecha"};
+const cxStN=s=>s==null?"no existía":s===0?"permitido":s===5?"solo prioritarios":s===4?"señal sin confirmar":"prohibido";
+const cxCS=c=>c.isNew?"nueva · "+cxStN(c.e.st):(c.e.hid?"oculta":cxStN(c.e.st)),cxCO=c=>c.isNew?"no existía":(c.oh?"oculta":cxStN(c.o));
+
+function cxList(){if(CXLc)return CXLc;const d=new Set(REP.del);const out=CXLc=[];for(const r of REP.list)if(r.cx&&!d.has(r.id))for(const c of r.cx)out.push(c);return out;}
 const cxNear=(P,q,t)=>!!(P&&q&&Math.hypot(P[0]-q[0],P[1]-q[1])<=(t||2.5));
 const cxXY=n=>{const P=NODE.get(n);return P?[Math.round(P[0]*10)/10,Math.round(P[1]*10)/10]:null;};
 function cxFor(n){if(!CXI){CXI=new Map();for(const c of cxList()){const k=Math.round(c.n[0]/20)+","+Math.round(c.n[1]/20);if(!CXI.has(k))CXI.set(k,[]);CXI.get(k).push(c);}}
   if(!CXI.size)return [];const P=NODE.get(n);if(!P)return [];const i=Math.round(P[0]/20),j=Math.round(P[1]/20),out=[];
   for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const L=CXI.get((i+a)+","+(j+b));if(L)for(const c of L)if(cxNear(P,c.n))out.push(c);}return out;}
-function cxPatchApp(o){if(typeof REP==="undefined")return;const L=cxFor(o.n);if(!L.length)return;const U=NODE.get(o.u);
-  for(const c of L){if(!cxNear(U,c.u))continue;for(const e of o.ex){if(e.kind!==c.k||!cxNear(NODE.get(e.p[0]),c.q))continue;if(c.z&&!cxNear(NODE.get(e.p[e.p.length-1]),c.z))continue;CXP.push([e,e.st,e.usr]);e.st=c.s;e.usr=true;}}}
+function cxPatchApp(o){if(typeof REP==="undefined")return;const L=cxList();if(!L.length)return;const N0=NODE.get(o.n);if(!N0)return;
+  for(const c of L){if(Math.hypot(c.n[0]-N0[0],c.n[1]-N0[1])>200)continue;
+    for(const e of o.ex){const seq=[o.u,o.n,...e.p];
+      /* el giro editado puede empezar en este cruce o más adelante (un giro «largo» que pasa por ese cruce: se corrige igual) */
+      for(let i=0;i+2<seq.length;i++){if(!cxNear(NODE.get(seq[i]),c.u)||!cxNear(NODE.get(seq[i+1]),c.n)||!cxNear(NODE.get(seq[i+2]),c.q))continue;
+        if(c.add||(i===0&&e.kind!==c.k))continue;if(c.z&&!cxNear(NODE.get(seq[seq.length-1]),c.z))continue;CXP.push([e,e.st,e.usr,e.hid]);e.st=c.s;e.usr=true;if(i===0&&c.h!=null)e.hid=!!c.h;break;}}
+    /* flecha nueva dibujada por el usuario */
+    if(c.add&&cxNear(NODE.get(o.u),c.u)&&cxNear(N0,c.n)&&!o.ex.some(e=>cxNear(NODE.get(e.p[e.p.length-1]),c.z))){
+      const p=[];let cur=o.n,prev=o.u;for(const q of c.pc||[]){const nb=[...(ADJ.get(cur)||[]),...(PRED.get(cur)||[])].map(z=>z[0]).find(x=>x!==prev&&!p.includes(x)&&cxNear(NODE.get(x),q));if(nb==null){p.length=0;break;}p.push(nb);prev=cur;cur=nb;}
+      if(p.length){const e={p,st:c.s,kind:c.k,name:c.to||"",lab:"",usr:true,add:true,hid:!!c.h};o.ex.push(e);CXP.push(["add",o,e]);}}}}
+/* giro «largo»: sigue por la calle y gira en un cruce siguiente que tiene su propia flecha → se dibuja solo allí */
+function laterTurn(app,e){if(e.kind===0)return null;for(let i=0;i+1<e.p.length;i++){const prev=i===0?app.n:e.p[i-1],m=e.p[i];const a2=getApp(prev+","+m);if(!a2)continue;
+    const rest=e.p.slice(i+1);const f=a2.ex.find(f=>f.p.length===rest.length&&f.p.every((q,j)=>q===rest[j]));if(f)return [a2,f];}return null;}
 const cxHead=(u,n)=>{const a=(Math.atan2(n[0]-u[0],n[1]-u[1])*180/Math.PI+360)%360;return Math.floor(((a+22.5)%360)/45);};
 function cxPatchCards(){for(let i=CXCP.length-1;i>=0;i--){const [c,s,sc]=CXCP[i];c.s=s;if(sc===undefined)delete c.sc;else c.sc=sc;}CXCP=[];
   if(!CN.length)return;const L=cxList();if(!L.length)return;
@@ -2736,7 +2763,8 @@ function cxPatchCards(){for(let i=CXCP.length-1;i>=0;i--){const [c,s,sc]=CXCP[i]
     for(const c of CN){if(!As.has(c.a)||c.k!==x.k||!cnB(c)||cnB(c).n!==x.to||Math.hypot(c.x-x.n[0],c.y-x.n[1])>50)continue;const dh=Math.abs(c.h-hd)%8;if(Math.min(dh,8-dh)>1)continue;
       CXCP.push([c,c.s,c.sc]);c.s=x.s===0?0:2;delete c.sc;}}
   CNW=null;}
-function cxRefresh(){for(let i=CXP.length-1;i>=0;i--){const [e,s,u]=CXP[i];e.st=s;e.usr=u;}CXP=[];CXI=null;
+function cxUndoP(r){if(r[0]==="add"){const L=r[1].ex,i=L.indexOf(r[2]);if(i>=0)L.splice(i,1);return;}const [e,s,u,h]=r;e.st=s;e.usr=u;e.hid=h;}
+function cxRefresh(){for(let i=CXP.length-1;i>=0;i--)cxUndoP(CXP[i]);CXP=[];CXI=null;CXLc=null;
   for(const v of APP.values())if(v&&!Array.isArray(v))cxPatchApp(v);try{cxPatchCards();}catch(_){}
   for(const M of [mapE,mapS,mapC])if(M&&M.draw)M.draw();}
 /* llegada al cruce desde un toque en una línea de circulación (como laneTap) */
@@ -2749,16 +2777,38 @@ function cxApproach(x,y){const M=mapE,tol=26/M.k;let best=null,bd=tol;
 /* destino: la calle tocada; entre los giros hacia ella, el que acaba más cerca del toque */
 function cxExit(x,y){const a=CX.app;if(!a)return null;const M=mapE,tol=30/M.k;let nm=null,bd=tol;
   for(const w of (M.visW||[])){const L=w[2];for(let q=1;q<L.length;q++){const A=NODE.get(L[q-1]),B=NODE.get(L[q]);if(!A||!B)continue;const d=segDist(x,y,A,B);if(d<bd){bd=d;nm=w._nm;}}}
-  let cand=a.ex.filter(e=>nm!=null&&(e.name||"")===nm);if(!cand.length)return null;
+  let cand=a.ex.filter(e=>nm!=null&&(e.name||"")===nm&&!laterTurn(a,e));if(!cand.length)return null;
   const endP=e=>{let seq=[a.n,...e.p];for(let g=0;g<4;g++){const c=nextNode(seq[seq.length-2],seq[seq.length-1],e.name);if(c==null)break;seq.push(c);}return NODE.get(seq[seq.length-1])||NODE.get(e.p[e.p.length-1]);};
   let best=null,bb=1e18;for(const e of cand){const P=endP(e);const pts=[a.n,...e.p].map(q=>NODE.get(q)).filter(Boolean);if(P)pts.push(P);let d=1e18;for(let q=1;q<pts.length;q++)d=Math.min(d,segDist(x,y,pts[q-1],pts[q]));
     /* un toque justo en el cruce es ambiguo: mejor el giro cuyo tramo de salida pasa más cerca */
     if(d<bb){bb=d;best=e;}}
   return best;}
+/* flecha nueva: camino más corto (en cualquier sentido, hasta 150 m) desde el cruce hasta la calle tocada */
+function cxNew(x,y){const a=CX.app;if(!a)return null;const M=mapE,tol=30/M.k;let bw=null,bd=tol;
+  for(const w of (M.visW||[])){const L=w[2];for(let q=1;q<L.length;q++){const A=NODE.get(L[q-1]),B=NODE.get(L[q]);if(!A||!B)continue;const d=segDist(x,y,A,B);if(d<bd){bd=d;bw=w;}}}
+  if(!bw)return null;const tgt=new Set(bw[2].filter(q=>{const P=NODE.get(q);return P&&Math.hypot(P[0]-x,P[1]-y)<70;}));if(!tgt.size)return null;
+  const dist=new Map([[a.n,0]]),par=new Map(),pq=[[0,a.n]];let hit=null;
+  while(pq.length){pq.sort((p,q)=>q[0]-p[0]);const [d,v]=pq.pop();if(d>dist.get(v))continue;if(v!==a.n&&tgt.has(v)){hit=v;break;}if(d>150)break;
+    for(const z of [...(ADJ.get(v)||[]),...(PRED.get(v)||[])]){const c=z[0];if(c===a.u&&v===a.n)continue;const P=NODE.get(v),Q=NODE.get(c);if(!P||!Q)continue;const nd=d+Math.hypot(Q[0]-P[0],Q[1]-P[1]);if(nd<(dist.has(c)?dist.get(c):1e18)){dist.set(c,nd);par.set(c,v);pq.push([nd,c]);}}}
+  if(hit==null)return null;const p=[];for(let v=hit;v!==a.n;v=par.get(v))p.unshift(v);
+  /* un tramo más por la calle de destino, hacia donde se tocó */
+  const last=p[p.length-1],pv=p.length>1?p[p.length-2]:a.n;const L=bw[2],i=L.indexOf(last);let best=null,bb=1e18;
+  for(const j of [i-1,i+1])if(j>=0&&j<L.length&&L[j]!==pv&&!p.includes(L[j])){const P=NODE.get(L[j]);if(P){const d=Math.hypot(P[0]-x,P[1]-y);if(d<bb){bb=d;best=L[j];}}}
+  const Pl=NODE.get(last);if(best!=null&&Pl&&bb<Math.hypot(Pl[0]-x,Pl[1]-y))p.push(best);
+  /* qué giro es: ángulo entre la llegada y la salida (unos 25 m después del cruce) */
+  const U=NODE.get(a.u),N=NODE.get(a.n);let E=NODE.get(p[p.length-1]),acc=0,pr=N;for(const q of p){const P=NODE.get(q);if(!P)continue;acc+=Math.hypot(P[0]-pr[0],P[1]-pr[1]);pr=P;if(acc>=25){E=P;break;}}
+  const ux=N[0]-U[0],uy=N[1]-U[1],vx=E[0]-N[0],vy=E[1]-N[1],an=Math.atan2(ux*vy-uy*vx,ux*vx+uy*vy)*180/Math.PI;
+  const kind=Math.abs(an)<30?0:Math.abs(an)>150?3:an>0?1:2;
+  return {p,st:0,kind,name:bw._nm||"",lab:"",usr:true,add:true};}
 function cxTap(x,y){if(!CX)return;
+  if(CX.newMode&&CX.app){const ne=cxNew(x,y);if(!ne){cxMsg("No encuentro un camino desde este cruce hasta esa calle (máx. 150 m).");return;}
+    if(CX.app.ex.some(e=>e.p[e.p.length-1]===ne.p[ne.p.length-1])){cxMsg("Esa flecha ya existe: sal de «Flecha nueva» y cámbiale el color.");return;}
+    ne.st=CX.col===-1?0:CX.col;CX.app.ex.push(ne);CX.ch.push({e:ne,app:CX.app,o:null,ou:false,oh:false,isNew:true});CX.newMode=false;cxMsg("");mapE.draw();cxUI();return;}
   const e=CX.app?cxExit(x,y):null;
-  if(e){const s=CX.col;let c=CX.ch.find(z=>z.e===e);if(!c){if(e.st===s){cxMsg("Ese giro ya está "+cxStN(s)+".");return;}c={e,app:CX.app,o:e.st,ou:e.usr};CX.ch.push(c);}
-    e.st=s;e.usr=true;if(s===c.o){e.usr=c.ou;CX.ch.splice(CX.ch.indexOf(c),1);}cxMsg("");mapE.draw();cxUI();return;}
+  if(e){const s=CX.col;let c=CX.ch.find(z=>z.e===e);
+    if(!c){if(s!==-1&&e.st===s&&!e.hid){cxMsg("Ese giro ya está "+cxStN(s)+".");return;}c={e,app:CX.app,o:e.st,ou:e.usr,oh:!!e.hid};CX.ch.push(c);}
+    if(s===-1)e.hid=!e.hid;else{e.st=s;e.hid=false;}e.usr=true;
+    if(!c.isNew&&e.st===c.o&&!!e.hid===c.oh){e.usr=c.ou;CX.ch.splice(CX.ch.indexOf(c),1);}cxMsg("");mapE.draw();cxUI();return;}
   const a=cxApproach(x,y);
   if(a){CX.app=a;mapE.focus=a;mapE.focusRun=streetRun(a);mapE.draw();cxMsg("");cxUI();return;}
   cxMsg(CX.app?"Toca una de las calles a las que se puede ir desde este cruce (o otra calle de llegada).":"Toca la línea de la calle por la que llegas, un poco antes del cruce.");}
@@ -2769,7 +2819,7 @@ const cxDesc=c=>"Por "+(c.app.name||"vía sin nombre")+": "+KINDTXT[c.e.kind]+(c
 function cxHist(){if(!CX||!CX.app)return [];const P=NODE.get(CX.app.n);if(!P)return [];const d=new Set(REP.del);
   return REP.list.filter(r=>r.cx&&!d.has(r.id)&&r.cx.some(c=>Math.hypot(c.n[0]-P[0],c.n[1]-P[1])<40)).sort((a,b)=>b.id-a.id);}
 function cxHistUI(){const bar=$("cxbar"),H=cxHist();
-  bar.innerHTML='<h4>Historial de este cruce</h4>'+(H.length?'<div class="cx-ch">'+H.map((r,i)=>'<div style="flex-direction:column;align-items:flex-start"><span class="note" style="margin:0">'+esc(new Date(r.t).toLocaleString("es-ES"))+(i===0?" · el último":"")+'</span>'+r.cx.map(c=>'<span>Por '+esc(c.a||"vía sin nombre")+': '+esc(KINDTXT[c.k])+(c.to&&c.to!==c.a?" a "+esc(c.to):"")+' → <b style="color:'+(CXCOL[c.s]||"var(--no)")+'">'+esc(cxStN(c.s))+'</b> <span class="note">(antes '+esc(cxStN(c.o))+')</span></span>').join("")+
+  bar.innerHTML='<h4>Historial de este cruce</h4>'+(H.length?'<div class="cx-ch">'+H.map((r,i)=>'<div style="flex-direction:column;align-items:flex-start"><span class="note" style="margin:0">'+esc(new Date(r.t).toLocaleString("es-ES"))+(i===0?" · el último":"")+'</span>'+r.cx.map(c=>'<span>Por '+esc(c.a||"vía sin nombre")+': '+esc(KINDTXT[c.k])+(c.to&&c.to!==c.a?" a "+esc(c.to):"")+' → <b style="color:'+(c.h?CXCOL[-1]:(CXCOL[c.s]||"var(--no)"))+'">'+esc(c.add?"nueva · "+cxStN(c.s):c.h?"oculta":cxStN(c.s))+'</b> <span class="note">(antes '+esc(c.add?"no existía":cxStN(c.o))+')</span></span>').join("")+
     '<button class="rep-link" data-h="'+i+'">Volver a como estaba antes de este cambio'+(i>0?" (deshace también los "+i+" más nuevos)":"")+'</button></div>').join("")+'</div>':'<p class="note" style="margin:0">Este cruce no tiene cambios tuyos guardados: está como en los datos de la app.</p>')+
     '<div class="cx-row">'+(H.length?'<button class="btn small" id="cx-orig">Restaurar el original</button>':'')+'<button class="btn small primary" id="cx-hback">Volver al editor</button></div>';
   const undoFrom=i=>{for(const r of H.slice(0,i+1))REP.del.push(r.id);saveRep();cxRefresh();cxHistUI();};
@@ -2777,28 +2827,35 @@ function cxHistUI(){const bar=$("cxbar"),H=cxHist();
   if(H.length)$("cx-orig").onclick=ev=>{ev.stopPropagation();undoFrom(H.length-1);};
   $("cx-hback").onclick=ev=>{ev.stopPropagation();cxUI();};}
 function cxUI(confirmView){const bar=$("cxbar");if(!CX){bar.style.display="none";return;}bar.style.display="flex";$("info").style.display="none";
-  if(confirmView){bar.innerHTML='<h4>¿Aplicar '+CX.ch.length+(CX.ch.length===1?" cambio":" cambios")+'?</h4><div class="cx-ch">'+CX.ch.map(c=>'<div><span>'+esc(cxDesc(c))+'</span><b style="color:'+CXCOL[c.e.st]+'">'+esc(cxStN(c.o))+' → '+esc(cxStN(c.e.st))+'</b></div>').join("")+'</div><p class="note" style="margin:0">Se aplican ya en el mapa, en el comprobador y en las tarjetas de Hoy, y se guardan en «Errores reportados» para que sean lo normal en la próxima versión. Si borras ese reporte, se deshacen.</p><div class="cx-row"><button class="btn small primary" id="cx-yes">Sí, aplicar</button><button class="btn small" id="cx-back">Volver</button></div>';
+  if(confirmView){bar.innerHTML='<h4>¿Aplicar '+CX.ch.length+(CX.ch.length===1?" cambio":" cambios")+'?</h4><div class="cx-ch">'+CX.ch.map(c=>'<div><span>'+esc(cxDesc(c))+'</span><b style="color:'+(c.e.hid?CXCOL[-1]:CXCOL[c.e.st])+'">'+esc(cxCO(c))+' → '+esc(cxCS(c))+'</b></div>').join("")+'</div><p class="note" style="margin:0">Se aplican ya en el mapa, en el comprobador y en las tarjetas de Hoy, y se guardan en «Errores reportados» para que sean lo normal en la próxima versión. Si borras ese reporte, se deshacen.</p><div class="cx-row"><button class="btn small primary" id="cx-yes">Sí, aplicar</button><button class="btn small" id="cx-back">Volver</button></div>';
     $("cx-yes").onclick=cxSave;$("cx-back").onclick=()=>cxUI();return;}
   const step=!CX.app?'<b>1.</b> Toca la calle por la que <b>llegas</b> al cruce (un poco antes de él).':'<b>2.</b> Elige un color y toca la calle a la que <b>vas</b>. Llegas por <b>'+esc(CX.app.name||"vía sin nombre")+'</b> · para cambiar de llegada, toca otra calle.';
-  bar.innerHTML='<h4>Modificar cruce</h4><div class="cx-cols">'+[0,3,5].map(s=>'<button class="cx-col'+(CX.col===s?" on":"")+'" data-s="'+s+'" style="color:'+CXCOL[s]+'">'+cxArrow(CXCOL[s])+'<span style="color:var(--ink)">'+CXNAME[s]+'</span></button>').join("")+'</div><div class="cx-step">'+step+'</div><div class="cx-step" id="cx-msg" style="color:var(--warn)">'+esc(cxM)+'</div>'+
-    (CX.ch.length?'<div class="cx-ch">'+CX.ch.map((c,i)=>'<div><span>'+esc(cxDesc(c))+' → <b style="color:'+CXCOL[c.e.st]+'">'+esc(cxStN(c.e.st))+'</b></span><button class="rep-link" data-u="'+i+'">Deshacer</button></div>').join("")+'</div>':'')+
+  bar.innerHTML='<h4>Modificar cruce</h4><div class="cx-cols">'+[0,3,5,-1].map(s=>'<button class="cx-col'+(CX.col===s?" on":"")+'" data-s="'+s+'" style="color:'+CXCOL[s]+'">'+(s===-1?'<svg viewBox="0 0 22 14"><path d="M2 7h15" stroke="currentColor" stroke-width="3" fill="none" stroke-dasharray="3 3"/><path d="M6 2l10 10M16 2L6 12" stroke="currentColor" stroke-width="2.4"/></svg>':cxArrow(CXCOL[s]))+'<span style="color:var(--ink)">'+CXNAME[s]+'</span></button>').join("")+
+    (CX.app?'<button class="cx-col'+(CX.newMode?" on":"")+'" id="cx-new" style="color:var(--accent)">✚ <span style="color:var(--ink)">Flecha nueva</span></button>':'')+'</div>'+
+    '<div class="cx-row"><button class="chip'+(mapE.sat?" on":"")+'" id="cx-sat">Satélite</button><button class="chip" id="cx-sv">Street View aquí</button></div><div class="cx-step">'+(CX.newMode?'<b>Flecha nueva:</b> toca la calle a la que quieres que llegue la flecha. Se dibuja con el color elegido.':step)+'</div><div class="cx-step" id="cx-msg" style="color:var(--warn)">'+esc(cxM)+'</div>'+
+    (CX.ch.length?'<div class="cx-ch">'+CX.ch.map((c,i)=>'<div><span>'+esc(cxDesc(c))+' → <b style="color:'+(c.e.hid?CXCOL[-1]:CXCOL[c.e.st])+'">'+esc(cxCS(c))+'</b></span><button class="rep-link" data-u="'+i+'">Deshacer</button></div>').join("")+'</div>':'')+
     '<div class="cx-row"><button class="btn small primary" id="cx-ok"'+(CX.ch.length?"":" disabled")+'>Confirmar cambios'+(CX.ch.length?" ("+CX.ch.length+")":"")+'</button><button class="btn small" id="cx-cancel">Cancelar</button>'+(CX.app?'<button class="btn small" id="cx-hist">🕘 Historial'+(cxHist().length?" ("+cxHist().length+")":"")+'</button>':'')+'</div>';
-  bar.querySelectorAll(".cx-col").forEach(b=>b.onclick=ev=>{ev.stopPropagation();CX.col=+b.dataset.s;cxUI();});
-  bar.querySelectorAll("[data-u]").forEach(b=>b.onclick=ev=>{ev.stopPropagation();const c=CX.ch[+b.dataset.u];c.e.st=c.o;c.e.usr=c.ou;CX.ch.splice(+b.dataset.u,1);mapE.draw();cxUI();});
+  bar.querySelectorAll(".cx-col[data-s]").forEach(b=>b.onclick=ev=>{ev.stopPropagation();CX.col=+b.dataset.s;cxUI();});
+  if($("cx-new"))$("cx-new").onclick=ev=>{ev.stopPropagation();CX.newMode=!CX.newMode;cxUI();};
+  $("cx-sat").onclick=ev=>{ev.stopPropagation();$("ch-sat").click();cxUI();};
+  $("cx-sv").onclick=ev=>{ev.stopPropagation();$("sv").click();};
+  bar.querySelectorAll("[data-u]").forEach(b=>b.onclick=ev=>{ev.stopPropagation();const c=CX.ch[+b.dataset.u];cxUndoC(c);CX.ch.splice(+b.dataset.u,1);mapE.draw();cxUI();});
   $("cx-ok").onclick=ev=>{ev.stopPropagation();if(CX.ch.length)cxUI(true);};
-  if($("cx-hist"))$("cx-hist").onclick=ev=>{ev.stopPropagation();for(let i=CX.ch.length-1;i>=0;i--){const c=CX.ch[i];c.e.st=c.o;c.e.usr=c.ou;}CX.ch=[];mapE.draw();cxHistUI();};$("cx-cancel").onclick=ev=>{ev.stopPropagation();cxEnd(true);};}
+  if($("cx-hist"))$("cx-hist").onclick=ev=>{ev.stopPropagation();for(let i=CX.ch.length-1;i>=0;i--)cxUndoC(CX.ch[i]);CX.ch=[];mapE.draw();cxHistUI();};$("cx-cancel").onclick=ev=>{ev.stopPropagation();cxEnd(true);};}
 function cxStart(app){if(!mapE.showLanes)$("ch-lane").click();if(mapE.k<0.9){mapE.k=0.9;}
   CX={col:3,app:null,ch:[],tap0:mapE.onTap};mapE.onTap=cxTap;cxM="";
   if(app){CX.app=app;mapE.focus=app;mapE.focusRun=streetRun(app);const Z=NODE.get(app.n);if(Z){mapE.cx=Z[0];mapE.cy=Z[1];}}
   mapE.draw();cxUI();}
-function cxEnd(revert){if(!CX)return;if(revert)for(let i=CX.ch.length-1;i>=0;i--){const c=CX.ch[i];c.e.st=c.o;c.e.usr=c.ou;}
+function cxUndoC(c){if(c.isNew){const L=c.app.ex,i=L.indexOf(c.e);if(i>=0)L.splice(i,1);return;}c.e.st=c.o;c.e.usr=c.ou;c.e.hid=c.oh;}
+function cxEnd(revert){if(!CX)return;if(revert)for(let i=CX.ch.length-1;i>=0;i--)cxUndoC(CX.ch[i]);
   mapE.onTap=CX.tap0;CX=null;cxUI();mapE.draw();}
 function cxSave(){if(!CX||!CX.ch.length)return;
-  const cx=CX.ch.map(c=>({n:cxXY(c.app.n),u:cxXY(c.app.u),a:c.app.name||"",to:c.e.name||"",k:c.e.kind,q:cxXY(c.e.p[0]),z:cxXY(c.e.p[c.e.p.length-1]),o:c.o,s:c.e.st}));
+  const cx=CX.ch.map(c=>Object.assign({n:cxXY(c.app.n),u:cxXY(c.app.u),a:c.app.name||"",to:c.e.name||"",k:c.e.kind,q:cxXY(c.e.p[0]),z:cxXY(c.e.p[c.e.p.length-1]),o:c.isNew?null:c.o,s:c.e.st},
+    c.isNew?{add:1,pc:c.e.p.map(cxXY)}:{},(c.e.hid||c.oh)?{h:c.e.hid?1:0}:{}));
   const ll=toLL(mapE.cx,mapE.cy);
-  REP.list.push({id:Date.now(),t:new Date().toISOString(),modo:"Mapa (editor de cruces)",clave:"cruce "+CX.app.n,pregunta:CX.ch.map(c=>cxDesc(c)+": "+cxStN(c.o)+" → "+cxStN(c.e.st)).join(" · ")+" · centro del mapa "+ll[0].toFixed(5)+","+ll[1].toFixed(5),fix:"Cambiado con el editor de cruces",cx});saveRep();
-  for(const c of CX.ch)CXP.push([c.e,c.o,c.ou]);
-  CXI=null;try{cxPatchCards();}catch(_){}
+  REP.list.push({id:Date.now(),t:new Date().toISOString(),modo:"Mapa (editor de cruces)",clave:"cruce "+CX.app.n,pregunta:CX.ch.map(c=>cxDesc(c)+": "+cxCO(c)+" → "+cxCS(c)).join(" · ")+" · centro del mapa "+ll[0].toFixed(5)+","+ll[1].toFixed(5),fix:"Cambiado con el editor de cruces",cx});saveRep();
+  for(const c of CX.ch){if(c.isNew){const L=c.app.ex,i=L.indexOf(c.e);if(i>=0)L.splice(i,1);}else CXP.push([c.e,c.o,c.ou,c.oh]);}
+  CXI=null;CXLc=null;try{cxRefresh();}catch(_){}
   const n=CX.ch.length;mapE.onTap=CX.tap0;CX=null;$("cxbar").style.display="none";mapE.draw();
   const box=$("info");box.style.display="block";box.innerHTML="Cambios guardados<small>"+n+(n===1?" giro cambiado":" giros cambiados")+". Ya se usan en el mapa, el comprobador y Hoy. Los tienes en Ajustes → Errores reportados.</small>";}
 function laneTap(x,y,M,box0){M=M||mapE;if(!M.showLanes||M.k<0.45||!M.laneTiles)return false;
@@ -2820,7 +2877,7 @@ function laneTap(x,y,M,box0){M=M||mapE;if(!M.showLanes||M.k<0.45||!M.laneTiles)r
     for(const id of e.p){const P=NODE.get(id);if(!P)break;const vx=P[0]-prev[0],vy=P[1]-prev[1],l=Math.hypot(vx,vy);if(!l)continue;
       const c=(px*vx+py*vy)/((Math.hypot(px,py)||1)*l);if(c<0.82)return d<=45;d+=l;if(d>45)return e.kind===0;px=vx;py=vy;prev=P;}
     return true;};
-  const exH=app.ex.filter(here);
+  const exH=app.ex.filter(e=>here(e)&&!laterTurn(app,e));
   const ok=exH.filter(e=>e.st===0),no=exH.filter(e=>e.st!==0&&e.st!==4&&e.st!==5&&showEx(e)),mb=exH.filter(e=>e.st===4),em=exH.filter(e=>e.st===5);
   let h=esc("Llegando por "+(app.name||"esta vía"))+"<small>"+(ok.length?"<span style='color:var(--go)'>✓ Puedes "+esc(ok.map(e=>fmt(app,e)+(e.usr?" (corregido por ti)":"")).join(" · "))+"</span>":"")+(no.length?"<br><span style='color:var(--no)'>✗ No puedes "+esc(no.map(e=>fmt(app,e)+" ("+(e.usr?"corregido por ti":STTXT[e.st])+")").join(" · "))+"</span>":"")+(mb.length?"<br><span style='color:var(--warn)'>? Posiblemente no puedes "+esc(mb.map(e=>fmt(app,e)).join(" · "))+" (señal sin confirmar)</span>":"")+(em.length?"<br><span style='color:var(--emt)'>🚌 Solo EMT: "+esc(em.map(e=>fmt(app,e)).join(" · "))+". Un turismo no puede; un vehículo prioritario sí.</span>":"")+"</small>";
   /* señales sin confirmar junto a este cruce: avisar y dejar revisarlas */
