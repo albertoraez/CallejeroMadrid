@@ -244,6 +244,12 @@ textarea{width:100%;min-height:90px;font:12px/1.3 ui-monospace,Menlo,monospace;b
 .stp .ic.ok{color:var(--go)} .stp .ic.bad{color:var(--no)}
 .stp small{display:block;color:var(--no);font-weight:600;font-size:13px}
 .stp b.n{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;background:var(--accent);color:#fff;font-size:11px;margin-right:3px;vertical-align:1px}
+.cx-bar{position:absolute;left:10px;right:10px;bottom:10px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:none;flex-direction:column;gap:8px;max-height:58%;overflow:auto;box-shadow:0 6px 24px rgba(0,0,0,.18);z-index:5}
+.cx-bar h4{margin:0;font-size:15px}.cx-bar .cx-step{font-size:13.5px;color:var(--muted)}.cx-bar .cx-step b{color:var(--ink)}
+.cx-cols{display:flex;gap:6px;flex-wrap:wrap}.cx-col{display:flex;align-items:center;gap:6px;border:2px solid var(--line);background:var(--bg);border-radius:10px;padding:7px 10px;font-weight:700;font-size:14px}
+.cx-col svg{width:22px;height:14px}.cx-col.on{border-color:currentColor;box-shadow:inset 0 0 0 1px currentColor}
+.cx-ch{display:flex;flex-direction:column;gap:4px;font-size:13.5px}.cx-ch div{display:flex;gap:8px;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding-top:4px}
+.cx-ch .rep-link{padding:0 2px}.cx-row{display:flex;gap:8px;flex-wrap:wrap}
 .rep-link{align-self:flex-start;border:0;background:none;color:var(--muted);font-size:13.5px;font-weight:600;padding:4px 2px;text-decoration:underline;text-underline-offset:3px}
 .rep-box{display:flex;flex-direction:column;gap:8px;border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--bg)}
 .rep-box textarea{min-height:70px;font:inherit;font-size:15px}
@@ -362,6 +368,7 @@ textarea{width:100%;min-height:90px;font:12px/1.3 ui-monospace,Menlo,monospace;b
     </div>
     <div class="mapwrap"><canvas id="c-map"></canvas>
       <div id="info"></div>
+      <div id="cxbar" class="cx-bar"></div>
       <a id="sv" class="svbtn" href="#" target="_blank" rel="noopener" aria-label="Abrir Street View aquí" title="Abrir Street View aquí"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="2.4"/><path d="M9 21v-6H7.5v-4.5a3 3 0 0 1 3-3h3a3 3 0 0 1 3 3V15H15v6z"/></svg></a>
       <div class="zoom"><button data-z="1.6" aria-label="Acercar">+</button><button data-z="0.625" aria-label="Alejar">−</button></div>
     </div>
@@ -584,7 +591,7 @@ function lTile(i,j,cb){const k=i+"_"+j;const t=LT[k];if(t)return t.d||null;if(!B
     if(w[0]!==1)for(let q=0;q<L.length;q++){let T=TWN.get(L[q]);if(!T){T=[];TWN.set(L[q],T);}if(q>0)T.push(L[q-1]);if(q<L.length-1)T.push(L[q+1]);}}
     d.cells=new Map();for(const w of d.w){let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const q of w[2]){const p=NODE.get(q);if(!p)continue;if(p[0]<x0)x0=p[0];if(p[0]>x1)x1=p[0];if(p[1]<y0)y0=p[1];if(p[1]>y1)y1=p[1];}if(x0>x1)continue;for(let i=Math.floor(x0/1000);i<=Math.floor(x1/1000);i++)for(let j=Math.floor(y0/1000);j<=Math.floor(y1/1000);j++){const key=i+"_"+j;let L=d.cells.get(key);if(!L){L=[];d.cells.set(key,L);}L.push(w);}}
     LT[k].d=d;cb();}).catch(()=>{ltFail++;delete LT[k];});return null;}
-function getApp(key){const v=APP.get(key);if(!v)return null;if(!Array.isArray(v))return v;const [a,s]=v;const o={u:a[0],n:a[1],name:s[a[2]],ex:a[3].map(e=>({p:e[0],st:e[1],kind:e[2],name:s[e[3]],lab:e.length>4?s[e[4]]:""})),rx:(a[4]||[]).map(e=>({p:e[0],st:e[1]}))};APP.set(key,o);return o;}
+function getApp(key){const v=APP.get(key);if(!v)return null;if(!Array.isArray(v))return v;const [a,s]=v;const o={u:a[0],n:a[1],name:s[a[2]],ex:a[3].map(e=>({p:e[0],st:e[1],kind:e[2],name:s[e[3]],lab:e.length>4?s[e[4]]:""})),rx:(a[4]||[]).map(e=>({p:e[0],st:e[1]}))};try{cxPatchApp(o);}catch(_){}APP.set(key,o);return o;}
 /* siguiente nodo al avanzar de a a b: misma calle y lo más recto posible */
 function nextNode(a,b,nm){const L=ADJ.get(b);if(!L)return null;const A=NODE.get(a),B=NODE.get(b);if(!A||!B)return null;const ux=B[0]-A[0],uy=B[1]-A[1],ul=Math.hypot(ux,uy)||1;let best=null,bs=-9;
   for(const [c,n] of L){if(c===a)continue;const C=NODE.get(c);if(!C)continue;const vx=C[0]-B[0],vy=C[1]-B[1],vl=Math.hypot(vx,vy)||1;const sc=(ux*vx+uy*vy)/(ul*vl)+(nm&&n===nm?1:0);if(sc>bs){bs=sc;best=c;}}return bs>-0.2?best:null;}
@@ -983,7 +990,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.2.13";
+const APPVER="0.2.14";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -1047,7 +1054,7 @@ function renderSb(){const c=$("sb-card");if(inClaude()){c.style.display="none";r
 function loadScript(src){return new Promise((res,rej)=>{const e=document.createElement("script");e.src=src;e.onload=res;e.onerror=rej;document.head.appendChild(e);});}
 function persistAll(){for(const ch of allChunks()){lsSet(ch,chunkCards(ch));dirty.add(ch);}lsSet("meta",ST.meta);metaDirty=true;}
 function localNewer(o){if(!o||!o.cards)return true;{const rv=o.rev||{};for(const k in REV)if(!rv[k]||rv[k].t<REV[k].t)return true;}{const rr=o.rep||{list:[],del:[]},ids=new Set(rr.list.map(r=>r.id)),dd=new Set(rr.del);if(REP.list.some(r=>!ids.has(r.id))||REP.del.some(x=>!dd.has(x)))return true;}for(const k in ST.cards){const r=o.cards[k];if(!r||(r[5]||0)<(ST.cards[k][5]||0))return true;}return(ST.meta.ts||0)>((o.meta&&o.meta.ts)||0);}
-function mergeBlob(o){let ch=false;if(!o||!o.cards)return false;if(o.rev){for(const k in o.rev)if(!SGDONE.has(String(k))&&(!REV[k]||REV[k].t<o.rev[k].t)){REV[k]=o.rev[k];ch=true;}lsSet("rev",REV);}if(o.rep){const ids=new Set(REP.list.map(r=>r.id));for(const r of o.rep.list||[])if(!ids.has(r.id)){REP.list.push(r);ch=true;}const dd=new Set(REP.del);for(const x of o.rep.del||[])if(!dd.has(x)){REP.del.push(x);ch=true;}lsSet("reports",REP);}for(const k in o.cards){const r=o.cards[k],l=ST.cards[k];if(Array.isArray(r)&&(!l||(r[5]||0)>(l[5]||0))){ST.cards[k]=r;ch=true;}}
+function mergeBlob(o){let ch=false;if(!o||!o.cards)return false;if(o.rev){for(const k in o.rev)if(!SGDONE.has(String(k))&&(!REV[k]||REV[k].t<o.rev[k].t)){REV[k]=o.rev[k];ch=true;}lsSet("rev",REV);}if(o.rep){const ids=new Set(REP.list.map(r=>r.id));for(const r of o.rep.list||[])if(!ids.has(r.id)){REP.list.push(r);ch=true;}const dd=new Set(REP.del);for(const x of o.rep.del||[])if(!dd.has(x)){REP.del.push(x);ch=true;}lsSet("reports",REP);if(ch)try{cxRefresh();}catch(_){}}for(const k in o.cards){const r=o.cards[k],l=ST.cards[k];if(Array.isArray(r)&&(!l||(r[5]||0)>(l[5]||0))){ST.cards[k]=r;ch=true;}}
   if(o.meta&&(o.meta.ts||0)>(ST.meta.ts||0)){Object.assign(ST.meta,o.meta);ch=true;}return ch;}
 /* acceso obligatorio: sin sesión no se usa la app (salvo en el enlace de Claude). Si ya se entró en este dispositivo, funciona sin conexión. */
 const gateOn=()=>!inClaude()&&!!(SUPA.url&&SUPA.key);
@@ -1691,7 +1698,7 @@ function renderCard(p){
 /* ---------- conexiones: desde cada vía o hito, a qué vías del temario se puede pasar ---------- */
 /* van en un archivo aparte (cn.json); cada tarjeta se guarda como "j<número>j" */
 let CN=[],CNI=new Map(),CNload=null;
-function loadCN(){if(!CNload)CNload=Promise.all([fetch("cn.json").then(r=>r.json()),fetch("fc.json").then(r=>r.json()).catch(()=>[])]).then(([j,f])=>{CN=j;CNI=new Map(j.map(c=>[c.i,c]));FC=f;if(!session)renderHome();}).catch(()=>{CNload=null;});return CNload;}
+function loadCN(){if(!CNload)CNload=Promise.all([fetch("cn.json").then(r=>r.json()),fetch("fc.json").then(r=>r.json()).catch(()=>[])]).then(([j,f])=>{CN=j;CNI=new Map(j.map(c=>[c.i,c]));FC=f;try{cxPatchCards();}catch(_){}if(!session)renderHome();}).catch(()=>{CNload=null;});return CNload;}
 /* cadenas obligadas (fc.json): calles de sentido único que, si entras por la primera, te llevan sí o sí por las demás; tarjeta "q<n>q" */
 let FC=[];
 const fcStreets=ch=>ch.s.map(i=>byKey["s"+i]).filter(Boolean);
@@ -2256,19 +2263,20 @@ function addReportUI(info){const pn=$("panel");const btn=document.createElement(
 $("b-rep").onclick=()=>{if(!session||$("panel").querySelector(".rep-box"))return;const old=[...$("panel").querySelectorAll(".rep-link")].find(b=>/corrección/.test(b.textContent));
   const b=old||addReportUI({app:session.answered?"(ver pregunta)":"(sin contestar)",user:"-"});$("panel").prepend(b);b.click();$("panel").scrollTop=0;};
 /* reportar desde el mapa (una señal o un cruce) para corregirlo más adelante */
-function mapRepBtn(cont,what,clave){const b=document.createElement("button");b.className="rep-link";b.textContent="⚑ Reportar "+what;
+function mapRepBtn(cont,what,clave,app){const b=document.createElement("button");b.className="rep-link";b.textContent="⚑ Reportar "+what;
   b.onclick=ev=>{ev.stopPropagation();const box=document.createElement("div");box.className="rep-box";box.onclick=e=>e.stopPropagation();
-    box.innerHTML='<label class="note">¿Qué está mal? (falta una señal, ya no existe, es de otro giro, es excepto bus…)</label><textarea placeholder="Ej.: esta señal es de no girar a la derecha y está en la salida de una gasolinera"></textarea><div class="row"><button class="btn small primary">Guardar</button><button class="btn small">Cancelar</button></div>';
-    b.replaceWith(box);const ta=box.querySelector("textarea"),[ok,no]=box.querySelectorAll("button");ta.focus();no.onclick=()=>box.replaceWith(b);
+    box.innerHTML='<label class="note">¿Qué está mal? (falta una señal, ya no existe, es de otro giro, es excepto bus…)</label><textarea placeholder="Ej.: esta señal es de no girar a la derecha y está en la salida de una gasolinera"></textarea><div class="row"><button class="btn small primary">Guardar</button><button class="btn small">Cancelar</button></div>'+(app?'<div class="row"><button class="btn small" id="cx-go">✎ Modificar cruce</button><span class="note" style="margin:0">Cambia tú los giros verdes, rojos y morados de este cruce.</span></div>':'');
+    b.replaceWith(box);const ta=box.querySelector("textarea"),[ok,no]=box.querySelectorAll("button");no.onclick=()=>box.replaceWith(b);
+    if(app)box.querySelector("#cx-go").onclick=e=>{e.stopPropagation();cxStart(app);};else ta.focus();
     ok.onclick=()=>{const fix=ta.value.trim();if(!fix){ta.focus();return;}const ll=toLL(mapE.cx,mapE.cy);
       REP.list.push({id:Date.now(),t:new Date().toISOString(),modo:"Mapa",clave,pregunta:$("info").innerText.replace(/⚑.*$/s,"").replace(/\n+/g," · ").trim()+" · centro del mapa "+ll[0].toFixed(5)+","+ll[1].toFixed(5),fix});saveRep();
       const d=document.createElement("div");d.className="fb ok";d.textContent="Guardado en Ajustes → Errores reportados.";box.replaceWith(d);};};
   cont.appendChild(b);}
-function repText(){return repVisible().map((r,i)=>(i+1)+". ["+new Date(r.t).toLocaleString("es-ES")+"] "+r.modo+(r.clave?" ("+r.clave+")":"")+"\n   Pregunta: "+r.pregunta+"\n   Respuesta de la app: "+(r.app||"-")+"\n   Tu respuesta: "+(r.user||"-")+"\n   Corrección: "+r.fix).join("\n\n");}
+function repText(){return repVisible().map((r,i)=>(i+1)+". ["+new Date(r.t).toLocaleString("es-ES")+"] "+r.modo+(r.clave?" ("+r.clave+")":"")+"\n   Pregunta: "+r.pregunta+"\n   Respuesta de la app: "+(r.app||"-")+"\n   Tu respuesta: "+(r.user||"-")+"\n   Corrección: "+r.fix+(r.cx?"\n   Cambios de cruce: "+JSON.stringify(r.cx):"")).join("\n\n");}
 function renderRep(){const L=repVisible();$("rep-sum").textContent=L.length?L.length+(L.length===1?" error guardado.":" errores guardados.")+" Cópialos o descárgalos para enviármelos.":"No has reportado ningún error. Cuando la app corrija algo mal, pulsa «Hay un error en la corrección» debajo de la respuesta.";
   const box=$("rep-list");box.innerHTML="";for(const r of L){const it=document.createElement("div");it.className="rep-item";
     it.innerHTML='<span class="meta">'+esc(new Date(r.t).toLocaleString("es-ES"))+" · "+esc(r.modo)+'</span><span>'+esc(r.pregunta)+'</span><span><b>App:</b> '+esc(r.app||"-")+(r.user?" · <b>Tú:</b> "+esc(r.user):"")+'</span><span><b>Corrección:</b> '+esc(r.fix)+'</span>';
-    const del=document.createElement("button");del.className="rep-link";del.textContent="Borrar";del.onclick=()=>{REP.del.push(r.id);saveRep();renderRep();};it.appendChild(del);box.appendChild(it);}
+    const del=document.createElement("button");del.className="rep-link";del.textContent="Borrar";del.onclick=()=>{REP.del.push(r.id);saveRep();renderRep();if(r.cx)cxRefresh();};it.appendChild(del);box.appendChild(it);}
   $("rep-copy").disabled=$("rep-dl").disabled=!L.length;}
 $("rep-copy").onclick=async()=>{const t=repText();try{await navigator.clipboard.writeText(t);$("rep-msg").textContent="Copiados. Pégalos en el chat con Claude.";}catch(e){const ta=$("t-io");ta.style.display="block";ta.value=t;ta.select();$("rep-msg").textContent="No se ha podido copiar automáticamente: el texto está en el recuadro de «Tu progreso», cópialo desde ahí.";}};
 $("rep-dl").onclick=async()=>{const t=repText(),name="errores-callejero-"+new Date().toISOString().slice(0,10)+".txt";
@@ -2707,6 +2715,92 @@ svInit($("sv"),mapE,$("c-map"),$("info"));svInit($("sv2"),mapS,$("c-study"),null
 /* comprobar: capas de circulación y satélite */
 $("cb-lane").onclick=()=>{CHK.vLane=!CHK.vLane;$("cb-lane").classList.toggle("on",CHK.vLane);mapC.showLanes=CHK.vLane;if(CHK.vLane&&mapC.k<0.6)mapC.k=0.7;mapC.draw();};
 $("cb-sat").onclick=()=>{CHK.vSat=!CHK.vSat;$("cb-sat").classList.toggle("on",CHK.vSat);mapC.sat=CHK.vSat;mapC.draw();};
+/* ---------- editor de cruces: el usuario cambia los giros (verde = permitido, rojo = prohibido, morado = solo prioritarios) ----------
+   Los cambios confirmados se guardan como un reporte (se sincroniza y me llega con «Errores reportados») y se aplican ya en el mapa,
+   el comprobador y las tarjetas de Hoy. Cuando los incorpore a los datos, pasan a ser lo normal de la siguiente versión. */
+const CXCOL={0:"var(--go)",3:"var(--no)",5:"var(--emt)"},CXNAME={0:"Permitido",3:"Prohibido",5:"Solo prioritarios"};
+const cxStN=s=>s===0?"permitido":s===5?"solo prioritarios":s===4?"señal sin confirmar":"prohibido";
+let CX=null,CXP=[],CXCP=[],CXI=null;
+function cxList(){const d=new Set(REP.del);const out=[];for(const r of REP.list)if(r.cx&&!d.has(r.id))for(const c of r.cx)out.push(c);return out;}
+const cxNear=(P,q,t)=>!!(P&&q&&Math.hypot(P[0]-q[0],P[1]-q[1])<=(t||2.5));
+const cxXY=n=>{const P=NODE.get(n);return P?[Math.round(P[0]*10)/10,Math.round(P[1]*10)/10]:null;};
+function cxFor(n){if(!CXI){CXI=new Map();for(const c of cxList()){const k=Math.round(c.n[0]/20)+","+Math.round(c.n[1]/20);if(!CXI.has(k))CXI.set(k,[]);CXI.get(k).push(c);}}
+  if(!CXI.size)return [];const P=NODE.get(n);if(!P)return [];const i=Math.round(P[0]/20),j=Math.round(P[1]/20),out=[];
+  for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const L=CXI.get((i+a)+","+(j+b));if(L)for(const c of L)if(cxNear(P,c.n))out.push(c);}return out;}
+function cxPatchApp(o){if(typeof REP==="undefined")return;const L=cxFor(o.n);if(!L.length)return;const U=NODE.get(o.u);
+  for(const c of L){if(!cxNear(U,c.u))continue;for(const e of o.ex){if(e.kind!==c.k||!cxNear(NODE.get(e.p[0]),c.q))continue;if(c.z&&!cxNear(NODE.get(e.p[e.p.length-1]),c.z))continue;CXP.push([e,e.st,e.usr]);e.st=c.s;e.usr=true;}}}
+const cxHead=(u,n)=>{const a=(Math.atan2(n[0]-u[0],n[1]-u[1])*180/Math.PI+360)%360;return Math.floor(((a+22.5)%360)/45);};
+function cxPatchCards(){for(let i=CXCP.length-1;i>=0;i--){const [c,s,sc]=CXCP[i];c.s=s;if(sc===undefined)delete c.sc;else c.sc=sc;}CXCP=[];
+  if(!CN.length)return;const L=cxList();if(!L.length)return;
+  for(const x of L){if(!x.a||!x.to)continue;const As=new Set(S.filter(s=>s.n===x.a).map(s=>"s"+s.i));if(!As.size)continue;const hd=cxHead(x.u,x.n);
+    for(const c of CN){if(!As.has(c.a)||c.k!==x.k||!cnB(c)||cnB(c).n!==x.to||Math.hypot(c.x-x.n[0],c.y-x.n[1])>50)continue;const dh=Math.abs(c.h-hd)%8;if(Math.min(dh,8-dh)>1)continue;
+      CXCP.push([c,c.s,c.sc]);c.s=x.s===0?0:2;delete c.sc;}}
+  CNW=null;}
+function cxRefresh(){for(let i=CXP.length-1;i>=0;i--){const [e,s,u]=CXP[i];e.st=s;e.usr=u;}CXP=[];CXI=null;
+  for(const v of APP.values())if(v&&!Array.isArray(v))cxPatchApp(v);try{cxPatchCards();}catch(_){}
+  for(const M of [mapE,mapS,mapC])if(M&&M.draw)M.draw();}
+/* llegada al cruce desde un toque en una línea de circulación (como laneTap) */
+function cxApproach(x,y){const M=mapE,tol=26/M.k;let best=null,bd=tol;
+  for(const w of (M.visW||[])){const L=w[2];for(let q=1;q<L.length;q++){const a=NODE.get(L[q-1]),b=NODE.get(L[q]);if(!a||!b)continue;
+      const dx=b[0]-a[0],dy=b[1]-a[1],l=dx*dx+dy*dy;if(!l)continue;let t=((x-a[0])*dx+(y-a[1])*dy)/l;t=t<0?0:t>1?1:t;const dd=Math.hypot(a[0]+t*dx-x,a[1]+t*dy-y);
+      if(dd<bd){bd=dd;best={w,q,fwd:w[0]===1?true:(dx*(y-a[1])-dy*(x-a[0]))<0};}}}
+  if(!best)return null;const L=best.w[2];const path=best.fwd?L.slice(best.q-1):L.slice(0,best.q+1).reverse();
+  let app=null;for(let q=1;q<path.length&&!app;q++)app=getApp(path[q-1]+","+path[q]);return app;}
+/* destino: la calle tocada; entre los giros hacia ella, el que acaba más cerca del toque */
+function cxExit(x,y){const a=CX.app;if(!a)return null;const M=mapE,tol=30/M.k;let nm=null,bd=tol;
+  for(const w of (M.visW||[])){const L=w[2];for(let q=1;q<L.length;q++){const A=NODE.get(L[q-1]),B=NODE.get(L[q]);if(!A||!B)continue;const d=segDist(x,y,A,B);if(d<bd){bd=d;nm=w._nm;}}}
+  let cand=a.ex.filter(e=>nm!=null&&(e.name||"")===nm);if(!cand.length)return null;
+  const endP=e=>{let seq=[a.n,...e.p];for(let g=0;g<4;g++){const c=nextNode(seq[seq.length-2],seq[seq.length-1],e.name);if(c==null)break;seq.push(c);}return NODE.get(seq[seq.length-1])||NODE.get(e.p[e.p.length-1]);};
+  let best=null,bb=1e18;for(const e of cand){const P=endP(e);const pts=[a.n,...e.p].map(q=>NODE.get(q)).filter(Boolean);if(P)pts.push(P);let d=1e18;for(let q=1;q<pts.length;q++)d=Math.min(d,segDist(x,y,pts[q-1],pts[q]));
+    /* un toque justo en el cruce es ambiguo: mejor el giro cuyo tramo de salida pasa más cerca */
+    if(d<bb){bb=d;best=e;}}
+  return best;}
+function cxTap(x,y){if(!CX)return;
+  const e=CX.app?cxExit(x,y):null;
+  if(e){const s=CX.col;let c=CX.ch.find(z=>z.e===e);if(!c){if(e.st===s){cxMsg("Ese giro ya está "+cxStN(s)+".");return;}c={e,app:CX.app,o:e.st,ou:e.usr};CX.ch.push(c);}
+    e.st=s;e.usr=true;if(s===c.o){e.usr=c.ou;CX.ch.splice(CX.ch.indexOf(c),1);}cxMsg("");mapE.draw();cxUI();return;}
+  const a=cxApproach(x,y);
+  if(a){CX.app=a;mapE.focus=a;mapE.focusRun=streetRun(a);mapE.draw();cxMsg("");cxUI();return;}
+  cxMsg(CX.app?"Toca una de las calles a las que se puede ir desde este cruce (o otra calle de llegada).":"Toca la línea de la calle por la que llegas, un poco antes del cruce.");}
+let cxM="";function cxMsg(m){cxM=m;const el=document.getElementById("cx-msg");if(el)el.textContent=m;}
+const cxArrow=col=>'<svg viewBox="0 0 22 14"><path d="M2 7h15" stroke="'+col+'" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M13 2l6 5-6 5" stroke="'+col+'" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const cxDesc=c=>"Por "+(c.app.name||"vía sin nombre")+": "+KINDTXT[c.e.kind]+(c.e.name&&c.e.name!==c.app.name?" a "+c.e.name:c.e.kind===0?"":(c.e.name?"":" (vía sin nombre)"));
+/* historial: cambios guardados de este cruce (los más nuevos arriba) */
+function cxHist(){if(!CX||!CX.app)return [];const P=NODE.get(CX.app.n);if(!P)return [];const d=new Set(REP.del);
+  return REP.list.filter(r=>r.cx&&!d.has(r.id)&&r.cx.some(c=>Math.hypot(c.n[0]-P[0],c.n[1]-P[1])<40)).sort((a,b)=>b.id-a.id);}
+function cxHistUI(){const bar=$("cxbar"),H=cxHist();
+  bar.innerHTML='<h4>Historial de este cruce</h4>'+(H.length?'<div class="cx-ch">'+H.map((r,i)=>'<div style="flex-direction:column;align-items:flex-start"><span class="note" style="margin:0">'+esc(new Date(r.t).toLocaleString("es-ES"))+(i===0?" · el último":"")+'</span>'+r.cx.map(c=>'<span>Por '+esc(c.a||"vía sin nombre")+': '+esc(KINDTXT[c.k])+(c.to&&c.to!==c.a?" a "+esc(c.to):"")+' → <b style="color:'+(CXCOL[c.s]||"var(--no)")+'">'+esc(cxStN(c.s))+'</b> <span class="note">(antes '+esc(cxStN(c.o))+')</span></span>').join("")+
+    '<button class="rep-link" data-h="'+i+'">Volver a como estaba antes de este cambio'+(i>0?" (deshace también los "+i+" más nuevos)":"")+'</button></div>').join("")+'</div>':'<p class="note" style="margin:0">Este cruce no tiene cambios tuyos guardados: está como en los datos de la app.</p>')+
+    '<div class="cx-row">'+(H.length?'<button class="btn small" id="cx-orig">Restaurar el original</button>':'')+'<button class="btn small primary" id="cx-hback">Volver al editor</button></div>';
+  const undoFrom=i=>{for(const r of H.slice(0,i+1))REP.del.push(r.id);saveRep();cxRefresh();cxHistUI();};
+  bar.querySelectorAll("[data-h]").forEach(b=>b.onclick=ev=>{ev.stopPropagation();undoFrom(+b.dataset.h);});
+  if(H.length)$("cx-orig").onclick=ev=>{ev.stopPropagation();undoFrom(H.length-1);};
+  $("cx-hback").onclick=ev=>{ev.stopPropagation();cxUI();};}
+function cxUI(confirmView){const bar=$("cxbar");if(!CX){bar.style.display="none";return;}bar.style.display="flex";$("info").style.display="none";
+  if(confirmView){bar.innerHTML='<h4>¿Aplicar '+CX.ch.length+(CX.ch.length===1?" cambio":" cambios")+'?</h4><div class="cx-ch">'+CX.ch.map(c=>'<div><span>'+esc(cxDesc(c))+'</span><b style="color:'+CXCOL[c.e.st]+'">'+esc(cxStN(c.o))+' → '+esc(cxStN(c.e.st))+'</b></div>').join("")+'</div><p class="note" style="margin:0">Se aplican ya en el mapa, en el comprobador y en las tarjetas de Hoy, y se guardan en «Errores reportados» para que sean lo normal en la próxima versión. Si borras ese reporte, se deshacen.</p><div class="cx-row"><button class="btn small primary" id="cx-yes">Sí, aplicar</button><button class="btn small" id="cx-back">Volver</button></div>';
+    $("cx-yes").onclick=cxSave;$("cx-back").onclick=()=>cxUI();return;}
+  const step=!CX.app?'<b>1.</b> Toca la calle por la que <b>llegas</b> al cruce (un poco antes de él).':'<b>2.</b> Elige un color y toca la calle a la que <b>vas</b>. Llegas por <b>'+esc(CX.app.name||"vía sin nombre")+'</b> · para cambiar de llegada, toca otra calle.';
+  bar.innerHTML='<h4>Modificar cruce</h4><div class="cx-cols">'+[0,3,5].map(s=>'<button class="cx-col'+(CX.col===s?" on":"")+'" data-s="'+s+'" style="color:'+CXCOL[s]+'">'+cxArrow(CXCOL[s])+'<span style="color:var(--ink)">'+CXNAME[s]+'</span></button>').join("")+'</div><div class="cx-step">'+step+'</div><div class="cx-step" id="cx-msg" style="color:var(--warn)">'+esc(cxM)+'</div>'+
+    (CX.ch.length?'<div class="cx-ch">'+CX.ch.map((c,i)=>'<div><span>'+esc(cxDesc(c))+' → <b style="color:'+CXCOL[c.e.st]+'">'+esc(cxStN(c.e.st))+'</b></span><button class="rep-link" data-u="'+i+'">Deshacer</button></div>').join("")+'</div>':'')+
+    '<div class="cx-row"><button class="btn small primary" id="cx-ok"'+(CX.ch.length?"":" disabled")+'>Confirmar cambios'+(CX.ch.length?" ("+CX.ch.length+")":"")+'</button><button class="btn small" id="cx-cancel">Cancelar</button>'+(CX.app?'<button class="btn small" id="cx-hist">🕘 Historial'+(cxHist().length?" ("+cxHist().length+")":"")+'</button>':'')+'</div>';
+  bar.querySelectorAll(".cx-col").forEach(b=>b.onclick=ev=>{ev.stopPropagation();CX.col=+b.dataset.s;cxUI();});
+  bar.querySelectorAll("[data-u]").forEach(b=>b.onclick=ev=>{ev.stopPropagation();const c=CX.ch[+b.dataset.u];c.e.st=c.o;c.e.usr=c.ou;CX.ch.splice(+b.dataset.u,1);mapE.draw();cxUI();});
+  $("cx-ok").onclick=ev=>{ev.stopPropagation();if(CX.ch.length)cxUI(true);};
+  if($("cx-hist"))$("cx-hist").onclick=ev=>{ev.stopPropagation();for(let i=CX.ch.length-1;i>=0;i--){const c=CX.ch[i];c.e.st=c.o;c.e.usr=c.ou;}CX.ch=[];mapE.draw();cxHistUI();};$("cx-cancel").onclick=ev=>{ev.stopPropagation();cxEnd(true);};}
+function cxStart(app){if(!mapE.showLanes)$("ch-lane").click();if(mapE.k<0.9){mapE.k=0.9;}
+  CX={col:3,app:null,ch:[],tap0:mapE.onTap};mapE.onTap=cxTap;cxM="";
+  if(app){CX.app=app;mapE.focus=app;mapE.focusRun=streetRun(app);const Z=NODE.get(app.n);if(Z){mapE.cx=Z[0];mapE.cy=Z[1];}}
+  mapE.draw();cxUI();}
+function cxEnd(revert){if(!CX)return;if(revert)for(let i=CX.ch.length-1;i>=0;i--){const c=CX.ch[i];c.e.st=c.o;c.e.usr=c.ou;}
+  mapE.onTap=CX.tap0;CX=null;cxUI();mapE.draw();}
+function cxSave(){if(!CX||!CX.ch.length)return;
+  const cx=CX.ch.map(c=>({n:cxXY(c.app.n),u:cxXY(c.app.u),a:c.app.name||"",to:c.e.name||"",k:c.e.kind,q:cxXY(c.e.p[0]),z:cxXY(c.e.p[c.e.p.length-1]),o:c.o,s:c.e.st}));
+  const ll=toLL(mapE.cx,mapE.cy);
+  REP.list.push({id:Date.now(),t:new Date().toISOString(),modo:"Mapa (editor de cruces)",clave:"cruce "+CX.app.n,pregunta:CX.ch.map(c=>cxDesc(c)+": "+cxStN(c.o)+" → "+cxStN(c.e.st)).join(" · ")+" · centro del mapa "+ll[0].toFixed(5)+","+ll[1].toFixed(5),fix:"Cambiado con el editor de cruces",cx});saveRep();
+  for(const c of CX.ch)CXP.push([c.e,c.o,c.ou]);
+  CXI=null;try{cxPatchCards();}catch(_){}
+  const n=CX.ch.length;mapE.onTap=CX.tap0;CX=null;$("cxbar").style.display="none";mapE.draw();
+  const box=$("info");box.style.display="block";box.innerHTML="Cambios guardados<small>"+n+(n===1?" giro cambiado":" giros cambiados")+". Ya se usan en el mapa, el comprobador y Hoy. Los tienes en Ajustes → Errores reportados.</small>";}
 function laneTap(x,y,M,box0){M=M||mapE;if(!M.showLanes||M.k<0.45||!M.laneTiles)return false;
   const tol=24/M.k;let best=null,bd=tol;
   for(const w of (M.visW||[])){const L=w[2];for(let q=1;q<L.length;q++){const a=NODE.get(L[q-1]),b=NODE.get(L[q]);if(!a||!b)continue;
@@ -2728,7 +2822,7 @@ function laneTap(x,y,M,box0){M=M||mapE;if(!M.showLanes||M.k<0.45||!M.laneTiles)r
     return true;};
   const exH=app.ex.filter(here);
   const ok=exH.filter(e=>e.st===0),no=exH.filter(e=>e.st!==0&&e.st!==4&&e.st!==5&&showEx(e)),mb=exH.filter(e=>e.st===4),em=exH.filter(e=>e.st===5);
-  let h=esc("Llegando por "+(app.name||"esta vía"))+"<small>"+(ok.length?"<span style='color:var(--go)'>✓ Puedes "+esc(ok.map(e=>fmt(app,e)).join(" · "))+"</span>":"")+(no.length?"<br><span style='color:var(--no)'>✗ No puedes "+esc(no.map(e=>fmt(app,e)+" ("+STTXT[e.st]+")").join(" · "))+"</span>":"")+(mb.length?"<br><span style='color:var(--warn)'>? Posiblemente no puedes "+esc(mb.map(e=>fmt(app,e)).join(" · "))+" (señal sin confirmar)</span>":"")+(em.length?"<br><span style='color:var(--emt)'>🚌 Solo EMT: "+esc(em.map(e=>fmt(app,e)).join(" · "))+". Un turismo no puede; un vehículo prioritario sí.</span>":"")+"</small>";
+  let h=esc("Llegando por "+(app.name||"esta vía"))+"<small>"+(ok.length?"<span style='color:var(--go)'>✓ Puedes "+esc(ok.map(e=>fmt(app,e)+(e.usr?" (corregido por ti)":"")).join(" · "))+"</span>":"")+(no.length?"<br><span style='color:var(--no)'>✗ No puedes "+esc(no.map(e=>fmt(app,e)+" ("+(e.usr?"corregido por ti":STTXT[e.st])+")").join(" · "))+"</span>":"")+(mb.length?"<br><span style='color:var(--warn)'>? Posiblemente no puedes "+esc(mb.map(e=>fmt(app,e)).join(" · "))+" (señal sin confirmar)</span>":"")+(em.length?"<br><span style='color:var(--emt)'>🚌 Solo EMT: "+esc(em.map(e=>fmt(app,e)).join(" · "))+". Un turismo no puede; un vehículo prioritario sí.</span>":"")+"</small>";
   /* señales sin confirmar junto a este cruce: avisar y dejar revisarlas */
   const Jn=NODE.get(app.n);const near=Jn?SG.map((g,i)=>[g,i]).filter(([g])=>(g[3]===2||g[3]===3||g[3]===4)&&Math.hypot(g[0]-Jn[0],g[1]-Jn[1])<45):[];
   const pend=near.filter(([g,i])=>!(REV[i]&&REV[i].a!=="nose"));
@@ -2736,7 +2830,7 @@ function laneTap(x,y,M,box0){M=M||mapE;if(!M.showLanes||M.k<0.45||!M.laneTiles)r
   const rows=[];for(let j=1;j<run.length;j++){const a=run[j].app;const tg=a.ex.filter(e=>e.kind!==0&&e.name&&e.name!==app.name&&(e.st===0||e.st>=2));if(!tg.length)continue;
     rows.push('<button class="ln-row" data-n="'+a.n+'">'+tg.map(e=>(e.st===0?'<span style="color:var(--go)">✓ ':'<span style="color:var(--no)">✗ ')+esc((e.kind===1?"izq. ":e.kind===2?"der. ":"cambio de sentido ")+"a "+e.name)+"</span>").join(" · ")+"</button>");}
   if(rows.length)h+='<div class="ln-list"><div class="ln-h">Más adelante por esta calle ('+rows.length+(rows.length===1?" cruce":" cruces")+'):</div>'+rows.join("")+"</div>";
-  box.innerHTML=h;if(M===mapE)mapRepBtn(box,"este cruce","cruce "+app.n);box.querySelectorAll(".rv-here").forEach(b=>b.onclick=ev=>{ev.stopPropagation();reviewOne(+b.dataset.i);});box.querySelectorAll(".ln-row").forEach(b=>b.onclick=ev=>{ev.stopPropagation();const z=NODE.get(+b.dataset.n);if(z){M.cx=z[0];M.cy=z[1];if(M.k<0.9)M.k=0.9;M.draw();}});
+  box.innerHTML=h;if(M===mapE)mapRepBtn(box,"este cruce","cruce "+app.n,app);box.querySelectorAll(".rv-here").forEach(b=>b.onclick=ev=>{ev.stopPropagation();reviewOne(+b.dataset.i);});box.querySelectorAll(".ln-row").forEach(b=>b.onclick=ev=>{ev.stopPropagation();const z=NODE.get(+b.dataset.n);if(z){M.cx=z[0];M.cy=z[1];if(M.k<0.9)M.k=0.9;M.draw();}});
   return true;}
 /* en Hoy: tras responder (o en las presentaciones) se pueden ver las líneas de circulación y la foto aérea */
 const STUDYVIS=["intro","bintro","cintro","groute"];
