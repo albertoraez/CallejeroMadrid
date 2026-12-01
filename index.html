@@ -983,7 +983,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.2.9";
+const APPVER="0.2.10";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -2346,7 +2346,7 @@ function routeSearch(items,opt){
   const IP=items.map(it=>{const P=[];if(it.pt)P.push(it.pt);else if(it.hito&&it.o&&it.o.x!=null)P.push([+it.o.x,+it.o.y]);else if(it.sid>=0)for(const [k,v] of ESID)if(v===it.sid){const z=NODE.get(+k.split(",")[0]);if(z)P.push(z);}return P;});
   const TR=items.map(it=>it.hito?150:/^(Plaza|Glorieta|Plazuela|Puerta)/.test(it.n||"")?130:45);
   const touch=(i,x,r)=>{const p=NODE.get(x);if(!p)return false;const r2=(r||TR[i])**2;for(const q of IP[i])if((q[0]-p[0])**2+(q[1]-p[1])**2<=r2)return true;return false;};
-  const adv=(stage,x,y,conn)=>{let s_=stage;for(;;){if(s_+1<n&&member(items[s_+1],x,y)){s_++;continue;}if(s_+2<n&&member(items[s_+2],x,y)&&(member(items[s_],x,y)?touch(s_+1,x,25):touch(s_+1,x))){s_+=2;continue;}   /* misma calle a los dos lados: solo justo en la plaza */break;}if(s_>stage)return [s_,0];if(member(items[stage],x,y))return conn>250?null:[stage,0]   /* volver a la misma vía tras cruzar una glorieta, plaza o rotonda (p. ej. Ginzo de Limia) */
+  const adv=(stage,x,y,conn)=>{let s_=stage;for(;;){if(s_+1<n&&member(items[s_+1],x,y)){s_++;continue;}if(s_+2<n&&conn<1e5&&member(items[s_+2],x,y)&&(member(items[s_],x,y)?touch(s_+1,x,25):touch(s_+1,x))){s_+=2;continue;}   /* misma calle a los dos lados: solo justo en la plaza */break;}if(s_>stage){/* si para llegar has tenido que meterte por una calle no citada, tienes que entrar en la siguiente junto a la anterior (cruzar, no dar un rodeo: p. ej. Cortes → Duque de Medinaceli por Cervantes no vale) */if(conn>=1e5&&!touch(stage,x,200))return null;return [s_,0];}if(member(items[stage],x,y))return conn%1e5>250?null:[stage,0]   /* volver a la misma vía tras cruzar una glorieta, plaza o rotonda (p. ej. Ginzo de Limia) */
    ;  /* no se puede salir de la vía por un enlace y volver a entrar en ella */
     /* enlaces permitidos entre dos elementos: vías sin nombre, glorietas, plazas, puentes o túneles, hasta 350 m (como en las preguntas) */
     /* seguir por la plaza/glorieta que acabamos de «tocar» (p. ej. rodear la Plaza de Castilla) no cuenta como enlace */
@@ -2354,9 +2354,13 @@ function routeSearch(items,opt){
     const mw=it=>it&&(/^(Autovía|Autopista)\b|^Carretera [AMR]-\d/.test(it.n||"")||(it.sid>=0&&(ALI[it.sid]||[]).some(j=>byKey["s"+j]&&/^(Autovía|Autopista)\b/.test(byKey["s"+j].n))));
     const lk=ELINK.has(x+","+y)&&(mw(items[stage])||mw(items[stage+1]));
     /* vías con nombre que no se citan: se admiten tramos cortos (cruces, calles que el tribunal no nombra), hasta 160 m */
-    const nm=ENM.get(x+","+y)||"";if(nm&&!lk&&eLen(x,y)>=12&&!/^(Glorieta|Plaza|Plazuela|Puente|Túnel|Paso|Rotonda|Puerta|Enlace|Nudo|Ramal)\b/.test(nm)&&!(PADJ.get(x)||[]).includes(y)&&conn+eLen(x,y)>((mw(items[stage])||mw(items[stage+1]))?500:160))return null;
+    const hw=mw(items[stage])||mw(items[stage+1]);
+    /* no vale volver a una vía que ya has dejado atrás (salvo plazas) para dar un rodeo */
+    for(let q=0;q<stage;q++)if(TR[q]<=45&&!items[q].hito&&items[q].sid!==items[stage].sid&&(stage+1>=n||items[q].sid!==items[stage+1].sid)&&member(items[q],x,y))return null;
+    const nm=ENM.get(x+","+y)||"",named=nm&&!lk&&eLen(x,y)>=12&&!/^(Glorieta|Plaza|Plazuela|Puente|Túnel|Paso|Rotonda|Puerta|Enlace|Nudo|Ramal)\b/.test(nm)&&!(PADJ.get(x)||[]).includes(y);
+    if(named&&conn%1e5+eLen(x,y)>(hw?500:160))return null;
     /* los ramales de enlace de autovías no cuentan para el límite: son largos pero son la unión natural */
-    const c=conn+(lk?0:eLen(x,y));return c>((mw(items[stage])||mw(items[stage+1]))?900:350)?null:[stage,c];};
+    const c=conn%1e5+(lk?0:eLen(x,y));if(c>(hw?900:350))return null;return [stage,c+((conn>=1e5||(named&&!hw))?1e5:0)];};
   /* inicio: cualquier tramo del primer elemento, en un sentido válido */
   const it0=items[0];const starts=[];
   for(const [a,L] of ADJ)for(const [b] of L)if(member(it0,a,b))starts.push([a,b,0]);
