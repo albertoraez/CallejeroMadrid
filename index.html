@@ -904,6 +904,11 @@ class MapView{
                 acc+=step;}acc-=L;}}}}
       /* curvas de giro permitidas */
       const isJn=n=>{const s=new Set();for(const z of ADJ.get(n)||[])s.add(z[0]);for(const z of PRED.get(n)||[])s.add(z[0]);return s.size>=3;};
+      /* carriles de salida: cada flecha que sale del mismo cruce va en su propia «franja» (de izquierda a derecha),
+         así ninguna tapa a otra y se ven todos los colores */
+      const slots=(a)=>{const L=exAll(a).filter(e=>CX||!e.hid);if(a._sx)L.push(a._sx);const ko={3:0,1:1,0:2,2:3};
+        L.sort((x,y)=>(ko[x.kind]-ko[y.kind])||((x.st===0?0:1)-(y.st===0?0:1)));const iS=L.findIndex(e=>e.kind===0);const c0=iS>=0?iS:(L.length-1)/2;
+        L.forEach((e,i)=>{e._slot=i-c0;});};
       const curve=(app,e,col,dash,wd)=>{
         const seq=[app.u,app.n,...e.p];const need=Math.max(34,Math.min(80,30*k))/k;
         {let len=0;for(let q=2;q<seq.length;q++){const a=P(seq[q-1]),b=P(seq[q]);if(a&&b)len+=Math.hypot(b[0]-a[0],b[1]-a[1]);}
@@ -939,6 +944,10 @@ class MapView{
         for(let q=2;q<V.length;q++){const a=V[q-1],b=V[q],L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L<0.5)continue;const ux=(b[0]-a[0])/L,uy=(b[1]-a[1])/L;
           if(acc+L>=endLen){const t=endLen-acc;T.push([a[0]+ux*t,a[1]+uy*t]);dir=[ux,uy];acc=endLen;break;}T.push(b);dir=[ux,uy];acc+=L;}
         if(T.length<iJ+2)return;
+        /* varias flechas que salen del mismo sitio: cada tipo de giro va un poco desplazado a su lado
+           (izquierda a la izquierda, derecha a la derecha, recto en el centro), así se ven todos los colores */
+        if((window.TSTYLE||"contorno")!=="actual"){const side=e.kind===1?-1:e.kind===2?1:e.kind===3?-2:0;
+          const sl=e._slot!=null?e._slot:side;if(sl){const g=sl*(wd*.95+1.5),O=T.map((p_,q)=>{const A=T[Math.max(0,q-1)],B=T[Math.min(T.length-1,q+1)];const dx=B[0]-A[0],dy=B[1]-A[1],L=Math.hypot(dx,dy)||1;return [p_[0]-dy/L*g,p_[1]+dx/L*g];});for(let q=0;q<T.length;q++)T[q]=O[q];}}
         /* la parte del cruce se dibuja como una curva propia de cada salida (de carril a carril),
            así las flechas se separan en vez de juntarse todas en el centro del cruce */
         const cum=[0];for(let q=1;q<T.length;q++)cum.push(cum[q-1]+Math.hypot(T[q][0]-T[q-1][0],T[q][1]-T[q-1][1]));
@@ -958,8 +967,20 @@ class MapView{
         else{for(let q=1;q<T.length-1;q++){const A=T[q-1],B=T[q],C=T[q+1];const l1=Math.hypot(B[0]-A[0],B[1]-A[1])||1,l2=Math.hypot(C[0]-B[0],C[1]-B[1])||1;const r1=Math.min(r,l1/2),r2=Math.min(r,l2/2);
             c.lineTo(B[0]-(B[0]-A[0])/l1*r1,B[1]-(B[1]-A[1])/l1*r1);c.quadraticCurveTo(B[0],B[1],B[0]+(C[0]-B[0])/l2*r2,B[1]+(C[1]-B[1])/l2*r2);}}
         const en=T[T.length-1];c.lineTo(en[0],en[1]);
-        c.strokeStyle=col;c.lineWidth=wd;c.setLineDash(dash?[7,6]:[]);c.stroke();c.setLineDash([]);
-        const vx=dir[0],vy=dir[1],hs=wd>2?9:6;c.beginPath();c.moveTo(en[0]-vx*hs-vy*hs*.7,en[1]-vy*hs+vx*hs*.7);c.lineTo(en[0],en[1]);c.lineTo(en[0]-vx*hs+vy*hs*.7,en[1]-vy*hs-vx*hs*.7);c.stroke();};
+        const TS=window.TSTYLE||"contorno",isNo=col===COL.no,isBus=col===COL.emt,vx=dir[0],vy=dir[1];
+        if(TS==="actual"){c.strokeStyle=col;c.lineWidth=wd;c.setLineDash(dash?[7,6]:[]);c.stroke();c.setLineDash([]);
+          const hs=wd>2?9:6;c.beginPath();c.moveTo(en[0]-vx*hs-vy*hs*.7,en[1]-vy*hs+vx*hs*.7);c.lineTo(en[0],en[1]);c.lineTo(en[0]-vx*hs+vy*hs*.7,en[1]-vy*hs-vx*hs*.7);c.stroke();return;}
+        /* estilos de prueba: contorno oscuro debajo, punta rellena; prohibido sin punta (barra + señal o aspa); bus con distintivo */
+        c.save();c.strokeStyle=COL["map-bg"];c.lineWidth=wd+4;c.setLineDash(TS==="senal"&&isNo?[8,6]:TS==="senal"&&isBus?[2,6]:[]);c.stroke();
+        c.strokeStyle=col;c.lineWidth=wd;c.stroke();c.setLineDash([]);c.restore();
+        const hs=wd>2?10:7;
+        const head=()=>{c.beginPath();c.moveTo(en[0]+vx*3,en[1]+vy*3);c.lineTo(en[0]-vx*hs-vy*hs*.75,en[1]-vy*hs+vx*hs*.75);c.lineTo(en[0]-vx*hs+vy*hs*.75,en[1]-vy*hs-vx*hs*.75);c.closePath();c.fillStyle=COL["map-bg"];c.lineWidth=3;c.strokeStyle=COL["map-bg"];c.stroke();c.fillStyle=col;c.fill();};
+        if(isNo){if(TS==="senal"){c.beginPath();c.moveTo(en[0]-vy*hs,en[1]+vx*hs);c.lineTo(en[0]+vy*hs,en[1]-vx*hs);c.lineCap="round";c.strokeStyle=col;c.lineWidth=wd+1.5;c.stroke();
+            const R=hs*.95,cx_=en[0]+vx*(R+6),cy_=en[1]+vy*(R+6);c.beginPath();c.arc(cx_,cy_,R+1.5,0,6.283);c.fillStyle=COL["map-bg"];c.fill();c.beginPath();c.arc(cx_,cy_,R,0,6.283);c.fillStyle=col;c.fill();c.fillStyle="#fff";c.fillRect(cx_-R*.62,cy_-R*.2,R*1.24,R*.4);}
+          else{const s=hs*.75;c.lineCap="round";for(const [lw2,cl] of [[wd+4,COL["map-bg"]],[wd+.5,col]]){c.beginPath();c.moveTo(en[0]-s,en[1]-s);c.lineTo(en[0]+s,en[1]+s);c.moveTo(en[0]-s,en[1]+s);c.lineTo(en[0]+s,en[1]-s);c.strokeStyle=cl;c.lineWidth=lw2;c.stroke();}}}
+        else{head();if(isBus){const bx=en[0]+vx*(hs+12),by=en[1]+vy*(hs+12);c.font="700 10px Barlow, system-ui, sans-serif";const tw=TS==="senal"?24:14;
+            c.fillStyle=COL["map-bg"];c.beginPath();c.roundRect(bx-tw/2-2,by-9,tw+4,18,6);c.fill();c.fillStyle=col;c.beginPath();c.roundRect(bx-tw/2,by-7,tw,14,5);c.fill();
+            c.fillStyle="#fff";c.textAlign="center";c.textBaseline="middle";c.fillText(TS==="senal"?"BUS":"B",bx,by+.5);}}};
       this._curve=curve;
       if(this.focus){const app=this.focus,run=this.focusRun||[{app,path:[app.u,app.n]}];
         /* un toque: solo la llegada a este cruce; dos toques: toda la calle resaltada con todos sus cruces */
@@ -970,7 +991,7 @@ class MapView{
         /* resto de cruces: solo los giros (no la continuación), permitidos en verde y prohibidos por señal en rojo */
         if(ALL){const sid=this.focusSid;c.beginPath();for(const w of this.visW||[]){if(w[3]!==sid||sid<0)continue;let f=true;for(const q of w[2]){const z=P(q);if(!z){f=true;continue;}const Z=this.toScreen(z[0],z[1]);if(f)c.moveTo(Z[0],Z[1]);else c.lineTo(Z[0],Z[1]);f=false;}}
           c.strokeStyle=COL.go;c.lineWidth=Math.max(7,lw*2.4);c.globalAlpha=.22;c.stroke();c.globalAlpha=1;
-          for(const a of ALL){if(a===app)continue;const Z=P(a.n);if(!inV(Z))continue;
+          for(const a of ALL){if(a===app)continue;const Z=P(a.n);if(!inV(Z))continue;if(a._sx===undefined){a._sx=null;if(!exAll(a).some(e=>e.kind===0)){const nx=nextNode(a.u,a.n,a.name);if(nx!=null&&(ADJ.get(a.n)||[]).some(z=>z[0]===nx))a._sx={p:[nx],st:0,kind:0,name:a.name,lab:""};}}slots(a);
             for(const e of exAll(a)){if(e.st>=2&&showEx(e)&&!e.hid)curve(a,e,e.st===5?COL.emt:e.st===4?COL.warn:COL.no,e.st!==5,Math.max(2.4,lw-.5));}
             if(a._sx===undefined){a._sx=null;if(!exAll(a).some(e=>e.kind===0)){const nx=nextNode(a.u,a.n,a.name);if(nx!=null&&(ADJ.get(a.n)||[]).some(z=>z[0]===nx))a._sx={p:[nx],st:0,kind:0,name:a.name,lab:""};}}
             if(a._sx)curve(a,a._sx,COL.go,false,Math.max(2.6,lw));
@@ -980,6 +1001,8 @@ class MapView{
           for(const e of exAll(r.app)){if(e.st>=2&&e.name&&!e.hid)curve(r.app,e,e.st===5?COL.emt:e.st===4?COL.warn:COL.no,e.st!==5,Math.max(2.4,lw-.5));}
           for(const e of exAll(r.app)){if(e.st===0&&!e.hid&&!isCont(r,e,j))curve(r.app,e,COL.go,false,Math.max(2.6,lw));}}
         /* cruce pulsado: todo, más grueso */
+        if(app._sx===undefined){app._sx=null;if(!exAll(app).some(e=>e.kind===0)){const nx=nextNode(app.u,app.n,app.name);if(nx!=null&&(ADJ.get(app.n)||[]).some(z=>z[0]===nx))app._sx={p:[nx],st:0,kind:0,name:app.name,lab:""};}}
+        slots(app);
         if(CX)for(const e of exAll(app)){if(e.hid)curve(app,e,COL.muted||"#8a93a6",true,Math.max(2.4,lw-.5));}
         for(const e of exAll(app)){if(e.st>=2&&showEx(e)&&!e.hid)curve(app,e,e.st===5?COL.emt:e.st===4?COL.warn:COL.no,e.st!==5,Math.max(3,lw));}
         /* seguir recto por la misma calle: si el cruce no lo trae como salida propia, se dibuja igual (si la calle sigue y se puede circular) */
@@ -1076,7 +1099,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.2.19";
+const APPVER="0.2.20";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
