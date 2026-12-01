@@ -977,6 +977,8 @@ class MapView{
             const O=T.map((p_,q)=>{const wgt=cumT[q]<=sJt?1:Math.max(0,1-(cumT[q]-sJt)/RjT),g=g0*wgt;const A=T[Math.max(0,q-1)],B=T[Math.min(T.length-1,q+1)];const dx=B[0]-A[0],dy=B[1]-A[1],L=Math.hypot(dx,dy)||1;return [p_[0]-dy/L*g,p_[1]+dx/L*g];});for(let q=0;q<T.length;q++)T[q]=O[q];}}
         /* la parte del cruce se dibuja como una curva propia de cada salida (de carril a carril),
            así las flechas se separan en vez de juntarse todas en el centro del cruce */
+        if(this.focusAll&&e._eslot){let cs=0;const cT=T.map((p_,q)=>q?(cs+=Math.hypot(p_[0]-T[q-1][0],p_[1]-T[q-1][1])):0),sJe=cT[iJ],Re=Math.max(14,Math.min(40,12*k)),g0=e._eslot*(wd*2+4);
+          const O=T.map((p_,q)=>{const wgt=cT[q]<=sJe?0:Math.min(1,(cT[q]-sJe)/Re),g=g0*wgt;const A=T[Math.max(0,q-1)],B=T[Math.min(T.length-1,q+1)];const dx=B[0]-A[0],dy=B[1]-A[1],L=Math.hypot(dx,dy)||1;return [p_[0]-dy/L*g,p_[1]+dx/L*g];});for(let q=0;q<T.length;q++)T[q]=O[q];}
         const cum=[0];for(let q=1;q<T.length;q++)cum.push(cum[q-1]+Math.hypot(T[q][0]-T[q-1][0],T[q][1]-T[q-1][1]));
         const at=s_=>{s_=Math.max(0,Math.min(cum[cum.length-1],s_));let q=1;while(q<T.length-1&&cum[q]<s_)q++;const a=T[q-1],b=T[q],L=(cum[q]-cum[q-1])||1,t=(s_-cum[q-1])/L;return {p:[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t],d:[(b[0]-a[0])/L,(b[1]-a[1])/L],q};};
         /* maniobra larga (cruces complicados: Plaza de España, glorietas...): la curva solo suaviza el primer giro y luego la flecha
@@ -1053,6 +1055,11 @@ class MapView{
         /* resto de cruces: solo los giros (no la continuación), permitidos en verde y prohibidos por señal en rojo */
         if(ALL){const sid=this.focusSid;c.beginPath();for(const w of this.visW||[]){if(w[3]!==sid||sid<0)continue;let f=true;for(const q of w[2]){const z=P(q);if(!z){f=true;continue;}const Z=this.toScreen(z[0],z[1]);if(f)c.moveTo(Z[0],Z[1]);else c.lineTo(Z[0],Z[1]);f=false;}}
           c.strokeStyle=COL.go;c.lineWidth=Math.max(7,lw*2.4);c.globalAlpha=.22;c.stroke();c.globalAlpha=1;
+          /* flechas de distintas llegadas que entran en el mismo carril de salida: cada una con su separación, como cuando salen juntas */
+          {const G=new Map();const drawn=a=>{if(a._sx===undefined){a._sx=null;if(!exAll(a).some(e=>e.kind===0)){const nx=nextNode(a.u,a.n,a.name);if(nx!=null&&(ADJ.get(a.n)||[]).some(z=>z[0]===nx))a._sx={p:[nx],st:0,kind:0,name:a.name,lab:""};}}
+              slots(a,true);return exAll(a).concat(a._sx?[a._sx]:[]).filter(e=>(!a._keep||a._keep.has(e))&&!e.hid&&e.st!==1&&!(a._noStraight&&e.kind===0&&e.st===0)&&!(a._noUturn&&Math.abs(e._ang||0)>2.45));};
+            for(const a of ALL){const Z=P(a.n);if(!inV(Z))continue;for(const e of drawn(a)){e._eslot=0;const p=e.p,k=p.length>=2?p[p.length-2]+","+p[p.length-1]:a.n+","+p[0];if(!G.has(k))G.set(k,[]);G.get(k).push([a,e]);}}
+            for(const L of G.values()){if(L.length<2)continue;L.sort((x,y)=>(x[1]._ang||0)-(y[1]._ang||0));L.forEach(([a,e],i)=>{e._eslot=i-(L.length-1)/2;});}}
           for(const a of ALL){if(a===app)continue;const Z=P(a.n);if(!inV(Z))continue;if(a._sx===undefined){a._sx=null;if(!exAll(a).some(e=>e.kind===0)){const nx=nextNode(a.u,a.n,a.name);if(nx!=null&&(ADJ.get(a.n)||[]).some(z=>z[0]===nx))a._sx={p:[nx],st:0,kind:0,name:a.name,lab:""};}}slots(a,true);
             for(const e of exAll(a)){if(a._keep&&!a._keep.has(e))continue;if(e.st>=2&&showEx(e)&&!e.hid&&!(a._noUturn&&Math.abs(e._ang||0)>2.45))curve(a,e,e.st===5?COL.emt:e.st===4?COL.warn:COL.no,e.st!==5,Math.max(2.4,lw-.5));}
             if(a._sx===undefined){a._sx=null;if(!exAll(a).some(e=>e.kind===0)){const nx=nextNode(a.u,a.n,a.name);if(nx!=null&&(ADJ.get(a.n)||[]).some(z=>z[0]===nx))a._sx={p:[nx],st:0,kind:0,name:a.name,lab:""};}}
@@ -1177,7 +1184,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.2.23";
+const APPVER="0.2.24";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
