@@ -16,7 +16,7 @@
   --bg:#eef1f4; --surface:#ffffff; --ink:#17202a; --muted:#5b6978; --line:#d3dae2;
   --accent:#1b4f9c; --accent-ink:#ffffff; --accent-soft:#e3ecf8;
   --ok:#1c7f47; --ok-soft:#dff3e7; --bad:#c22a2a; --bad-soft:#fbe3e1; --warn:#a8690a; --warn-soft:#fbefd6;
-  --map-bg:#e4e7eb; --street:#ffffff; --arrow:#2e5fa8; --lane:#1f5fd6; --go:#16a34a; --no:#dc2626; --emt:#7c3aed; --adm:#9333ea; --green:#cfe3c4; --water:#b7d0ea; --bldg:#d3d7dd; --hwy:#efcf7c; --known:#b3cdf0; --target:#e8590c; --pin:#7b2cbf; --halo:#ffffff;
+  --map-bg:#e4e7eb; --street:#ffffff; --arrow:#2e5fa8; --lane:#1f5fd6; --lane2:#8ea2c4; --lane3:#0d9488; --go:#16a34a; --no:#dc2626; --emt:#7c3aed; --adm:#9333ea; --green:#cfe3c4; --water:#b7d0ea; --bldg:#d3d7dd; --hwy:#efcf7c; --known:#b3cdf0; --target:#e8590c; --pin:#7b2cbf; --halo:#ffffff;
   --f-display:"Barlow Condensed","Arial Narrow",Arial,sans-serif;
   --f-body:"Barlow",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
 }
@@ -26,7 +26,7 @@
     --bg:#10151b; --surface:#19212a; --ink:#e7ecf1; --muted:#93a1b0; --line:#2a3541;
     --accent:#79aaf0; --accent-ink:#0c1a2e; --accent-soft:#1d2f48;
     --ok:#56c184; --ok-soft:#173526; --bad:#f07a72; --bad-soft:#3d1d1b; --warn:#e3ad4d; --warn-soft:#3a2c12;
-    --map-bg:#0d1218; --street:#3a4552; --arrow:#9cc0f5; --lane:#6ea3ff; --go:#4ade80; --no:#f87171; --emt:#b794f6; --adm:#d8b4fe; --green:#17261b; --water:#132538; --bldg:#1a2028; --hwy:#7d6a34; --known:#31558a; --target:#ff8a3d; --pin:#c493f5; --halo:#0d1218;
+    --map-bg:#0d1218; --street:#3a4552; --arrow:#9cc0f5; --lane:#6ea3ff; --lane2:#71849f; --lane3:#2dd4bf; --go:#4ade80; --no:#f87171; --emt:#b794f6; --adm:#d8b4fe; --green:#17261b; --water:#132538; --bldg:#1a2028; --hwy:#7d6a34; --known:#31558a; --target:#ff8a3d; --pin:#c493f5; --halo:#0d1218;
   }
 }
 :root[data-theme="dark"]{
@@ -34,7 +34,7 @@
   --bg:#10151b; --surface:#19212a; --ink:#e7ecf1; --muted:#93a1b0; --line:#2a3541;
   --accent:#79aaf0; --accent-ink:#0c1a2e; --accent-soft:#1d2f48;
   --ok:#56c184; --ok-soft:#173526; --bad:#f07a72; --bad-soft:#3d1d1b; --warn:#e3ad4d; --warn-soft:#3a2c12;
-  --map-bg:#0d1218; --street:#3a4552; --arrow:#9cc0f5; --lane:#6ea3ff; --go:#4ade80; --no:#f87171; --emt:#b794f6; --adm:#d8b4fe; --green:#17261b; --water:#132538; --bldg:#1a2028; --hwy:#7d6a34; --known:#31558a; --target:#ff8a3d; --pin:#c493f5; --halo:#0d1218;
+  --map-bg:#0d1218; --street:#3a4552; --arrow:#9cc0f5; --lane:#6ea3ff; --lane2:#71849f; --lane3:#2dd4bf; --go:#4ade80; --no:#f87171; --emt:#b794f6; --adm:#d8b4fe; --green:#17261b; --water:#132538; --bldg:#1a2028; --hwy:#7d6a34; --known:#31558a; --target:#ff8a3d; --pin:#c493f5; --halo:#0d1218;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;margin:0}
@@ -698,7 +698,7 @@ const fmtD=m=>m<1000?Math.round(m/10)*10+" m":(m/1000).toFixed(1).replace(".",",
 
 /* ---------- map view ---------- */
 let COL={};
-function readColors(){const cs=getComputedStyle(document.documentElement);for(const k of["map-bg","street","hwy","known","target","pin","halo","ink","ok","accent","muted","arrow","green","water","bldg","lane","go","no","adm","warn","emt"])COL[k]=cs.getPropertyValue("--"+k).trim();}
+function readColors(){const cs=getComputedStyle(document.documentElement);for(const k of["map-bg","street","hwy","known","target","pin","halo","ink","ok","accent","muted","arrow","green","water","bldg","lane","lane2","lane3","go","no","adm","warn","emt"])COL[k]=cs.getPropertyValue("--"+k).trim();}
 class MapView{
   constructor(cv){this.cv=cv;this.ctx=cv.getContext("2d");this.cx=0;this.cy=0;this.k=0.02;this.W=0;this.H=0;
     this.hl=[];this.pins=[];this.labels=[];this.known=null;this.showKnown=false;this.showNames=false;this.showHitos=false;this.onTap=null;this.raf=0;
@@ -820,8 +820,13 @@ class MapView{
       const seg=(a,b,o,arrowAcc)=>{const A=this.toScreen(a[0],a[1]),B=this.toScreen(b[0],b[1]);let dx=B[0]-A[0],dy=B[1]-A[1];const L=Math.hypot(dx,dy);if(L<.5)return arrowAcc;const ux=dx/L,uy=dy/L,nx=-uy*o,ny=ux*o;
         c.moveTo(A[0]+nx,A[1]+ny);c.lineTo(B[0]+nx,B[1]+ny);
         let acc=arrowAcc;while(acc<L){const x=A[0]+nx+ux*acc,y=A[1]+ny+uy*acc;this._arr.push([x,y,ux,uy]);acc+=110;}return acc-L;};
-      this._arr=[];c.beginPath();
-      this.visW=visWays(tl,v0,v1);for(const w of this.visW){const L=w[2];
+      const allW=visWays(tl,v0,v1);this.visW=allW;
+      /* túneles (bajo tierra): primero y atenuados, para que lo de superficie quede encima */
+      const tunW=allW.filter(w=>w[5]===1),surW=tunW.length?allW.filter(w=>w[5]!==1):allW;
+      /* giros: en calles de doble sentido, ligeramente a la derecha de la línea central */
+      const offC=Math.min(7,lw*.8+2);
+      const drawSet=(LW,al,off)=>{this._arr=[];c.beginPath();
+      for(const w of LW){const L=w[2];
         if(w[0]===1){const pts=[];for(const n of L){const z=P(n);if(!z){pts.length=0;break;}pts.push(this.toScreen(z[0],z[1]));}
           if(pts.length>=2){
             /* si empieza o acaba en una calle de doble sentido, el extremo va al carril de esa calle que lleva el mismo sentido (sin pico en el cruce) */
@@ -836,8 +841,67 @@ class MapView{
             let acc=55,started=false;for(let q=1;q<pts.length;q++){const A=pts[q-1],B=pts[q],dx=B[0]-A[0],dy=B[1]-A[1],Lq=Math.hypot(dx,dy);if(Lq<.5)continue;if(!started){c.moveTo(A[0],A[1]);started=true;}c.lineTo(B[0],B[1]);
               const ux=dx/Lq,uy=dy/Lq;while(acc<Lq){this._arr.push([A[0]+ux*acc,A[1]+uy*acc,ux,uy]);acc+=110;}acc-=Lq;}}}
         else{let acc=55;for(let q=1;q<L.length;q++){const a=P(L[q-1]),b=P(L[q]);if(a&&b)acc=seg(a,b,off,acc);}acc=55;for(let q=L.length-1;q>0;q--){const a=P(L[q]),b=P(L[q-1]);if(a&&b)acc=seg(a,b,off,acc);}}}
-      c.strokeStyle=COL.lane;c.lineWidth=lw;c.stroke();
-      c.beginPath();for(const [x,y,ux,uy] of this._arr){const s=3+lw*1.4;c.moveTo(x-ux*s-uy*s,y-uy*s+ux*s);c.lineTo(x,y);c.lineTo(x-ux*s+uy*s,y-uy*s-ux*s);}c.lineWidth=Math.max(2.2,lw*.8);c.stroke();
+      c.globalAlpha=al;c.strokeStyle=COL.lane;c.lineWidth=lw;c.stroke();
+      c.beginPath();for(const [x,y,ux,uy] of this._arr){const s=3+lw*1.4;c.moveTo(x-ux*s-uy*s,y-uy*s+ux*s);c.lineTo(x,y);c.lineTo(x-ux*s+uy*s,y-uy*s-ux*s);}c.lineWidth=Math.max(2.2,lw*.8);c.stroke();c.globalAlpha=1;};
+      if(tunW.length){const offT=off*.6;
+        /* «tubo»: banda oscura bajo el túnel (lo de superficie que pase por encima se pinta después) */
+        if(k>=0.8){c.save();c.lineCap="butt";c.strokeStyle=COL["map-bg"];c.globalAlpha=.7;
+          for(const w of tunW){const Wd=(w[0]===1?lw/2+5:offT+lw/2+5);c.lineWidth=2*Wd;c.beginPath();let f=true;for(const n of w[2]){const z=P(n);if(!z){f=true;continue;}const Z=this.toScreen(z[0],z[1]);if(f)c.moveTo(Z[0],Z[1]);else c.lineTo(Z[0],Z[1]);f=false;}c.stroke();}
+          c.restore();}
+        drawSet(tunW,.5,offT);
+        /* de cerca: paredes a trazos a los lados y bocas donde el túnel sale a la superficie */
+        if(k>=0.8){const surN=new Set();for(const w of surW)for(const n of w[2])surN.add(n);
+          const tunN=new Map();for(const w of tunW)for(const n of [w[2][0],w[2][w[2].length-1]])tunN.set(n,(tunN.get(n)||0)+1);
+          c.save();c.setLineDash([6,5]);c.lineWidth=1.5;c.strokeStyle=COL.muted;c.beginPath();
+          const caps=[];
+          for(const w of tunW){const L=w[2],S2=[];for(const n of L){const z=P(n);if(z)S2.push(this.toScreen(z[0],z[1]));}if(S2.length<2)continue;
+            const Wd=(w[0]===1?lw/2+5:offT+lw/2+5);
+            for(const sg of [1,-1]){let first=true;for(let q=1;q<S2.length;q++){const A=S2[q-1],B=S2[q],dx=B[0]-A[0],dy=B[1]-A[1],Lq=Math.hypot(dx,dy);if(Lq<.5)continue;const nx=-dy/Lq*Wd*sg,ny=dx/Lq*Wd*sg;
+                if(first){c.moveTo(A[0]+nx,A[1]+ny);first=false;}else c.lineTo(A[0]+nx,A[1]+ny);c.lineTo(B[0]+nx,B[1]+ny);}}
+            /* boca: extremo del túnel que toca una calle de superficie */
+            for(const [ix,jx] of [[0,1],[L.length-1,L.length-2]]){const n=L[ix];if(!surN.has(n))continue;const a=P(L[jx]),b=P(n);if(!a||!b)continue;const A=this.toScreen(a[0],a[1]),B=this.toScreen(b[0],b[1]);caps.push([B[0],B[1],Math.atan2(B[1]-A[1],B[0]-A[0]),Wd]);}}
+          c.stroke();c.setLineDash([]);c.strokeStyle=COL.ink;c.lineWidth=3;c.lineCap="round";
+          for(const [x,y,th,Wd] of caps){c.beginPath();c.arc(x,y,Wd+1,th-Math.PI/2,th+Math.PI/2);c.stroke();}
+          c.restore();}}
+      /* superficie (estilo nuevo): doble sentido = una línea central suave con marcas ◀▶; sentido único = azul intenso con flechas;
+         grosor según la importancia de la vía; contorno oscuro debajo para separar líneas que se cruzan o van pegadas */
+      {const impW=w=>{const s=w[3]>=0?byKey["s"+w[3]]:null;return s?s.imp:0;};
+        const wd=w=>(w[3]<0||w[4]===3)?Math.max(1.4,lw*.5):lw*(.72+.6*Math.max(0,Math.min(1,(impW(w)-5.6)/3.5)));
+        const pts=w=>{const o=[];for(const n of w[2]){const z=P(n);if(!z)return null;o.push(this.toScreen(z[0],z[1]));}return o;};
+        const SW=[];for(const w of surW){const p=pts(w);if(p&&p.length>=2)SW.push([w,p,wd(w)]);}
+        /* los sentidos únicos que salen de (o llegan a) una calle de doble sentido se enganchan a su carril correspondiente */
+        if((window.L2STYLE||"carriles")==="carriles"){const TG=new Map();for(const [w,p,W] of SW)if(w[0]!==1&&!(w[3]<0||w[4]===3))for(const n of w[2])TG.set(n,Math.max(TG.get(n)||0,W*.75+2));
+          const snap=(n,P0,P1,arriving)=>{const T=TWN.get(n),g=TG.get(n);if(!T||!g)return null;let best=null,ba=1e9;const dx=P1[0]-P0[0],dy=P1[1]-P0[1],dl=Math.hypot(dx,dy)||1;
+            for(const m0 of T){let prv=n,m=m0,z=P(m),n0=P(n);
+              for(let h=0;h<5&&z&&n0&&Math.hypot(z[0]-n0[0],z[1]-n0[1])<1;h++){const nx=(TWN.get(m)||[]).find(x=>x!==prv&&x!==n);if(nx==null)break;prv=m;m=nx;z=P(m);}
+              if(!z)continue;const M=this.toScreen(z[0],z[1]);let ux,uy;if(arriving){ux=P0[0]-M[0];uy=P0[1]-M[1];}else{ux=M[0]-P0[0];uy=M[1]-P0[1];}const ul=Math.hypot(ux,uy)||1;ux/=ul;uy/=ul;
+              const cos=(ux*dx+uy*dy)/dl;if(cos<-0.2)continue;const a=1-cos;if(a<ba){ba=a;best=[P0[0]-uy*g,P0[1]+ux*g];}}return best;};
+          for(const e of SW){const [w,p]=e;if(w[0]!==1)continue;const L=w[2],n=p.length;
+            const s0=snap(L[0],p[0],p[1],true),s1=snap(L[L.length-1],p[n-1],[2*p[n-1][0]-p[n-2][0],2*p[n-1][1]-p[n-2][1]],false);
+            if(s0||s1){const q=p.slice();if(s0)q[0]=s0;if(s1)q[n-1]=s1;e[1]=q;}}}
+        const line=(p)=>{c.beginPath();c.moveTo(p[0][0],p[0][1]);for(let q=1;q<p.length;q++)c.lineTo(p[q][0],p[q][1]);};
+        c.strokeStyle=COL["map-bg"];for(const [w,p,W] of SW){c.lineWidth=W+3.2;line(p);c.stroke();}
+        /* polilínea desplazada g píxeles a la derecha (según el sentido de dibujo) */
+        const offP=(p,g)=>{const o=[];for(let q=0;q<p.length;q++){const A=p[Math.max(0,q-1)],B=p[Math.min(p.length-1,q+1)];let dx=B[0]-A[0],dy=B[1]-A[1];const L=Math.hypot(dx,dy)||1;o.push([p[q][0]-dy/L*g,p[q][1]+dx/L*g]);}return o;};
+        const TW=window.L2STYLE||"carriles",twCol=TW==="teal"?COL.lane3:TW==="gris"?COL.lane2:COL.lane;
+        for(const [w,p,W] of SW){if(w[0]===1)continue;const minor=(w[3]<0||w[4]===3);
+          if(TW==="carriles"&&!minor){const g=W*.75+2;c.strokeStyle=COL.lane;c.lineWidth=W*.72;line(offP(p,g));c.stroke();line(offP(p,-g));c.stroke();}
+          else if((TW==="doble"||TW==="doble2")&&!minor){c.strokeStyle=COL.lane;c.lineWidth=W*1.7;line(p);c.stroke();c.strokeStyle=COL["map-bg"];c.lineWidth=W*.6;line(p);c.stroke();}
+          else if(TW==="mediana"&&!minor){c.strokeStyle=COL.lane;c.lineWidth=W*1.15;line(p);c.stroke();c.save();c.setLineDash([5,6]);c.strokeStyle=COL["map-bg"];c.lineWidth=Math.max(1.2,W*.3);line(p);c.stroke();c.restore();}
+          else{c.strokeStyle=minor?COL.lane2:twCol;c.lineWidth=W*.85;line(p);c.stroke();}}
+        for(const [w,p,W] of SW){if(w[0]!==1)continue;c.strokeStyle=(w[3]<0||w[4]===3)?COL.lane2:COL.lane;c.lineWidth=W;line(p);c.stroke();}
+        if(k>=0.8){const tri=(x,y,ux,uy,s,col)=>{c.fillStyle=col;c.beginPath();c.moveTo(x+ux*s,y+uy*s);c.lineTo(x-ux*s*.6-uy*s*.85,y-uy*s*.6+ux*s*.85);c.lineTo(x-ux*s*.6+uy*s*.85,y-uy*s*.6-ux*s*.85);c.closePath();c.fill();};
+          for(const [w,p,W] of SW){const one=w[0]===1,step=one?150:(TW==="doble2"?170:TW==="carriles"?190:240);let acc=one?60:110;const s=one?3.4+W*.9:2.6+W*.7,col=one?((w[3]<0||w[4]===3)?COL.lane2:COL.lane):((w[3]<0||w[4]===3)?COL.lane2:twCol);
+            for(let q=1;q<p.length;q++){const A=p[q-1],B=p[q],dx=B[0]-A[0],dy=B[1]-A[1],L=Math.hypot(dx,dy);if(L<.5)continue;const ux=dx/L,uy=dy/L;
+              while(acc<L){const x=A[0]+ux*acc,y=A[1]+uy*acc;
+                if(one){tri(x,y,ux,uy,s+1.4,COL["map-bg"]);tri(x,y,ux,uy,s,col);}
+                else if(TW==="carriles"&&!(w[3]<0||w[4]===3)){/* dos carriles, cada uno con sus flechas (como si fueran dos calles de sentido único) */
+                  const g=W*.75+2,nx=-uy*g,ny=ux*g,s2=3+W*.75,h=step/2;tri(x+nx,y+ny,ux,uy,s2+1.2,COL["map-bg"]);tri(x+nx,y+ny,ux,uy,s2,COL.lane);
+                  const bx=x-ux*h-nx,by=y-uy*h-ny;tri(bx,by,-ux,-uy,s2+1.2,COL["map-bg"]);tri(bx,by,-ux,-uy,s2,COL.lane);}
+                else if(TW==="doble2"&&!(w[3]<0||w[4]===3)){/* una flecha en cada carril: la de la derecha hacia delante, la de la izquierda hacia atrás */
+                  const g=W*.58,nx=-uy*g,ny=ux*g,s2=2.2+W*.75;tri(x+nx,y+ny,ux,uy,s2,COL.lane);tri(x-nx+ux*step*.0,y-ny,-ux,-uy,s2,COL.lane);}
+                else{tri(x+ux*(s*.9),y+uy*(s*.9),ux,uy,s,col);tri(x-ux*(s*.9),y-uy*(s*.9),-ux,-uy,s,col);}
+                acc+=step;}acc-=L;}}}}
       /* curvas de giro permitidas */
       const curve=(app,e,col,dash,wd)=>{
         const seq=[app.u,app.n,...e.p];const need=Math.max(34,Math.min(80,30*k))/k;
@@ -847,7 +911,7 @@ class MapView{
         /* segmentos desplazados igual que las líneas dibujadas: centrados si la vía es de sentido único, a la derecha si es de doble sentido */
         /* nodos muy juntos (cruces partidos en trozos de pocos metros) hacen bucles: se saltan los que quedan a menos de minL píxeles */
         const minL=Math.max(12,off*1.6),K=[0,1];for(let q=2;q<S.length;q++){const lp=S[K[K.length-1]],d=Math.hypot(S[q][0]-lp[0],S[q][1]-lp[1]);if(d>=minL)K.push(q);else if(q===S.length-1&&d>1){if(K.length>2)K[K.length-1]=q;else K.push(q);}}
-        const segs=[];for(let j=1;j<K.length;j++){const A=S[K[j-1]],B=S[K[j]],dx=B[0]-A[0],dy=B[1]-A[1],L=Math.hypot(dx,dy);if(L<0.5)continue;const ow=EDGE1.get(seq[K[j-1]]+","+seq[K[j-1]+1]);const o=(ow===1)?0:off,ux=dx/L,uy=dy/L,nx=-uy*o,ny=ux*o;segs.push({a:[A[0]+nx,A[1]+ny],b:[B[0]+nx,B[1]+ny],ux,uy,L});}
+        const segs=[];for(let j=1;j<K.length;j++){const A=S[K[j-1]],B=S[K[j]],dx=B[0]-A[0],dy=B[1]-A[1],L=Math.hypot(dx,dy);if(L<0.5)continue;const ow=EDGE1.get(seq[K[j-1]]+","+seq[K[j-1]+1]);const o=(ow===1)?0:offC,ux=dx/L,uy=dy/L,nx=-uy*o,ny=ux*o;segs.push({a:[A[0]+nx,A[1]+ny],b:[B[0]+nx,B[1]+ny],ux,uy,L});}
         if(segs.length<2)return;
         const back=Math.max(22,Math.min(60,24*k)),fw=Math.max(34,Math.min(80,30*k));
         /* polilínea desplazada: en cada vértice, punto medio entre el final de un tramo y el inicio del siguiente (nunca sale un pico) */
@@ -859,7 +923,7 @@ class MapView{
           ap.reverse();
           const AS=ap.map(q=>{const z=P(q);return z?this.toScreen(z[0],z[1]):null;});
           if(AS.every(Boolean)&&ap.length>2){
-            const sg=[];for(let q=1;q<AS.length;q++){const A=AS[q-1],B=AS[q],dx=B[0]-A[0],dy=B[1]-A[1],L=Math.hypot(dx,dy);if(L<0.5)continue;const ow=EDGE1.get(ap[q-1]+","+ap[q]);const o=(ow===1)?0:off,ux=dx/L,uy=dy/L;sg.push({a:[A[0]-uy*o,A[1]+ux*o],b:[B[0]-uy*o,B[1]+ux*o]});}
+            const sg=[];for(let q=1;q<AS.length;q++){const A=AS[q-1],B=AS[q],dx=B[0]-A[0],dy=B[1]-A[1],L=Math.hypot(dx,dy);if(L<0.5)continue;const ow=EDGE1.get(ap[q-1]+","+ap[q]);const o=(ow===1)?0:offC,ux=dx/L,uy=dy/L;sg.push({a:[A[0]-uy*o,A[1]+ux*o],b:[B[0]-uy*o,B[1]+ux*o]});}
             if(sg.length){const pl=[sg[0].a];for(let q=1;q<sg.length;q++)pl.push([(sg[q-1].b[0]+sg[q].a[0])/2,(sg[q-1].b[1]+sg[q].a[1])/2]);pl.push(sg[sg.length-1].b);
               /* recortar a "back" píxeles antes del cruce */
               let acc=0,cut=[pl[pl.length-1]];for(let q=pl.length-1;q>0;q--){const A=pl[q-1],B=pl[q],L=Math.hypot(B[0]-A[0],B[1]-A[1]);if(acc+L>=back){const t=(back-acc)/(L||1);cut.unshift([B[0]+(A[0]-B[0])*t,B[1]+(A[1]-B[1])*t]);acc=back;break;}cut.unshift(A);acc+=L;}
@@ -996,7 +1060,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.2.15";
+const APPVER="0.2.16";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
