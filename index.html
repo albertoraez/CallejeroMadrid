@@ -903,10 +903,12 @@ class MapView{
                 else{tri(x+ux*(s*.9),y+uy*(s*.9),ux,uy,s,col);tri(x-ux*(s*.9),y-uy*(s*.9),-ux,-uy,s,col);}
                 acc+=step;}acc-=L;}}}}
       /* curvas de giro permitidas */
+      const isJn=n=>{const s=new Set();for(const z of ADJ.get(n)||[])s.add(z[0]);for(const z of PRED.get(n)||[])s.add(z[0]);return s.size>=3;};
       const curve=(app,e,col,dash,wd)=>{
         const seq=[app.u,app.n,...e.p];const need=Math.max(34,Math.min(80,30*k))/k;
         {let len=0;for(let q=2;q<seq.length;q++){const a=P(seq[q-1]),b=P(seq[q]);if(a&&b)len+=Math.hypot(b[0]-a[0],b[1]-a[1]);}
-          for(let g=0;g<4&&len<need&&seq.length>=2;g++){const c=nextNode(seq[seq.length-2],seq[seq.length-1],e.name);if(c==null)break;const a=P(seq[seq.length-1]),b=P(c);if(!b)break;len+=Math.hypot(b[0]-a[0],b[1]-a[1]);seq.push(c);}}
+          /* un poco más allá por la calle de salida, pero sin pasar del siguiente cruce */
+          for(let g=0;g<4&&len<need&&seq.length>=2;g++){if(g>0&&isJn(seq[seq.length-1]))break;const c=nextNode(seq[seq.length-2],seq[seq.length-1],e.name);if(c==null)break;const a=P(seq[seq.length-1]),b=P(c);if(!b)break;len+=Math.hypot(b[0]-a[0],b[1]-a[1]);seq.push(c);}}
         const S=[];for(const q of seq){const z=P(q);if(!z)return;S.push(this.toScreen(z[0],z[1]));}
         /* segmentos desplazados igual que las líneas dibujadas: centrados si la vía es de sentido único, a la derecha si es de doble sentido */
         /* nodos muy juntos (cruces partidos en trozos de pocos metros) hacen bucles: se saltan los que quedan a menos de minL píxeles */
@@ -941,7 +943,9 @@ class MapView{
            así las flechas se separan en vez de juntarse todas en el centro del cruce */
         const cum=[0];for(let q=1;q<T.length;q++)cum.push(cum[q-1]+Math.hypot(T[q][0]-T[q-1][0],T[q][1]-T[q-1][1]));
         const at=s_=>{s_=Math.max(0,Math.min(cum[cum.length-1],s_));let q=1;while(q<T.length-1&&cum[q]<s_)q++;const a=T[q-1],b=T[q],L=(cum[q]-cum[q-1])||1,t=(s_-cum[q-1])/L;return {p:[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t],d:[(b[0]-a[0])/L,(b[1]-a[1])/L],q};};
-        const Rj=Math.max(12,Math.min(34,10*k)),sJ=cum[iJ],sA=Math.max(0,sJ-Rj),sB=Math.min(cum[cum.length-1]-1,sJ+Ls+Rj*0.9);
+        /* maniobra larga (cruces complicados: Plaza de España, glorietas...): la curva solo suaviza el primer giro y luego la flecha
+           sigue la calle de verdad, para que no salgan abanicos de curvas cruzando el cruce en diagonal */
+        const Rj=Math.max(12,Math.min(34,10*k)),sJ=cum[iJ],sA=Math.max(0,sJ-Rj),sB=Math.min(cum[cum.length-1]-1,sJ+Rj*0.9);
         const r=Math.max(9,Math.min(24,9*k));
         c.beginPath();c.moveTo(T[0][0],T[0][1]);
         const A_=at(sA),B_=at(sB);
@@ -1060,7 +1064,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.2.16";
+const APPVER="0.2.17";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -2316,7 +2320,7 @@ function hideMap(on,onHint){const nm=$("nomap");nm.hidden=!on;if(!on)return;sess
 /* ---------- errores de corrección reportados por el usuario ---------- */
 let REP=lsGet("reports")||{list:[],del:[]};
 /* lo que ya he corregido: errores reportados hasta esta fecha y señales ya revisadas */
-const REPDONE=Date.parse("2026-12-01T17:49:00+01:00");
+const REPDONE=Date.parse("2026-12-01T18:52:00+01:00");
 {let ch=false;for(const r of REP.list)if(r.id<=REPDONE&&!REP.del.includes(r.id)){REP.del.push(r.id);ch=true;}if(ch)lsSet("reports",REP);}
 function saveRep(){lsSet("reports",REP);syncDirty=true;}
 function repVisible(){const d=new Set(REP.del);return REP.list.filter(r=>!d.has(r.id)).sort((a,b)=>b.id-a.id);}
