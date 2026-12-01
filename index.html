@@ -962,12 +962,21 @@ class MapView{
         const vx=dir[0],vy=dir[1],hs=wd>2?9:6;c.beginPath();c.moveTo(en[0]-vx*hs-vy*hs*.7,en[1]-vy*hs+vx*hs*.7);c.lineTo(en[0],en[1]);c.lineTo(en[0]-vx*hs+vy*hs*.7,en[1]-vy*hs-vx*hs*.7);c.stroke();};
       this._curve=curve;
       if(this.focus){const app=this.focus,run=this.focusRun||[{app,path:[app.u,app.n]}];
-        /* toda la calle en el sentido elegido, resaltada debajo */
-        c.beginPath();for(const r of run){let f=true;for(const q of r.path){const z=P(q);if(!z){f=true;continue;}const Z=this.toScreen(z[0],z[1]);if(f)c.moveTo(Z[0],Z[1]);else c.lineTo(Z[0],Z[1]);f=false;}}
+        /* un toque: solo la llegada a este cruce; dos toques: toda la calle resaltada con todos sus cruces */
+        const ALL=this.focusAll;
+        c.beginPath();for(const r of (ALL?run:run.slice(0,1))){let f=true;for(const q of r.path){const z=P(q);if(!z){f=true;continue;}const Z=this.toScreen(z[0],z[1]);if(f)c.moveTo(Z[0],Z[1]);else c.lineTo(Z[0],Z[1]);f=false;}}
         c.strokeStyle=COL.go;c.lineWidth=Math.max(7,lw*2.4);c.globalAlpha=.28;c.stroke();c.globalAlpha=1;
         const nm=app.name;const isCont=(r,e,j)=>j+1<run.length&&e.st===0&&(e.kind===0||(nm&&e.name===nm))&&run[j+1].path[0]===r.app.n&&e.p.every((q,ix)=>run[j+1].path[ix+1]===q);
         /* resto de cruces: solo los giros (no la continuación), permitidos en verde y prohibidos por señal en rojo */
-        for(let j=1;j<run.length;j++){const r=run[j];const Z=P(r.app.n);if(!inV(Z))continue;
+        if(ALL){const sid=this.focusSid;c.beginPath();for(const w of this.visW||[]){if(w[3]!==sid||sid<0)continue;let f=true;for(const q of w[2]){const z=P(q);if(!z){f=true;continue;}const Z=this.toScreen(z[0],z[1]);if(f)c.moveTo(Z[0],Z[1]);else c.lineTo(Z[0],Z[1]);f=false;}}
+          c.strokeStyle=COL.go;c.lineWidth=Math.max(7,lw*2.4);c.globalAlpha=.22;c.stroke();c.globalAlpha=1;
+          for(const a of ALL){if(a===app)continue;const Z=P(a.n);if(!inV(Z))continue;
+            for(const e of exAll(a)){if(e.st>=2&&showEx(e)&&!e.hid)curve(a,e,e.st===5?COL.emt:e.st===4?COL.warn:COL.no,e.st!==5,Math.max(2.4,lw-.5));}
+            if(a._sx===undefined){a._sx=null;if(!exAll(a).some(e=>e.kind===0)){const nx=nextNode(a.u,a.n,a.name);if(nx!=null&&(ADJ.get(a.n)||[]).some(z=>z[0]===nx))a._sx={p:[nx],st:0,kind:0,name:a.name,lab:""};}}
+            if(a._sx)curve(a,a._sx,COL.go,false,Math.max(2.6,lw));
+            for(const e of exAll(a)){if(e.st===0&&!e.hid)curve(a,e,COL.go,false,Math.max(2.6,lw));}
+            const F=this.toScreen(Z[0],Z[1]);c.beginPath();c.arc(F[0],F[1],4.5,0,6.283);c.fillStyle=COL.go;c.fill();}}
+        for(let j=1;j<run.length&&false;j++){const r=run[j];const Z=P(r.app.n);if(!inV(Z))continue;
           for(const e of exAll(r.app)){if(e.st>=2&&e.name&&!e.hid)curve(r.app,e,e.st===5?COL.emt:e.st===4?COL.warn:COL.no,e.st!==5,Math.max(2.4,lw-.5));}
           for(const e of exAll(r.app)){if(e.st===0&&!e.hid&&!isCont(r,e,j))curve(r.app,e,COL.go,false,Math.max(2.6,lw));}}
         /* cruce pulsado: todo, más grueso */
@@ -1067,7 +1076,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.2.18";
+const APPVER="0.2.19";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -2899,7 +2908,7 @@ function cxTap(x,y){if(!CX)return;
     if(s===-1)e.hid=!e.hid;else{e.st=s;e.hid=false;}e.usr=true;
     if(!c.isNew&&e.st===c.o&&!!e.hid===c.oh){e.usr=c.ou;CX.ch.splice(CX.ch.indexOf(c),1);}cxMsg("");mapE.draw();cxUI();return;}
   const a=cxApproach(x,y);
-  if(a){CX.app=a;mapE.focus=a;mapE.focusRun=streetRun(a);mapE.draw();cxMsg("");cxUI();return;}
+  if(a){CX.app=a;mapE.focusAll=null;mapE.focus=a;mapE.focusRun=streetRun(a);mapE.draw();cxMsg("");cxUI();return;}
   cxMsg(CX.app?"Toca una de las calles a las que se puede ir desde este cruce (o otra calle de llegada).":"Toca la línea de la calle por la que llegas, un poco antes del cruce.");}
 let cxM="";function cxMsg(m){cxM=m;const el=document.getElementById("cx-msg");if(el)el.textContent=m;}
 const cxArrow=col=>'<svg viewBox="0 0 22 14"><path d="M2 7h15" stroke="'+col+'" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M13 2l6 5-6 5" stroke="'+col+'" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -2931,7 +2940,7 @@ function cxUI(confirmView){const bar=$("cxbar");if(!CX){bar.style.display="none"
   bar.querySelectorAll("[data-u]").forEach(b=>b.onclick=ev=>{ev.stopPropagation();const c=CX.ch[+b.dataset.u];cxUndoC(c);CX.ch.splice(+b.dataset.u,1);mapE.draw();cxUI();});
   $("cx-ok").onclick=ev=>{ev.stopPropagation();if(CX.ch.length)cxUI(true);};
   if($("cx-hist"))$("cx-hist").onclick=ev=>{ev.stopPropagation();for(let i=CX.ch.length-1;i>=0;i--)cxUndoC(CX.ch[i]);CX.ch=[];mapE.draw();cxHistUI();};$("cx-cancel").onclick=ev=>{ev.stopPropagation();cxEnd(true);};}
-function cxStart(app){if(!mapE.showLanes)$("ch-lane").click();if(mapE.k<0.9){mapE.k=0.9;}
+function cxStart(app){mapE.focusAll=null;if(!mapE.showLanes)$("ch-lane").click();if(mapE.k<0.9){mapE.k=0.9;}
   CX={col:3,app:null,ch:[],tap0:mapE.onTap};mapE.onTap=cxTap;cxM="";
   if(app){CX.app=app;mapE.focus=app;mapE.focusRun=streetRun(app);const Z=NODE.get(app.n);if(Z){mapE.cx=Z[0];mapE.cy=Z[1];}}
   mapE.draw();cxUI();}
@@ -2956,7 +2965,14 @@ function laneTap(x,y,M,box0){M=M||mapE;if(!M.showLanes||M.k<0.45||!M.laneTiles)r
   const L=best.w[2];let path=best.fwd?L.slice(best.q-1):L.slice(0,best.q+1).reverse();
   let app=null;for(let q=1;q<path.length&&!app;q++)app=getApp(path[q-1]+","+path[q]);
   if(!app){M.focus=null;M.focusRun=null;M.draw();return false;}
-  if(M.focus===app){M.focus=null;M.focusRun=null;M.draw();(box0||$("info")).style.display="none";return true;}
+  const sameSt=M.focus&&(M.focus===app||(ESID.get(app.u+","+app.n)>=0&&ESID.get(app.u+","+app.n)===ESID.get(M.focus.u+","+M.focus.n))||(!!app.name&&app.name===M.focus.name));
+  /* segundo toque en el mismo cruce o en la misma calle: todos los giros de la calle (los dos sentidos); tercero: cerrar */
+  if(sameSt&&M.focusAll){M.focus=null;M.focusRun=null;M.focusAll=null;M.draw();(box0||$("info")).style.display="none";return true;}
+  if(sameSt&&!M.focusAll&&!CX){const f=M.focus,sid=ESID.get(f.u+","+f.n);const L=[];
+    for(const k of APP.keys()){const s=ESID.get(k);if(sid>=0?s!==sid:(getApp(k)||{}).name!==f.name)continue;const a=getApp(k);if(a)L.push(a);}
+    M.focusAll=L;M.focusSid=sid;M.draw();const bx=box0||$("info");bx.style.display="block";
+    bx.innerHTML=esc("Todos los giros de "+(f.name||"esta vía"))+"<small>"+L.length+" cruces con sus giros (en todos los sentidos en que se circula). Toca otra vez la calle para cerrar.</small>";return true;}
+  M.focusAll=null;
   const run=streetRun(app);if(M===mapE){M.hl=[];M.labels=[];}M.focus=app;M.focusRun=run;M.draw();
   const fmt=(a,e)=>KINDTXT[e.kind]+(e.name&&e.name!==a.name?" a "+e.name:e.kind===0?" por "+(e.name||a.name):e.name?"":" (vía sin nombre)")+(e.lab?" ("+e.lab+")":"");
   const box=box0||$("info");box.style.display="block";
