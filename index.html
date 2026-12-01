@@ -219,6 +219,13 @@ textarea{width:100%;min-height:90px;font:12px/1.3 ui-monospace,Menlo,monospace;b
 #chk-list .n{flex:none;width:26px;height:26px;border-radius:50%;background:var(--accent);color:#fff;font-weight:700;font-size:13px;display:grid;place-items:center}
 #chk-list input{flex:1;min-width:0;font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink)}
 #chk-list .del{flex:none;border:0;background:none;color:var(--muted);font-size:20px;width:32px;height:36px}
+#chk-list .mv{flex:none;border:0;background:none;color:var(--muted);font-size:13px;width:24px;height:36px;padding:0}
+#chk-list .mv:disabled{opacity:.25}
+#chk-list input.bad{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 8%,var(--surface))}
+#ocr-box{margin:10px 0 4px;padding:10px 12px;border:1px dashed var(--line);border-radius:12px}
+#ocr-box .opts{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+#ocr-box .opts button{min-width:52px}
+#ocr-box pre{white-space:pre-wrap;font:inherit;font-size:13px;color:var(--muted);max-height:120px;overflow:auto;margin:8px 0 0}
 #chk-list .sug{position:absolute;left:34px;right:40px;top:100%;margin-top:2px;background:var(--surface);border:1px solid var(--line);border-radius:10px;z-index:6;max-height:220px;overflow:auto}
 #chk-list .sug button{display:block;width:100%;text-align:left;border:0;border-top:1px solid var(--line);background:none;padding:9px 12px;font-size:15px;color:var(--ink)}
 #chk-list .sug button:first-child{border-top:0}
@@ -366,6 +373,8 @@ textarea{width:100%;min-height:90px;font:12px/1.3 ui-monospace,Menlo,monospace;b
         <header><h1>Comprobar recorrido</h1><p class="note">Escribe las calles en orden, como en el examen. Al comprobar verás en el mapa por dónde va y, si falla, dónde y por qué.</p></header>
         <div class="card">
           <div class="seg" id="chk-veh"><button class="on" data-v="t">Turismo</button><button data-v="p">Prioritario</button></div>
+          <div class="row" style="margin-top:10px"><button class="btn small" id="ocr-cam">📷 Leer enunciado de una foto</button><input type="file" id="ocr-file" accept="image/*" hidden></div>
+          <div id="ocr-box" hidden></div>
           <ol id="chk-list"></ol>
           <button class="btn small" id="chk-add">+ Añadir calle</button>
           <div class="row" style="margin-top:12px"><button class="btn primary" id="chk-go">Comprobar</button><button class="btn" id="chk-clear">Borrar todo</button></div>
@@ -974,7 +983,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.2.7";
+const APPVER="0.2.8";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -2334,28 +2343,35 @@ function routeSearch(items,opt){
   const push=(c,k,v)=>{heap.push([c,k,v]);let i=heap.length-1;while(i>0){const p=(i-1)>>1;if(heap[p][0]<=heap[i][0])break;[heap[p],heap[i]]=[heap[i],heap[p]];i=p;}};
   const pop=()=>{const t=heap[0],l=heap.pop();if(heap.length){heap[0]=l;let i=0;for(;;){const a=2*i+1,b=a+1;let m=i;if(a<heap.length&&heap[a][0]<heap[m][0])m=a;if(b<heap.length&&heap[b][0]<heap[m][0])m=b;if(m===i)break;[heap[m],heap[i]]=[heap[i],heap[m]];i=m;}}return t;};
   /* criterio del tribunal: una vía citada que solo se toca en un cruce o una plaza cuenta como recorrida */
-  const IP=items.map(it=>{const P=[];if(it.pt)P.push(it.pt);else if(it.sid>=0)for(const [k,v] of ESID)if(v===it.sid){const z=NODE.get(+k.split(",")[0]);if(z)P.push(z);}return P;});
-  const TR=items.map(it=>/^(Plaza|Glorieta|Plazuela|Puerta)/.test(it.n||"")?130:45);
-  const touch=(i,x)=>{const p=NODE.get(x);if(!p)return false;const r2=TR[i]*TR[i];for(const q of IP[i])if((q[0]-p[0])**2+(q[1]-p[1])**2<=r2)return true;return false;};
-  const adv=(stage,x,y,conn)=>{let s_=stage;for(;;){if(s_+1<n&&member(items[s_+1],x,y)){s_++;continue;}if(s_+2<n&&member(items[s_+2],x,y)&&touch(s_+1,x)){s_+=2;continue;}break;}if(s_>stage)return [s_,0];if(member(items[stage],x,y))return conn>40?null:[stage,0];  /* no se puede salir de la vía por un enlace y volver a entrar en ella */
+  const IP=items.map(it=>{const P=[];if(it.pt)P.push(it.pt);else if(it.hito&&it.o&&it.o.x!=null)P.push([+it.o.x,+it.o.y]);else if(it.sid>=0)for(const [k,v] of ESID)if(v===it.sid){const z=NODE.get(+k.split(",")[0]);if(z)P.push(z);}return P;});
+  const TR=items.map(it=>it.hito?150:/^(Plaza|Glorieta|Plazuela|Puerta)/.test(it.n||"")?130:45);
+  const touch=(i,x,r)=>{const p=NODE.get(x);if(!p)return false;const r2=(r||TR[i])**2;for(const q of IP[i])if((q[0]-p[0])**2+(q[1]-p[1])**2<=r2)return true;return false;};
+  const adv=(stage,x,y,conn)=>{let s_=stage;for(;;){if(s_+1<n&&member(items[s_+1],x,y)){s_++;continue;}if(s_+2<n&&member(items[s_+2],x,y)&&(member(items[s_],x,y)?touch(s_+1,x,25):touch(s_+1,x))){s_+=2;continue;}   /* misma calle a los dos lados: solo justo en la plaza */break;}if(s_>stage)return [s_,0];if(member(items[stage],x,y))return conn>250?null:[stage,0]   /* volver a la misma vía tras cruzar una glorieta, plaza o rotonda (p. ej. Ginzo de Limia) */
+   ;  /* no se puede salir de la vía por un enlace y volver a entrar en ella */
     /* enlaces permitidos entre dos elementos: vías sin nombre, glorietas, plazas, puentes o túneles, hasta 350 m (como en las preguntas) */
-    const mw=it=>it&&/^(Autovía|Autopista)\b|^Carretera [AMR]-\d/.test(it.n||"");
+    /* seguir por la plaza/glorieta que acabamos de «tocar» (p. ej. rodear la Plaza de Castilla) no cuenta como enlace */
+    if(stage>0&&!items[stage-1].hito&&TR[stage-1]>45&&member(items[stage-1],x,y))return [stage,conn];
+    const mw=it=>it&&(/^(Autovía|Autopista)\b|^Carretera [AMR]-\d/.test(it.n||"")||(it.sid>=0&&(ALI[it.sid]||[]).some(j=>byKey["s"+j]&&/^(Autovía|Autopista)\b/.test(byKey["s"+j].n))));
     const lk=ELINK.has(x+","+y)&&(mw(items[stage])||mw(items[stage+1]));
     /* vías con nombre que no se citan: se admiten tramos cortos (cruces, calles que el tribunal no nombra), hasta 160 m */
     const nm=ENM.get(x+","+y)||"";if(nm&&!lk&&eLen(x,y)>=12&&!/^(Glorieta|Plaza|Plazuela|Puente|Túnel|Paso|Rotonda|Puerta|Enlace|Nudo|Ramal)\b/.test(nm)&&!(PADJ.get(x)||[]).includes(y)&&conn+eLen(x,y)>((mw(items[stage])||mw(items[stage+1]))?500:160))return null;
     /* los ramales de enlace de autovías no cuentan para el límite: son largos pero son la unión natural */
-    const c=conn+(lk?0:eLen(x,y));return c>350?null:[stage,c];};
+    const c=conn+(lk?0:eLen(x,y));return c>((mw(items[stage])||mw(items[stage+1]))?900:350)?null:[stage,c];};
   /* inicio: cualquier tramo del primer elemento, en un sentido válido */
   const it0=items[0];const starts=[];
   for(const [a,L] of ADJ)for(const [b] of L)if(member(it0,a,b))starts.push([a,b,0]);
   if(opt.ped)for(const [a,L] of PADJ)for(const b of L)if(member(it0,a,b))starts.push([a,b,"ped"]);
   if(opt.rev)for(const [b,L] of ADJ)for(const [a] of L){if((ADJ.get(a)||[]).some(x=>x[0]===b))continue;if(member(it0,a,b))starts.push([a,b,"rev"]);}
   /* si se sale de un hito, hay que salir desde ahí (no desde cualquier punto de su calle): p. ej. un hito en un tramo de sentido único */
+  /* (se puede salir en cualquier sentido y por cualquier calle que pase junto al hito) */
   if(it0.hito&&it0.o&&it0.o.x!=null){const hx=+it0.o.x,hy=+it0.o.y,nr=(n,r)=>{const p=NODE.get(n);return p&&Math.hypot(p[0]-hx,p[1]-hy)<=r;};
-    for(const r of [80,160,400]){const f=starts.filter(([a,b])=>nr(a,r)||nr(b,r));if(f.length){starts.length=0;starts.push(...f);break;}}}
+    /* su calle cerca del hito (la del Excel; las coordenadas a veces están algo desplazadas) y, además, cualquier calle a menos de 60 m */
+    let own=[];for(const r of [80,160,400,900]){own=starts.filter(([a,b])=>nr(a,r)||nr(b,r));if(own.length)break;}
+    const f=[];for(const [a,L] of ADJ)for(const [b] of L)if(nr(a,60)||nr(b,60))f.push([a,b,0]);if(opt.ped)for(const [a,L] of PADJ)for(const b of L)if(nr(a,60)||nr(b,60))f.push([a,b,"ped"]);
+    const all=own.concat(f);if(all.length){starts.length=0;starts.push(...all);}}
   for(const [a,b,f] of starts){let [st,c]=adv(0,a,b,0)||[0,0];const k=a+","+b+","+st+","+0;if(!best.has(k)){best.set(k,0);par.set(k,[null,[[a,b,f]]]);push(0,k,[a,b,st,0]);}}
   let it=0,goal=null;
-  while(heap.length&&it++<250000){const [cost,k,[a,b,stage,conn]]=pop();if(cost>best.get(k))continue;
+  while(heap.length&&it++<900000){const [cost,k,[a,b,stage,conn]]=pop();if(cost>best.get(k))continue;
     if(stage===n-1||(stage===n-2&&n>1&&TR[n-1]>45&&touch(n-1,b))){goal=k;break;}   /* una plaza final que solo se cruza cuenta como alcanzada */
     if(cost>90000)break;
     const moves=[];const app=getApp(a+","+b);
@@ -2428,15 +2444,59 @@ function leadPaths(items,firstN,lastN){const res={};if(firstN===null)return res;
   return res;}
 const CHK={names:[],veh:"t"};
 const CHKCOL=["#2563eb","#9333ea","#ea580c","#0891b2","#db2777","#65a30d"];
-function chkRow(i,val){const li=document.createElement("li");li.innerHTML='<span class="n" style="background:'+CHKCOL[i%CHKCOL.length]+'">'+(i+1)+'</span><input type="text" placeholder="Calle o hito '+(i+1)+'" autocomplete="off"><button class="del" aria-label="Quitar">×</button>';
+function chkRow(i,val){const li=document.createElement("li");li.innerHTML='<span class="n" style="background:'+CHKCOL[i%CHKCOL.length]+'">'+(i+1)+'</span><input type="text" placeholder="Calle o hito '+(i+1)+'" autocomplete="off"><button class="mv up" aria-label="Subir">▲</button><button class="mv dn" aria-label="Bajar">▼</button><button class="del" aria-label="Quitar">×</button>';
   const inp=li.querySelector("input");inp.value=val||"";
   inp.addEventListener("input",()=>{const v=norm(inp.value.trim());let sg=li.querySelector(".sug");if(sg)sg.remove();if(v.length<2)return;
     inp._o=null;const m=[];for(const o of S){if(o.nn.includes(v))m.push(o);if(m.length>=6)break;}for(const o of H){if(m.length>=10)break;if(o.nn.includes(v))m.push(o);}if(!m.length)return;
     sg=document.createElement("div");sg.className="sug";m.forEach(o=>{const b=document.createElement("button");b.innerHTML=esc(o.n)+(o.kind==="s"?"":' <small style="color:var(--muted)">hito</small>');b.onmousedown=e=>e.preventDefault();b.onclick=()=>{inp.value=o.n;inp._o=o;sg.remove();const nx=li.nextElementSibling;if(nx)nx.querySelector("input").focus();};sg.appendChild(b);});li.appendChild(sg);});
   inp.addEventListener("blur",()=>setTimeout(()=>{const sg=li.querySelector(".sug");if(sg)sg.remove();},150));
-  li.querySelector(".del").onclick=()=>{li.remove();chkRenum();};return li;}
-function chkRenum(){[...$("chk-list").children].forEach((li,i)=>{li.querySelector(".n").textContent=i+1;li.querySelector(".n").style.background=CHKCOL[i%CHKCOL.length];li.querySelector("input").placeholder="Calle o hito "+(i+1);});}
-function chkInit(names){const L=$("chk-list");L.innerHTML="";(names&&names.length?names:["","",""]).forEach((n,i)=>L.appendChild(chkRow(i,n)));}
+  li.querySelector(".del").onclick=()=>{li.remove();chkRenum();};
+  /* mover arriba / abajo (para meter una calle entre otras dos) */
+  li.querySelector(".up").onclick=()=>{const p=li.previousElementSibling;if(p){li.parentNode.insertBefore(li,p);chkRenum();}};
+  li.querySelector(".dn").onclick=()=>{const n=li.nextElementSibling;if(n){li.parentNode.insertBefore(n,li);chkRenum();}};
+  inp.addEventListener("input",()=>inp.classList.remove("bad"));
+  return li;}
+function chkRenum(){const K=[...$("chk-list").children];K.forEach((li,i)=>{const u=li.querySelector(".up"),d=li.querySelector(".dn");if(u)u.disabled=i===0;if(d)d.disabled=i===K.length-1;li.querySelector(".n").textContent=i+1;li.querySelector(".n").style.background=CHKCOL[i%CHKCOL.length];li.querySelector("input").placeholder="Calle o hito "+(i+1);});}
+function chkInit(names){const L=$("chk-list");L.innerHTML="";(names&&names.length?names:["","",""]).forEach((n,i)=>{const li=chkRow(i,typeof n==="string"?n:n.n);if(typeof n!=="string"){const inp=li.querySelector("input");if(n.o)inp._o=n.o;else inp.classList.add("bad");}L.appendChild(li);});chkRenum();}
+/* ---- leer un enunciado de examen de una foto (OCR en el propio móvil con Tesseract) ---- */
+let TESS=null;
+function loadTess(){if(TESS)return TESS;TESS=new Promise((ok,ko)=>{const sc=document.createElement("script");sc.src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";sc.onload=()=>ok(window.Tesseract);sc.onerror=()=>{TESS=null;ko(new Error("No se pudo cargar el lector de texto (¿sin conexión?)"));};document.head.appendChild(sc);});return TESS;}
+/* el nombre más parecido de la lista (vía o hito), tolerando fallos de lectura */
+function ocrMatch(t,pool){const v=norm(t.replace(/^[\s.,;:]+|[\s.,;:]+$/g,""));if(v.length<3)return null;
+  for(const o of pool)if(o.nn===v)return o;
+  let best=null,bd=1e9;for(const o of pool){if(Math.abs(o.nn.length-v.length)>Math.max(4,v.length*.3))continue;const d=lev(o.nn,v);if(d<bd){bd=d;best=o;}}
+  return best&&bd<=Math.max(2,Math.round(v.length*.18))?best:null;}
+function ocrName(t){/* «Avenida de la Paz/Autovía M-30»: vale cualquiera de las dos */
+  for(const a of t.split("/")){const o=ocrMatch(a,S);if(o)return {n:o.n,o};}
+  const h=ocrMatch(t,H);if(h)return {n:h.n,o:h};return {n:t.trim().replace(/[.,;:]+$/,"")};}
+function ocrHito(t){if(!t)return null;t=t.replace(/^(el\s+)?hito\s+/i,"").trim();const v=norm(t);
+  let best=null,bl=0;for(const h of H){if(v.includes(h.nn)&&h.nn.length>bl){best=h;bl=h.nn.length;}}if(best)return best;
+  return ocrMatch(t,H);}
+function ocrParse(txt){
+  let t=txt.replace(/\r/g,"").replace(/-\n(?=[a-záéíóúñ])/g,"").replace(/\s*\n\s*/g," ").replace(/\s+/g," ").replace(/[—–]/g,"-").trim();
+  const prio=/prioritari/i.test(t)&&!/no prioritari/i.test(t);
+  const m=[...t.matchAll(/(?:^|\s)([ABC])\s?[)\]}]\s/g)];let stem="",opts={};
+  if(m.length>=2){stem=t.slice(0,m[0].index);m.forEach((x,i)=>{opts[x[1]]=t.slice(x.index+x[0].length,i+1<m.length?m[i+1].index:t.length);});}
+  else{const k=t.lastIndexOf("):");if(k>=0&&k<t.length-20){stem=t.slice(0,k+2);opts["·"]=t.slice(k+2);}else opts["·"]=t;}
+  /* extremos: «desde el hito X (dirección) a Y (dirección)» */
+  let a=null,b=null;const e=stem.match(/(?:desde|de)\s+(?:el\s+hito\s+)?(.+?)\s*\(.*?\)\s*(?:a|al|hasta)\s+(?:el\s+hito\s+)?(.+?)\s*\(/i);
+  if(e){a=ocrHito(e[1]);b=ocrHito(e[2]);}
+  for(const k in opts){const L=opts[k].replace(/^\s*[\d.-]*\s*/,"").split(/\s*-\s+|\s+-\s*/).map(x=>x.trim()).filter(x=>x.length>2&&!/^[\d.]+$/.test(x)).map(ocrName);
+    if(a&&!(L[0]&&L[0].o===a))L.unshift({n:a.n,o:a});if(b&&!(L.length&&L[L.length-1].o===b))L.push({n:b.n,o:b});opts[k]=L;}
+  return {stem,opts,prio};}
+$("ocr-cam").onclick=()=>$("ocr-file").click();
+$("ocr-file").onchange=async()=>{const f=$("ocr-file").files[0];$("ocr-file").value="";if(!f)return;const box=$("ocr-box");box.hidden=false;
+  box.innerHTML='<b>Leyendo la foto…</b> <span id="ocr-p"></span><p class="note">La primera vez descarga el lector (unos segundos).</p>';
+  try{const T=await loadTess();const r=await T.recognize(f,"spa",{logger:x=>{if(x.status==="recognizing text"&&$("ocr-p"))$("ocr-p").textContent=Math.round(x.progress*100)+" %";}});
+    const P=ocrParse(r.data.text),ks=Object.keys(P.opts).filter(k=>P.opts[k].length);
+    if(!ks.length){box.innerHTML='<b>No he encontrado calles en la foto.</b><pre>'+esc(r.data.text)+'</pre>';return;}
+    if(P.prio){CHK.veh="p";for(const x of $("chk-veh").children)x.classList.toggle("on",x.dataset.v==="p");}
+    const fill=k=>{chkInit(P.opts[k]);const nb=P.opts[k].filter(x=>!x.o).length;
+      box.querySelectorAll(".opts button").forEach(b=>b.classList.toggle("primary",b.dataset.k===k));
+      $("ocr-msg").innerHTML=(ks.length>1?"Opción <b>"+k+"</b>: ":"")+P.opts[k].length+" elementos"+(nb?" · <span style=\"color:var(--bad)\">"+nb+" sin reconocer (en rojo): corrígelos</span>":" · todos reconocidos")+(P.prio?" · prioritario":"")+".";};
+    box.innerHTML='<b>Enunciado leído</b>'+(ks.length>1?'<div class="opts">'+ks.map(k=>'<button class="btn small" data-k="'+k+'">'+k+')</button>').join("")+'</div>':"")+'<p class="note" id="ocr-msg"></p><details><summary class="note">Texto leído</summary><pre>'+esc(r.data.text)+'</pre></details>';
+    box.querySelectorAll(".opts button").forEach(b=>b.onclick=()=>fill(b.dataset.k));fill(ks[0]);}
+  catch(err){box.innerHTML='<b>No he podido leer la foto.</b><p class="note">'+esc(err.message||String(err))+'</p>';}};
 $("chk-add").onclick=()=>{const L=$("chk-list");const li=chkRow(L.children.length,"");L.appendChild(li);li.querySelector("input").focus();};
 $("chk-clear").onclick=()=>chkInit([]);
 for(const b of $("chk-veh").children)b.onclick=()=>{CHK.veh=b.dataset.v;for(const x of $("chk-veh").children)x.classList.toggle("on",x===b);};
