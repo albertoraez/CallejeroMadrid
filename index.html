@@ -968,12 +968,15 @@ class MapView{
         const nm=app.name;const isCont=(r,e,j)=>j+1<run.length&&e.st===0&&(e.kind===0||(nm&&e.name===nm))&&run[j+1].path[0]===r.app.n&&e.p.every((q,ix)=>run[j+1].path[ix+1]===q);
         /* resto de cruces: solo los giros (no la continuación), permitidos en verde y prohibidos por señal en rojo */
         for(let j=1;j<run.length;j++){const r=run[j];const Z=P(r.app.n);if(!inV(Z))continue;
-          for(const e of r.app.ex){if(e.st>=2&&e.name&&!e.hid&&!laterTurn(r.app,e))curve(r.app,e,e.st===5?COL.emt:e.st===4?COL.warn:COL.no,e.st!==5,Math.max(2.4,lw-.5));}
-          for(const e of r.app.ex){if(e.st===0&&!e.hid&&!isCont(r,e,j)&&!laterTurn(r.app,e))curve(r.app,e,COL.go,false,Math.max(2.6,lw));}}
+          for(const e of exAll(r.app)){if(e.st>=2&&e.name&&!e.hid)curve(r.app,e,e.st===5?COL.emt:e.st===4?COL.warn:COL.no,e.st!==5,Math.max(2.4,lw-.5));}
+          for(const e of exAll(r.app)){if(e.st===0&&!e.hid&&!isCont(r,e,j))curve(r.app,e,COL.go,false,Math.max(2.6,lw));}}
         /* cruce pulsado: todo, más grueso */
-        if(CX)for(const e of app.ex){if(e.hid&&!laterTurn(app,e))curve(app,e,COL.muted||"#8a93a6",true,Math.max(2.4,lw-.5));}
-        for(const e of app.ex){if(e.st>=2&&showEx(e)&&!e.hid&&!laterTurn(app,e))curve(app,e,e.st===5?COL.emt:e.st===4?COL.warn:COL.no,e.st!==5,Math.max(3,lw));}
-        for(const e of app.ex){if(e.st===5&&!e.name&&!e.hid)curve(app,e,COL.emt,false,Math.max(3,lw));}for(const e of app.ex){if(e.st===0&&!e.hid&&!laterTurn(app,e))curve(app,e,COL.go,false,Math.max(3.4,lw+1));}
+        if(CX)for(const e of exAll(app)){if(e.hid)curve(app,e,COL.muted||"#8a93a6",true,Math.max(2.4,lw-.5));}
+        for(const e of exAll(app)){if(e.st>=2&&showEx(e)&&!e.hid)curve(app,e,e.st===5?COL.emt:e.st===4?COL.warn:COL.no,e.st!==5,Math.max(3,lw));}
+        /* seguir recto por la misma calle: si el cruce no lo trae como salida propia, se dibuja igual (si la calle sigue y se puede circular) */
+        if(app._sx===undefined){app._sx=null;if(!exAll(app).some(e=>e.kind===0)){const nx=nextNode(app.u,app.n,app.name);if(nx!=null&&(ADJ.get(app.n)||[]).some(z=>z[0]===nx))app._sx={p:[nx],st:0,kind:0,name:app.name,lab:""};}}
+        if(app._sx)curve(app,app._sx,COL.go,false,Math.max(3.4,lw+1));
+        for(const e of app.ex){if(e.st===5&&!e.name&&!e.hid)curve(app,e,COL.emt,false,Math.max(3,lw));}for(const e of exAll(app)){if(e.st===0&&!e.hid)curve(app,e,COL.go,false,Math.max(3.4,lw+1));}
         const Zf=P(app.n);if(Zf){const F=this.toScreen(Zf[0],Zf[1]);c.beginPath();c.arc(F[0],F[1],7,0,6.283);c.fillStyle=COL.go;c.fill();c.lineWidth=2;c.strokeStyle=COL.halo;c.stroke();}}
     }
     if(this.showDir&&k>=0.22&&!laneOn&&this.dirArrows!==false){const v0=this.toWorld(-20,this.H+20),v1=this.toWorld(this.W+20,-20),step=k>=0.6?90:120,sz=k>=0.6?5.5:4.5;
@@ -1064,7 +1067,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.2.17";
+const APPVER="0.2.18";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -2822,8 +2825,26 @@ function cxPatchApp(o){if(typeof REP==="undefined")return;const L=cxList();if(!L
       const p=[];let cur=o.n,prev=o.u;for(const q of c.pc||[]){const nb=[...(ADJ.get(cur)||[]),...(PRED.get(cur)||[])].map(z=>z[0]).find(x=>x!==prev&&!p.includes(x)&&cxNear(NODE.get(x),q));if(nb==null){p.length=0;break;}p.push(nb);prev=cur;cur=nb;}
       if(p.length){const e={p,st:c.s,kind:c.k,name:c.to||"",lab:"",usr:true,add:true,hid:!!c.h};o.ex.push(e);CXP.push(["add",o,e]);}}}}
 /* giro «largo»: sigue por la calle y gira en un cruce siguiente que tiene su propia flecha → se dibuja solo allí */
-function laterTurn(app,e){if(e.kind===0)return null;for(let i=0;i+1<e.p.length;i++){const prev=i===0?app.n:e.p[i-1],m=e.p[i];const a2=getApp(prev+","+m);if(!a2)continue;
-    const rest=e.p.slice(i+1);const f=a2.ex.find(f=>f.p.length===rest.length&&f.p.every((q,j)=>q===rest[j]));if(f)return [a2,f];}return null;}
+function laterTurn(app,e){if(e.kind===0)return null;if(e._lt!==undefined)return e._lt;
+  /* el giro es de un cruce posterior si el camino sigue recto desde este nodo hasta otro cruce que tiene su propia llegada
+     (y ahí es donde gira): entonces se dibuja y se cuenta solo allí */
+  const U=NODE.get(app.u),N=NODE.get(app.n);let res=null;
+  if(U&&N){const h0=Math.atan2(N[1]-U[1],N[0]-U[0]);let prev=app.n,P0=N;
+    for(let i=0;i+1<e.p.length;i++){const m=e.p[i],M=NODE.get(m);if(!M)break;const L=Math.hypot(M[0]-P0[0],M[1]-P0[1]);
+      if(L>0.5){let d=Math.abs(Math.atan2(M[1]-P0[1],M[0]-P0[0])-h0);if(d>Math.PI)d=2*Math.PI-d;if(d>0.52)break;}   /* ya ha girado: el giro es de aquí */
+      const a2=getApp(prev+","+m);if(a2&&a2!==app){res=[a2,null];break;}prev=m;P0=M;}}
+  e._lt=res;return res;}
+/* giros que se hacen en este cruce pero que los datos guardan en la llegada al cruce anterior (dos cruces muy juntos):
+   se dibujan y se explican aquí, que es donde se gira */
+let APPBYN=null,APPBYNs=-1;
+function inhEx(a2){if(a2._inh&&a2._inhS===APP.size)return a2._inh;
+  if(APPBYNs!==APP.size){APPBYN=new Map();for(const k of APP.keys()){const n=+k.slice(k.indexOf(",")+1);if(!APPBYN.has(n))APPBYN.set(n,[]);APPBYN.get(n).push(k);}APPBYNs=APP.size;}
+  const out=[];for(const k of APPBYN.get(a2.u)||[]){const a0=getApp(k);if(!a0||a0===a2)continue;
+    for(const e of a0.ex){if(e.p[0]!==a2.n||e.p.length<2)continue;const lt=laterTurn(a0,e);if(!lt||lt[0]!==a2)continue;
+      if(a2.ex.some(f=>f.p.length===e.p.length-1&&f.p.every((q,j)=>q===e.p[j+1])))continue;
+      out.push({p:e.p.slice(1),get st(){return e.st;},get hid(){return e.hid;},get usr(){return e.usr;},kind:e.kind,name:e.name,lab:e.lab,_from:e,_app:a0});}}
+  a2._inh=out;a2._inhS=APP.size;return out;}
+const exAll=a=>a.ex.filter(e=>!laterTurn(a,e)).concat(inhEx(a));
 const cxHead=(u,n)=>{const a=(Math.atan2(n[0]-u[0],n[1]-u[1])*180/Math.PI+360)%360;return Math.floor(((a+22.5)%360)/45);};
 function cxPatchCards(){for(let i=CXCP.length-1;i>=0;i--){const [c,s,sc]=CXCP[i];c.s=s;if(sc===undefined)delete c.sc;else c.sc=sc;}CXCP=[];
   if(!CN.length)return;const L=cxList();if(!L.length)return;
@@ -2845,7 +2866,7 @@ function cxApproach(x,y){const M=mapE,tol=26/M.k;let best=null,bd=tol;
 /* destino: la calle tocada; entre los giros hacia ella, el que acaba más cerca del toque */
 function cxExit(x,y){const a=CX.app;if(!a)return null;const M=mapE,tol=30/M.k;let nm=null,bd=tol;
   for(const w of (M.visW||[])){const L=w[2];for(let q=1;q<L.length;q++){const A=NODE.get(L[q-1]),B=NODE.get(L[q]);if(!A||!B)continue;const d=segDist(x,y,A,B);if(d<bd){bd=d;nm=w._nm;}}}
-  let cand=a.ex.filter(e=>nm!=null&&(e.name||"")===nm&&!laterTurn(a,e));if(!cand.length)return null;
+  let cand=exAll(a).filter(e=>nm!=null&&(e.name||"")===nm);if(!cand.length)return null;
   const endP=e=>{let seq=[a.n,...e.p];for(let g=0;g<4;g++){const c=nextNode(seq[seq.length-2],seq[seq.length-1],e.name);if(c==null)break;seq.push(c);}return NODE.get(seq[seq.length-1])||NODE.get(e.p[e.p.length-1]);};
   let best=null,bb=1e18;for(const e of cand){const P=endP(e);const pts=[a.n,...e.p].map(q=>NODE.get(q)).filter(Boolean);if(P)pts.push(P);let d=1e18;for(let q=1;q<pts.length;q++)d=Math.min(d,segDist(x,y,pts[q-1],pts[q]));
     /* un toque justo en el cruce es ambiguo: mejor el giro cuyo tramo de salida pasa más cerca */
@@ -2872,9 +2893,9 @@ function cxTap(x,y){if(!CX)return;
   if(CX.newMode&&CX.app){const ne=cxNew(x,y);if(!ne){cxMsg("No encuentro un camino desde este cruce hasta esa calle (máx. 150 m).");return;}
     if(CX.app.ex.some(e=>e.p[e.p.length-1]===ne.p[ne.p.length-1])){cxMsg("Esa flecha ya existe: sal de «Flecha nueva» y cámbiale el color.");return;}
     ne.st=CX.col===-1?0:CX.col;CX.app.ex.push(ne);CX.ch.push({e:ne,app:CX.app,o:null,ou:false,oh:false,isNew:true});CX.newMode=false;cxMsg("");mapE.draw();cxUI();return;}
-  const e=CX.app?cxExit(x,y):null;
+  const e0=CX.app?cxExit(x,y):null,e=e0&&e0._from?e0._from:e0,eApp=e0&&e0._from?e0._app:CX.app;   /* giro heredado: se cambia el original */
   if(e){const s=CX.col;let c=CX.ch.find(z=>z.e===e);
-    if(!c){if(s!==-1&&e.st===s&&!e.hid){cxMsg("Ese giro ya está "+cxStN(s)+".");return;}c={e,app:CX.app,o:e.st,ou:e.usr,oh:!!e.hid};CX.ch.push(c);}
+    if(!c){if(s!==-1&&e.st===s&&!e.hid){cxMsg("Ese giro ya está "+cxStN(s)+".");return;}c={e,app:eApp,o:e.st,ou:e.usr,oh:!!e.hid};CX.ch.push(c);}
     if(s===-1)e.hid=!e.hid;else{e.st=s;e.hid=false;}e.usr=true;
     if(!c.isNew&&e.st===c.o&&!!e.hid===c.oh){e.usr=c.ou;CX.ch.splice(CX.ch.indexOf(c),1);}cxMsg("");mapE.draw();cxUI();return;}
   const a=cxApproach(x,y);
@@ -2945,7 +2966,7 @@ function laneTap(x,y,M,box0){M=M||mapE;if(!M.showLanes||M.k<0.45||!M.laneTiles)r
     for(const id of e.p){const P=NODE.get(id);if(!P)break;const vx=P[0]-prev[0],vy=P[1]-prev[1],l=Math.hypot(vx,vy);if(!l)continue;
       const c=(px*vx+py*vy)/((Math.hypot(px,py)||1)*l);if(c<0.82)return d<=45;d+=l;if(d>45)return e.kind===0;px=vx;py=vy;prev=P;}
     return true;};
-  const exH=app.ex.filter(e=>here(e)&&!laterTurn(app,e));
+  const exH=exAll(app).filter(e=>here(e));
   const ok=exH.filter(e=>e.st===0),no=exH.filter(e=>e.st!==0&&e.st!==4&&e.st!==5&&showEx(e)),mb=exH.filter(e=>e.st===4),em=exH.filter(e=>e.st===5);
   let h=esc("Llegando por "+(app.name||"esta vía"))+"<small>"+(ok.length?"<span style='color:var(--go)'>✓ Puedes "+esc(ok.map(e=>fmt(app,e)+(e.usr?" (corregido por ti)":"")).join(" · "))+"</span>":"")+(no.length?"<br><span style='color:var(--no)'>✗ No puedes "+esc(no.map(e=>fmt(app,e)+" ("+(e.usr?"corregido por ti":STTXT[e.st])+")").join(" · "))+"</span>":"")+(mb.length?"<br><span style='color:var(--warn)'>? Posiblemente no puedes "+esc(mb.map(e=>fmt(app,e)).join(" · "))+" (señal sin confirmar)</span>":"")+(em.length?"<br><span style='color:var(--emt)'>🚌 Solo EMT: "+esc(em.map(e=>fmt(app,e)).join(" · "))+". Un turismo no puede; un vehículo prioritario sí.</span>":"")+"</small>";
   /* señales sin confirmar junto a este cruce: avisar y dejar revisarlas */
