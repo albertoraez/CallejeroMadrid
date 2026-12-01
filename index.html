@@ -974,7 +974,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.2.6";
+const APPVER="0.2.7";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -2356,7 +2356,7 @@ function routeSearch(items,opt){
   for(const [a,b,f] of starts){let [st,c]=adv(0,a,b,0)||[0,0];const k=a+","+b+","+st+","+0;if(!best.has(k)){best.set(k,0);par.set(k,[null,[[a,b,f]]]);push(0,k,[a,b,st,0]);}}
   let it=0,goal=null;
   while(heap.length&&it++<250000){const [cost,k,[a,b,stage,conn]]=pop();if(cost>best.get(k))continue;
-    if(stage===n-1){goal=k;break;}
+    if(stage===n-1||(stage===n-2&&n>1&&TR[n-1]>45&&touch(n-1,b))){goal=k;break;}   /* una plaza final que solo se cruza cuenta como alcanzada */
     if(cost>90000)break;
     const moves=[];const app=getApp(a+","+b);
     /* un giro prohibido que atraviesa dos nodos muy juntos no se puede hacer "por partes" */
