@@ -1184,7 +1184,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.2.28";
+const APPVER="0.2.29";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -2560,7 +2560,7 @@ function member(it,a,b){if(!it.box&&!it.pt&&it.sid>=0&&it.o&&it.o.b&&!sidHasEdge
   if(it.sid>=0&&!it.pt){const e=ESID.get(a+","+b);if(e===it.sid||(e!=null&&ALI[it.sid]&&ALI[it.sid].includes(e)))return true;}if(it.pt){const A=NODE.get(a),B=NODE.get(b);if(!A||!B)return false;return segDist(it.pt[0],it.pt[1],A,B)<60;}return false;}
 /* búsqueda del camino más corto que pasa por los elementos en orden.
    opt.st: estados de salida permitidos (0 ok, 1 sentido, 2/3 giro, 4 posible, 5 EMT); opt.rev: permitir ir a contramano; opt.ped: peatonales/solo bus (prioritarios) */
-function routeSearch(items,opt){
+const TMN=new Set();function routeSearch(items,opt){if(!TMN.size)for(const o of S)TMN.add(o.n);
   const n=items.length,pen=opt.pen||{};const heap=[];const best=new Map(),par=new Map();
   const push=(c,k,v)=>{heap.push([c,k,v]);let i=heap.length-1;while(i>0){const p=(i-1)>>1;if(heap[p][0]<=heap[i][0])break;[heap[p],heap[i]]=[heap[i],heap[p]];i=p;}};
   const pop=()=>{const t=heap[0],l=heap.pop();if(heap.length){heap[0]=l;let i=0;for(;;){const a=2*i+1,b=a+1;let m=i;if(a<heap.length&&heap[a][0]<heap[m][0])m=a;if(b<heap.length&&heap[b][0]<heap[m][0])m=b;if(m===i)break;[heap[m],heap[i]]=[heap[i],heap[m]];i=m;}}return t;};
@@ -2579,11 +2579,11 @@ function routeSearch(items,opt){
     const hw=mw(items[stage])||mw(items[stage+1]);
     /* no vale volver a una vía que ya has dejado atrás (salvo plazas) para dar un rodeo */
     for(let q=0;q<stage;q++)if(TR[q]<=45&&!items[q].hito&&items[q].sid!==items[stage].sid&&(stage+1>=n||items[q].sid!==items[stage+1].sid)&&member(items[q],x,y))return null;
-    const nm=ENM.get(x+","+y)||"",named=nm&&!lk&&eLen(x,y)>=12&&!/^(Glorieta|Plaza|Plazuela|Puente|Túnel|Paso|Rotonda|Puerta|Enlace|Nudo|Ramal)\b/.test(nm)&&!(PADJ.get(x)||[]).includes(y);
+    const nm=ENM.get(x+","+y)||"",named=nm&&!lk&&(eLen(x,y)>=12||TMN.has(nm))&&!/^(Glorieta|Plaza|Plazuela|Puente|Túnel|Paso|Rotonda|Puerta|Enlace|Nudo|Ramal)\b/.test(nm)&&!(PADJ.get(x)||[]).includes(y);
     /* los ramales de enlace de autovías y los túneles no cuentan para el límite: son largos pero son la unión natural */
     const tun=/^Túnel\b/.test(nm),wasT=conn>=2e5,wasN=conn%2e5>=1e5;
     /* al salir de un túnel (p. ej. el de Atocha/Toledo que acaba en San Felipe Neri) se admiten las callejas hasta la siguiente vía citada */
-    if(named&&conn%1e5+eLen(x,y)>(hw?500:wasT?350:160))return null;
+    if(named&&conn%1e5+eLen(x,y)>(hw?500:wasT?350:TMN.has(nm)?40:160))return null;   /* una vía del temario recorrida más de 40 m hay que citarla */
     const c=conn%1e5+(lk||tun?0:eLen(x,y));if(c>(hw?900:350))return null;return [stage,c+((wasN||(named&&!hw))?1e5:0)+((wasT||tun)?2e5:0)];};
   /* inicio: cualquier tramo del primer elemento, en un sentido válido */
   const it0=items[0];const starts=[];
