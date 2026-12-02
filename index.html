@@ -1184,7 +1184,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.2.25";
+const APPVER="0.2.26";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -2591,7 +2591,7 @@ function routeSearch(items,opt){
   let it=0,goal=null;
   while(heap.length&&it++<900000){const [cost,k,[a,b,stage,conn]]=pop();if(cost>best.get(k))continue;
     if(stage===n-1||(stage===n-2&&n>1&&TR[n-1]>45&&touch(n-1,b))){goal=k;break;}   /* una plaza final que solo se cruza cuenta como alcanzada */
-    if(cost>90000)break;
+    if(cost>200000)break;
     const moves=[];const app=getApp(a+","+b);
     /* un giro prohibido que atraviesa dos nodos muy juntos no se puede hacer "por partes" */
     let bx=null;{const pp=par.get(k);if(pp){const mv0=pp[1];let x=null;if(mv0.length>=2)x=mv0[mv0.length-2][0];else if(pp[0])x=+pp[0].split(",")[0];if(x!=null){const a0=getApp(x+","+a);if(a0)for(const e of a0.ex)if((e.st===2||e.st===3)&&e.p.length>=2&&e.p[0]===b){(bx||(bx=new Map())).set(e.p[1],e.st);}}}}
@@ -2599,8 +2599,10 @@ function routeSearch(items,opt){
     else{for(const [c] of ADJ.get(b)||[])if(c!==a)moves.push([[[b,c,0]],0]);}
     if(opt.rev)for(const [c] of PRED.get(b)||[]){if(c===a)continue;if((ADJ.get(b)||[]).some(x=>x[0]===c))continue;moves.push([[[b,c,"rev"]],pen.rev||0]);}
     if(opt.ped)for(const c of PADJ.get(b)||[])if(c!==a)moves.push([[[b,c,"ped"]],0]);
-    for(const [mv,pn] of moves){let st=stage,cn=conn,L=0,ok=true;for(const [x,y] of mv){const r=adv(st,x,y,cn);if(!r){ok=false;break;}[st,cn]=r;L+=eLen(x,y);}if(!ok)continue;
-      const last=mv[mv.length-1];const nk=last[0]+","+last[1]+","+st+","+(cn>0?Math.ceil(cn/100):0);const nc=cost+L+pn;
+    for(const [mv,pn] of moves){let st=stage,cn=conn,L=0,X=0,ok=true;for(const [x,y] of mv){const r=adv(st,x,y,cn);if(!r){ok=false;break;}[st,cn]=r;const l=eLen(x,y);L+=l;
+        /* preferir ir por las vías citadas: los tramos por calles no citadas cuentan más (así no se ataja por una calleja si se puede hacer el giro bueno) */
+        if(!member(items[st],x,y)&&!(st+1<n&&member(items[st+1],x,y))){const nm=ENM.get(x+","+y)||"";X+=l*(nm&&!/^(Glorieta|Plaza|Plazuela|Puente|Túnel|Paso|Rotonda|Puerta|Enlace|Nudo|Ramal)\b/.test(nm)?3:0.6);}}if(!ok)continue;
+      const last=mv[mv.length-1];const nk=last[0]+","+last[1]+","+st+","+(cn>0?Math.ceil(cn/100):0);const nc=cost+L+X+pn;
       if(!best.has(nk)||nc<best.get(nk)){best.set(nk,nc);par.set(nk,[k,mv]);push(nc,nk,[last[0],last[1],st,cn]);}}}
   if(!goal)return null;
   const path=[];let k=goal;while(k){const [pk,mv]=par.get(k);for(let q=mv.length-1;q>=0;q--)path.push(mv[q]);k=pk;}
