@@ -1184,7 +1184,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.2.31";
+const APPVER="0.2.32";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -2521,7 +2521,7 @@ function nextReview(){const s=session;if(!s||!s.review)return;
   mapS.rvSign={x:r.x,y:r.y,kc:RVKC[r.k]};
   mapS.rvLines=r.o.map((o,i)=>({a:extBack(clipPl(o.a,70,true),30),e:clipPl(o.e,35,false),color:RVCOL[i%RVCOL.length],label:String.fromCharCode(65+i)}));mapS.showLanes=true;
   const b=[r.x-40,r.y-40,r.x+40,r.y+40];for(const L of mapS.rvLines)for(const p of L.a.concat(L.e)){b[0]=Math.min(b[0],p[0]);b[1]=Math.min(b[1],p[1]);b[2]=Math.max(b[2],p[0]);b[3]=Math.max(b[3],p[1]);}
-  mapS.fit([b[0]-25,b[1]-25,b[2]+25,b[3]+25],120);
+  mapS.fit([b[0]-25,b[1]-25,b[2]+25,b[3]+25],120);studyLayers();
   const pn=$("panel");pn.innerHTML="";
   const note={new:"",osm:" (esto ya está prohibido en el mapa)",redundant:" (esto ya es imposible: sería entrar en dirección prohibida)"};
   const sv=document.createElement("div");sv.className="rv-sv";sv.innerHTML='<span>Street View:</span>';
@@ -2533,6 +2533,7 @@ function nextReview(){const s=session;if(!s||!s.review)return;
   const otx=(o,i)=>'<b>'+String.fromCharCode(65+i)+'.</b> Llegando por '+esc(o.fr)+' hacia el '+esc(o.dir)+': no se puede '+esc(RVK[r.k])+' hacia '+esc(o.to.join(" / "))+'<small>'+esc(note[o.out]||"")+'</small>';
   if(r.t==="sincruce"){}else if(r.t==="dudosa"){r.o.forEach((o,i)=>opt(otx(o,i),o.fr+"|"+o.dir,String.fromCharCode(65+i),RVCOL[i%RVCOL.length]));opt("A ninguna de estas","ninguna","ninguna");}
   else{const o=r.o[0];opt('<b>Sí, es correcto.</b> '+otx(o,0).replace(/^<b>A\.<\/b> /,""),o.fr+"|"+o.dir,"sí",RVCOL[0]);opt("No, es para otra calle o no prohíbe nada nuevo","ninguna","no");}
+  opt("Irrelevante","texto: irrelevante","irrelevante");opt("Redundante (no prohíbe nada nuevo)","texto: redundante","redundante");
   /* respuesta libre: lo que no encaja en las opciones */
   const fr=document.createElement("div");fr.className="rv-free";fr.innerHTML='<textarea placeholder="Otra respuesta: escribe a quién se aplica (p. ej. «por Añastro hacia el suroeste, no se puede girar a la izquierda hacia Arturo Soria»)"></textarea><button class="btn small primary">Guardar esta respuesta</button>';
   const ta=fr.querySelector("textarea");fr.querySelector("button").onclick=()=>{const t=ta.value.trim();if(!t){ta.focus();return;}answer("texto: "+t,"otra");};pn.appendChild(fr);
@@ -3122,10 +3123,10 @@ function laneTap(x,y,M,box0){M=M||mapE;if(!M.showLanes||M.k<0.45||!M.laneTiles)r
 /* en Hoy: tras responder (o en las presentaciones) se pueden ver las líneas de circulación y la foto aérea */
 const STUDYVIS=["intro","bintro","cintro","groute"];
 function studyLayers(){const bar=document.getElementById("sbar");if(!bar||!session)return;
-  const p=session.cur,vis=!session.practice&&!mapS.rvLines&&(session.answered||(p&&STUDYVIS.includes(p.type)));
+  const p=session.cur,vis=session.review||!session.practice&&!mapS.rvLines&&(session.answered||(p&&STUDYVIS.includes(p.type)));
   bar.style.display=vis?"flex":"none";
   const wantL=vis&&!!session.vLane,wantS=vis&&!!session.vSat;
-  if(!mapS.rvLines)mapS.showLanes=wantL;mapS.sat=wantS;
+  if(session.review){if(session.vLane==null)session.vLane=true;mapS.showLanes=!!session.vLane;}else if(!mapS.rvLines)mapS.showLanes=wantL;mapS.sat=wantS;
   if(!wantL){mapS.focus=null;mapS.focusRun=null;const ib=document.getElementById("info2");if(ib)ib.style.display="none";}
   $("sb-lane").classList.toggle("on",!!session.vLane);$("sb-sat").classList.toggle("on",!!session.vSat);}
 mapS.tapFallback=(x,y)=>{if(mapS.showLanes&&!mapS.rvLines&&session&&session.vLane)laneTap(x,y,mapS,$("info2"));};
