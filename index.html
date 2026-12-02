@@ -1184,7 +1184,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.2.27";
+const APPVER="0.2.28";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -2335,8 +2335,13 @@ function renderExam(key){
   $("v-study").classList.add("exq");
   const pn=$("panel");pn.innerHTML=q.o.map((o,k)=>'<button class="exo" data-k="'+k+'"><b>'+"ABC"[k]+')</b> <span class="ext">'+esc(exText(q,o))+'</span></button>').join("");
   if(sim){const bl=document.createElement("button");bl.className="btn block";bl.textContent="Dejar en blanco";bl.onclick=()=>{if(session.answered)return;session.answered=true;sim.blank=(sim.blank||0)+1;nextCard();};pn.appendChild(bl);}
+  /* comprobar las tres opciones con el comprobador actual mientras se lee la pregunta */
+  const PRE=q.o.map(o=>{const its=exItems(q,o);return ensureTiles(itemsBox(its)).then(()=>checkRoute(its,false)).catch(()=>null);});
   pn.querySelectorAll(".exo").forEach(bt=>bt.onclick=async()=>{
-    if(session.answered)return;session.answered=true;const k=+bt.dataset.k,ok=k===q.c;
+    if(session.answered)return;session.answered=true;const k=+bt.dataset.k;
+    {const RR=await Promise.all(PRE);q.w=q.w.slice();RR.forEach((R,j)=>{if(!R)return;const bd=R.steps.find(x=>!x.ok);if(bd&&(q.w[j]==="ok"||q.w[j]==="largo"))q.w[j]=bd.why==="giro"?"giro":bd.why==="cont"||bd.why==="peatonal"?"cont":"sentido";});
+      if(q.w[q.c]!=="ok"){const v=q.w.map((w,j)=>w==="ok"||w==="largo"?j:-1).filter(j=>j>=0).sort((x,y)=>(q.l[x]||9e9)-(q.l[y]||9e9));if(v.length){q.w=q.w.map((w,j)=>j===v[0]?"ok":w==="ok"?"largo":w);q.c=v[0];}}}
+    const ok=k===q.c;
     if(sim){if(ok)sim.ok++;else{sim.bad++;sim.wrong.push(i);}}
     {const h=lsGet("exh")||{};h[i]=dayNum();lsSet("exh",h);}
     if(!ok&&!session.practice)exLapse(q,k);
