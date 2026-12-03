@@ -1221,7 +1221,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.2.36";
+const APPVER="0.2.37";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -1316,7 +1316,7 @@ async function sbSync(){
   try{const r=await sb.from("callejero_progreso").select("data").eq("user_id",sbUser.id).maybeSingle();if(r.error)throw r.error;
     const remote=r.data?r.data.data:null,need=localNewer(remote);
     if(mergeBlob(remote)){persistAll();if(!session){refreshKnown();renderHome();}}
-    if(need)await sbPush();
+    if(need)await sbPush();await repFlush();
     syncDirty=false;const d=new Date();setSb("Sincronizado a las "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")+".");
   }catch(e){setSb("No se ha podido sincronizar. Se reintentará al volver a tener conexión.");}
   sbBusy=false;
@@ -2490,28 +2490,37 @@ let REP=lsGet("reports")||{list:[],del:[]};
 const REPDONE=Date.parse("2026-12-02T16:43:00+01:00");
 {let ch=false;for(const r of REP.list)if(r.id<=REPDONE&&!REP.del.includes(r.id)){REP.del.push(r.id);ch=true;}if(ch)lsSet("reports",REP);}
 function saveRep(){lsSet("reports",REP);syncDirty=true;}
+/* enviar el reporte a Supabase (solo con sesión de Google); el texto queda guardado en local para aplicar los cambios del editor */
+async function repSend(r){if(!sb||!sbUser)return false;try{const msg=String(r.fix||"").trim().slice(0,1000).padEnd(3,".");
+  const ctx=[r.clave&&("clave: "+r.clave),r.pregunta,r.app&&("respuesta de la app: "+r.app),r.user&&r.user!=="-"&&("respuesta del usuario: "+r.user)].filter(Boolean).join(" · ").slice(0,4000);
+  const w=await sb.from("callejero_reportes").insert({email:sbUser.email||null,screen:r.modo||"",context:ctx,url:location.href,message:msg,data:r,app_ver:APPVER});
+  if(w.error)throw w.error;r.sent=Date.now();saveRep();return true;}catch(e){return false;}}
+async function repFlush(){if(!sbUser)return;for(const r of REP.list)if(!r.sent&&r.id>REPDONE&&!REP.del.includes(r.id)&&(r.cx||r.tr))await repSend(r);}
+const repCan=()=>!!(sb&&sbUser);
 function repVisible(){const d=new Set(REP.del);return REP.list.filter(r=>!d.has(r.id)).sort((a,b)=>b.id-a.id);}
-function addReportUI(info){const pn=$("panel");const btn=document.createElement("button");btn.className="rep-link";btn.textContent="⚑ Hay un error en la corrección";
+function addReportUI(info){const pn=$("panel");const btn=document.createElement("button");btn.className="rep-link";btn.hidden=!repCan();btn.textContent="⚑ Hay un error en la corrección";
   btn.onclick=()=>{const box=document.createElement("div");box.className="rep-box";
-    box.innerHTML='<label class="note" for="rep-txt">Escribe cuál es la respuesta correcta y por qué</label><textarea id="rep-txt" placeholder="Ej.: desde Diego de León sí se puede girar a la izquierda hacia Pardiñas; la señal ya no existe"></textarea><div class="row"><button class="btn small primary" id="rep-ok">Confirmar</button><button class="btn small" id="rep-cancel">Cancelar</button></div>';
+    box.innerHTML='<label class="note" for="rep-txt">Escribe cuál es la respuesta correcta y por qué</label><textarea id="rep-txt" placeholder="Ej.: desde Diego de León sí se puede girar a la izquierda hacia Pardiñas; la señal ya no existe"></textarea><div class="row"><button class="btn small primary" id="rep-ok">Enviar</button><button class="btn small" id="rep-cancel">Cancelar</button></div>';
     btn.replaceWith(box);const ta=box.querySelector("textarea");ta.focus();
     box.querySelector("#rep-cancel").onclick=()=>box.replaceWith(btn);
     box.querySelector("#rep-ok").onclick=()=>{const fix=ta.value.trim();if(!fix){ta.focus();ta.placeholder="Escribe la corrección para poder guardarla";return;}
       const r=Object.assign({id:Date.now(),t:new Date().toISOString(),modo:session&&session.practice?"Práctica":"Estudio",clave:session&&session.cur?(session.cur.key||(session.cur.type==="exh"?"e"+session.cur.i+"e":session.cur.type)):"",pregunta:$("prompt").innerText.replace(/\n+/g," · ").trim(),fix},info);
-      REP.list.push(r);saveRep();const ok=document.createElement("div");ok.className="fb ok";ok.textContent="Guardado. Lo tienes en Ajustes → Errores reportados.";box.replaceWith(ok);};};
+      const bt=box.querySelector("#rep-ok");bt.disabled=true;bt.textContent="Enviando…";
+      repSend(r).then(okS=>{if(okS){REP.list.push(r);saveRep();const ok=document.createElement("div");ok.className="fb ok";ok.textContent="Gracias, reporte enviado.";box.replaceWith(ok);}
+        else{bt.disabled=false;bt.textContent="Enviar";let er=box.querySelector(".rep-err");if(!er){er=document.createElement("div");er.className="note rep-err";er.style.color="var(--no)";box.appendChild(er);}er.textContent="No se pudo enviar. Inténtalo más tarde.";}});};};
   const nx=pn.querySelector(".btn.primary");if(nx)pn.insertBefore(btn,nx);else pn.appendChild(btn);return btn;}
 /* botón de arriba: reportar la pregunta actual en cualquier momento (antes o después de contestar) */
-$("b-rep").onclick=()=>{if(!session||$("panel").querySelector(".rep-box"))return;const old=[...$("panel").querySelectorAll(".rep-link")].find(b=>/corrección/.test(b.textContent));
+$("b-rep").onclick=()=>{if(!repCan()){toast("Entra con Google en Ajustes para poder reportar errores.");return;}if(!session||$("panel").querySelector(".rep-box"))return;const old=[...$("panel").querySelectorAll(".rep-link")].find(b=>/corrección/.test(b.textContent));
   const b=old||addReportUI({app:session.answered?"(ver pregunta)":"(sin contestar)",user:"-"});$("panel").prepend(b);b.click();$("panel").scrollTop=0;};
 /* reportar desde el mapa (una señal o un cruce) para corregirlo más adelante */
-function mapRepBtn(cont,what,clave,app){const b=document.createElement("button");b.className="rep-link";b.textContent="⚑ Reportar "+what;
+function mapRepBtn(cont,what,clave,app){if(!repCan())return;const b=document.createElement("button");b.className="rep-link";b.textContent="⚑ Reportar "+what;
   b.onclick=ev=>{ev.stopPropagation();const box=document.createElement("div");box.className="rep-box";box.onclick=e=>e.stopPropagation();
-    box.innerHTML='<label class="note">¿Qué está mal? (falta una señal, ya no existe, es de otro giro, es excepto bus…)</label><textarea placeholder="Ej.: esta señal es de no girar a la derecha y está en la salida de una gasolinera"></textarea><div class="row"><button class="btn small primary">Guardar</button><button class="btn small">Cancelar</button></div>'+(app?'<div class="row"><button class="btn small" id="cx-go">✎ Modificar cruce</button><span class="note" style="margin:0">Cambia tú los giros verdes, rojos y morados de este cruce.</span></div>':'');
+    box.innerHTML='<label class="note">¿Qué está mal? (falta una señal, ya no existe, es de otro giro, es excepto bus…)</label><textarea placeholder="Ej.: esta señal es de no girar a la derecha y está en la salida de una gasolinera"></textarea><div class="row"><button class="btn small primary">Enviar</button><button class="btn small">Cancelar</button></div>'+(app?'<div class="row"><button class="btn small" id="cx-go">✎ Modificar cruce</button><span class="note" style="margin:0">Cambia tú los giros verdes, rojos y morados de este cruce.</span></div>':'');
     b.replaceWith(box);const ta=box.querySelector("textarea"),[ok,no]=box.querySelectorAll("button");no.onclick=()=>box.replaceWith(b);
     if(app)box.querySelector("#cx-go").onclick=e=>{e.stopPropagation();cxStart(app);};else ta.focus();
     ok.onclick=()=>{const fix=ta.value.trim();if(!fix){ta.focus();return;}const ll=toLL(mapE.cx,mapE.cy);
-      REP.list.push({id:Date.now(),t:new Date().toISOString(),modo:"Mapa",clave,pregunta:$("info").innerText.replace(/⚑.*$/s,"").replace(/\n+/g," · ").trim()+" · centro del mapa "+ll[0].toFixed(5)+","+ll[1].toFixed(5),fix});saveRep();
-      const d=document.createElement("div");d.className="fb ok";d.textContent="Guardado en Ajustes → Errores reportados.";box.replaceWith(d);};};
+      const r={id:Date.now(),t:new Date().toISOString(),modo:"Mapa",clave,pregunta:$("info").innerText.replace(/⚑.*$/s,"").replace(/\n+/g," · ").trim()+" · centro del mapa "+ll[0].toFixed(5)+","+ll[1].toFixed(5),fix};ok.disabled=true;ok.textContent="Enviando…";
+      repSend(r).then(okS=>{if(okS){REP.list.push(r);saveRep();const d=document.createElement("div");d.className="fb ok";d.textContent="Gracias, reporte enviado.";box.replaceWith(d);}else{ok.disabled=false;ok.textContent="Enviar";let er=box.querySelector(".rep-err");if(!er){er=document.createElement("div");er.className="note rep-err";er.style.color="var(--no)";box.appendChild(er);}er.textContent="No se pudo enviar. Inténtalo más tarde.";}});};};
   cont.appendChild(b);}
 function repText(){return repVisible().map((r,i)=>(i+1)+". ["+new Date(r.t).toLocaleString("es-ES")+"] "+r.modo+(r.clave?" ("+r.clave+")":"")+"\n   Pregunta: "+r.pregunta+"\n   Respuesta de la app: "+(r.app||"-")+"\n   Tu respuesta: "+(r.user||"-")+"\n   Corrección: "+r.fix+(r.cx?"\n   Cambios de cruce: "+JSON.stringify(r.cx):"")).join("\n\n");}
 function renderRep(){const L=repVisible();$("rep-sum").textContent=L.length?L.length+(L.length===1?" error guardado.":" errores guardados.")+" Cópialos o descárgalos para enviármelos.":"No has reportado ningún error. Cuando la app corrija algo mal, pulsa «Hay un error en la corrección» debajo de la respuesta.";
@@ -3199,7 +3208,7 @@ function trConfirm(){const P=CX.trP,bar=$("cxbar");
   $("tr-no").onclick=ev=>{ev.stopPropagation();trUI();};
   $("tr-yes").onclick=ev=>{ev.stopPropagation();const tr=P.map(c=>{const L=c.L0,mid=NODE.get(L[L.length>>1]);return {a:c.a,b:c.b,m:mid?[Math.round(mid[0]),Math.round(mid[1])]:null,n:c.w._nm||"",ow:c.ow,antes:c.antes};});
     const m0=tr[0].m||[mapE.cx,mapE.cy],ll=toLL(m0[0],m0[1]);
-    REP.list.push({id:Date.now(),t:new Date().toISOString(),modo:"Mapa (editor de tramos)",clave:"tramos "+tr.map(t=>t.n).join(", "),pregunta:tr.map(t=>(t.n||"vía sin nombre")+": "+(t.antes==="único"?"sentido único":"doble sentido")+" → "+TROW[t.ow]).join(" · ")+" · "+ll[0].toFixed(5)+","+ll[1].toFixed(5),fix:"Cambiado con el editor de tramos",tr});saveRep();
+    REP.list.push({id:Date.now(),t:new Date().toISOString(),modo:"Mapa (editor de tramos)",clave:"tramos "+tr.map(t=>t.n).join(", "),pregunta:tr.map(t=>(t.n||"vía sin nombre")+": "+(t.antes==="único"?"sentido único":"doble sentido")+" → "+TROW[t.ow]).join(" · ")+" · "+ll[0].toFixed(5)+","+ll[1].toFixed(5),fix:"Cambiado con el editor de tramos",tr});saveRep();repSend(REP.list[REP.list.length-1]).then(o=>toast(o?'Gracias, reporte enviado.':'Guardado aquí; se enviará al volver a tener conexión.'));
     const n=P.length;CX.trP=[];CX.tr=null;cxMsg(n+(n===1?" tramo guardado.":" tramos guardados.")+" Puedes seguir con otro.");mapE.draw();trUI();};}
 function cxStart(app){mapE.focusAll=null;if(!mapE.showLanes)$("ch-lane").click();if(mapE.k<0.9){mapE.k=0.9;}
   CX={col:3,app:null,ch:[],tap0:mapE.onTap};mapE.onTap=cxTap;cxM="";
@@ -3212,7 +3221,7 @@ function cxSave(){if(!CX||!CX.ch.length)return;
   const cx=CX.ch.map(c=>Object.assign({n:cxXY(c.app.n),u:cxXY(c.app.u),a:c.app.name||"",to:c.e.name||"",k:c.e.kind,q:cxXY(c.e.p[0]),z:cxXY(c.e.p[c.e.p.length-1]),o:c.isNew?null:c.o,s:c.e.st},
     c.isNew?{add:1,pc:c.e.p.map(cxXY)}:{},(c.e.hid||c.oh)?{h:c.e.hid?1:0}:{}));
   const ll=toLL(mapE.cx,mapE.cy);
-  REP.list.push({id:Date.now(),t:new Date().toISOString(),modo:"Mapa (editor de cruces)",clave:"cruce "+CX.app.n,pregunta:CX.ch.map(c=>cxDesc(c)+": "+cxCO(c)+" → "+cxCS(c)).join(" · ")+" · centro del mapa "+ll[0].toFixed(5)+","+ll[1].toFixed(5),fix:"Cambiado con el editor de cruces",cx});saveRep();
+  REP.list.push({id:Date.now(),t:new Date().toISOString(),modo:"Mapa (editor de cruces)",clave:"cruce "+CX.app.n,pregunta:CX.ch.map(c=>cxDesc(c)+": "+cxCO(c)+" → "+cxCS(c)).join(" · ")+" · centro del mapa "+ll[0].toFixed(5)+","+ll[1].toFixed(5),fix:"Cambiado con el editor de cruces",cx});saveRep();repSend(REP.list[REP.list.length-1]).then(o=>toast(o?'Gracias, reporte enviado.':'Guardado aquí; se enviará al volver a tener conexión.'));
   for(const c of CX.ch){if(c.isNew){const L=c.app.ex,i=L.indexOf(c.e);if(i>=0)L.splice(i,1);}else CXP.push([c.e,c.o,c.ou,c.oh]);}
   CXI=null;CXLc=null;try{cxRefresh();}catch(_){}
   const n=CX.ch.length;mapE.onTap=CX.tap0;CX=null;$("cxbar").style.display="none";mapE.draw();
