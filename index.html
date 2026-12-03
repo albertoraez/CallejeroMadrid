@@ -548,7 +548,7 @@ textarea{width:100%;min-height:90px;font:12px/1.3 ui-monospace,Menlo,monospace;b
       <div class="card">
         <h2>Empezar de cero</h2>
         <p class="note">Borra todo el progreso de este dispositivo y de tu cuenta.</p>
-        <button class="btn small" id="b-reset">Borrar progreso</button>
+        <button class="btn small" id="b-reset" style="background:var(--no);color:#fff;border-color:var(--no)">Borrar progreso</button><div id="reset-box" class="rep-box" hidden></div>
       </div>
       <div class="card">
         <h2>Fuentes de datos</h2>
@@ -1221,7 +1221,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.2.38";
+const APPVER="0.2.39";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -2987,10 +2987,18 @@ $("sb-out").onclick=async()=>{if(sbUser&&syncDirty){try{await sbSync();}catch(e)
 $("gate-in").onclick=async()=>{if(!sb){location.reload();return;}$("gate-msg").textContent="Abriendo Google…";const r=await sb.auth.signInWithOAuth({provider:"google",options:{redirectTo:location.origin+location.pathname}});if(r.error)$("gate-msg").textContent="No se ha podido abrir el inicio de sesión de Google. Inténtalo de nuevo.";};
 $("gate-retry").onclick=()=>location.reload();
 let resetArm=0;
-$("b-reset").onclick=()=>{const b=$("b-reset");if(Date.now()-resetArm>4000){resetArm=Date.now();b.textContent="Pulsa otra vez para confirmar";setTimeout(()=>{b.textContent="Borrar progreso";},4000);return;}
-  ST.cards={};Object.assign(ST.meta,{zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0});
-  for(const ch of allChunks()){lsSet(ch,{});dirty.add(ch);}touchMeta();flush();refreshKnown();renderHome();b.textContent="Progreso borrado";resetArm=0;
-  if(sbUser){sbBusy=true;sbPush().catch(()=>{}).then(()=>{sbBusy=false;syncDirty=false;});}};
+function doReset(){ST.cards={};Object.assign(ST.meta,{zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0});
+  for(const ch of allChunks()){lsSet(ch,{});dirty.add(ch);}touchMeta();flush();refreshKnown();renderHome();
+  if(sbUser){sbBusy=true;sbPush().catch(()=>{}).then(()=>{sbBusy=false;syncDirty=false;});}}
+$("b-reset").onclick=()=>{const bx=$("reset-box");bx.hidden=false;
+  const st1=()=>{bx.innerHTML='<p style="margin:0"><b>¿Seguro que quieres borrar todo tu progreso?</b> Perderás todas las tarjetas aprendidas y sus repasos'+(sbUser?", también en tu cuenta de Google":"")+'.</p><div class="row"><button class="btn small" id="rs-1" style="background:var(--no);color:#fff;border-color:var(--no)">Sí, quiero borrarlo</button><button class="btn small" id="rs-no">Cancelar</button></div>';
+    $("rs-no").onclick=()=>{bx.hidden=true;};$("rs-1").onclick=st2;};
+  const st2=()=>{const a=2+Math.floor(Math.random()*8),b=2+Math.floor(Math.random()*8);
+    bx.innerHTML='<p style="margin:0"><b>Última confirmación.</b> Esto no se puede deshacer. Para confirmarlo, escribe el resultado de <b>'+a+' + '+b+'</b> y la palabra <b>BORRAR</b>.</p><div class="row"><input id="rs-n" inputmode="numeric" class="w-in" placeholder="Resultado" style="width:110px;font-size:16px;padding:6px 8px"><input id="rs-w" class="w-in" placeholder="BORRAR" autocapitalize="characters" style="width:130px;font-size:16px;padding:6px 8px"></div><div class="note" id="rs-err" style="color:var(--no)"></div><div class="row"><button class="btn small" id="rs-2" style="background:var(--no);color:#fff;border-color:var(--no)">Borrar definitivamente</button><button class="btn small" id="rs-no">Cancelar</button></div>';
+    $("rs-no").onclick=()=>{bx.hidden=true;};
+    $("rs-2").onclick=()=>{if(+$("rs-n").value.trim()!==a+b||$("rs-w").value.trim().toUpperCase()!=="BORRAR"){$("rs-err").textContent="No coincide. Revisa la suma y escribe BORRAR.";return;}
+      doReset();bx.innerHTML='<div class="fb ok">Progreso borrado.</div>';setTimeout(()=>{bx.hidden=true;},3000);};};
+  st1();};
 
 /* ---------- init ---------- */
 readColors();
