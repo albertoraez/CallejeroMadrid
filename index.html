@@ -394,6 +394,7 @@ textarea{width:100%;min-height:90px;font:12px/1.3 ui-monospace,Menlo,monospace;b
     <div class="mapwrap"><canvas id="c-map"></canvas>
       <div id="info"></div>
       <div id="cxbar" class="cx-bar"></div>
+      <div id="devbar" class="cx-bar"></div>
       <a id="sv" class="svbtn" href="#" target="_blank" rel="noopener" aria-label="Abrir Street View aquí" title="Abrir Street View aquí"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="2.4"/><path d="M9 21v-6H7.5v-4.5a3 3 0 0 1 3-3h3a3 3 0 0 1 3 3V15H15v6z"/></svg></a>
       <div class="zoom"><button data-z="1.6" aria-label="Acercar">+</button><button data-z="0.625" aria-label="Alejar">−</button></div>
     </div>
@@ -491,6 +492,11 @@ textarea{width:100%;min-height:90px;font:12px/1.3 ui-monospace,Menlo,monospace;b
   <section class="view" id="v-set">
     <div class="scroll">
       <header><h1>Ajustes</h1></header>
+      <div class="card" id="dev-card" hidden>
+        <h2>Desarrollador</h2>
+        <p class="note">Crear preguntas de recorridos. Se guardan en Supabase y entran en la app cuando las revise y publique una versión.</p>
+        <button class="btn" id="dev-open">Crear preguntas de recorridos</button>
+      </div>
       <div class="card" id="tm-card">
         <h2>Tiempo de estudio</h2>
         <div class="tm-grid sm" id="tm-mini"></div>
@@ -1171,7 +1177,7 @@ class MapView{
     const forced=new Set();
     if(this.showAdm){if(k<ADMK){for(const o of ADMD){const p=this.toScreen(o.c[0],o.c[1]);text(o.n.replace(/^\d+ /,"").toUpperCase(),p[0],p[1],0,{size:k<0.025?13:15,bold:true,color:COL.ink,force:k>=0.03});}}
       else if(k<1.6){for(const o of ADMB){const p=this.toScreen(o.c[0],o.c[1]);if(p[0]<-60||p[1]<-20||p[0]>this.W+60||p[1]>this.H+20)continue;text(o.n,p[0],p[1],0,{size:k<0.1?12:14,bold:true,color:COL.ink,force:k<0.1?false:true});}}}
-    if(this.extraDraw)this.extraDraw(c,k);if(typeof mapE!=="undefined"&&this===mapE&&this.showPrio)prioDraw(this,c,k);if(typeof mapE!=="undefined"&&this===mapE&&CX&&CX.tr)trDraw(c);
+    if(this.extraDraw)this.extraDraw(c,k);if(typeof mapE!=="undefined"&&this===mapE&&this.showPrio)prioDraw(this,c,k);if(typeof mapE!=="undefined"&&this===mapE&&DV)dvDraw(c);if(typeof mapE!=="undefined"&&this===mapE&&CX&&CX.tr)trDraw(c);
     if(this.chk){const R=this.chk;c.lineCap="round";c.lineJoin="round";
       const pl=(pts,col,w,dash,al)=>{c.beginPath();pts.forEach((p,i)=>{const s=this.toScreen(p[0],p[1]);i?c.lineTo(s[0],s[1]):c.moveTo(s[0],s[1]);});c.setLineDash(dash||[]);c.globalAlpha=al;c.lineWidth=w;c.strokeStyle=col;c.stroke();c.setLineDash([]);c.globalAlpha=1;};
       const W=Math.max(7,Math.min(16,6+k*4));
@@ -1224,7 +1230,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.2.42";
+const APPVER="0.2.43";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -2874,7 +2880,7 @@ function show(v){for(const s of document.querySelectorAll(".view"))s.classList.t
   $("tabs").style.display=v==="study"?"none":"";for(const b of document.querySelectorAll("#tabs button"))b.classList.toggle("on",b.dataset.v===v);
   if(v==="map"){mapE.resize();if(!mapE.inited){mapE.inited=true;mapE.fit(CITY,0);}}
   if(v==="study")mapS.resize();if(v==="chk"&&!$("chk-res").hidden)mapC.resize();
-  if(v==="home")renderHome();if(v==="prac")renderPrac();if(v==="tm")renderTm();if(v==="set"){renderTmMini();renderHome();renderSync();renderSb();renderRep();renderRevSum();}}
+  if(v==="home")renderHome();if(v==="prac")renderPrac();if(v==="tm")renderTm();if(v==="set"){$("dev-card").hidden=!isDev();renderTmMini();renderHome();renderSync();renderSb();renderRep();renderRevSum();}}
 for(const b of document.querySelectorAll("#tabs button"))b.onclick=()=>show(b.dataset.v);
 for(const b of document.querySelectorAll(".zoom button"))b.onclick=()=>{(b.closest("#v-study")?mapS:b.closest("#v-chk")?mapC:mapE).zoom(parseFloat(b.dataset.z));};
 $("b-study").onclick=startSession;$("b-exit").onclick=exitStudy;
@@ -3191,6 +3197,77 @@ function prioDraw(M,c,k){const v0=[M.cx-M.W/2/M.k-50,M.cy-M.H/2/M.k-50],v1=[M.cx
     if(tm){let L=0;for(let i=1;i<P.length;i++)L+=Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]);
       if(L>60){const ar=(a,b)=>{const an=Math.atan2(b[1]-a[1],b[0]-a[0]);c.fillStyle="#c4b5fd";c.beginPath();c.moveTo(b[0],b[1]);c.lineTo(b[0]-9*Math.cos(an-.5),b[1]-9*Math.sin(an-.5));c.lineTo(b[0]-9*Math.cos(an+.5),b[1]-9*Math.sin(an+.5));c.fill();};const n=P.length;ar(P[n-2],P[n-1]);ar(P[1],P[0]);}}}
   c.restore();}
+/* ======== modo desarrollador: generador de preguntas de recorridos ======== */
+const DEVMAIL="albertoraez1998@gmail.com";const isDev=()=>!!(sbUser&&sbUser.email===DEVMAIL);
+var DV=null;const DVCOL=["#22c55e","#f59e0b","#ef4444"];
+const dvRand=a=>a[Math.floor(Math.random()*a.length)];
+function dvEnd(t){if(t==="h"){for(let k=0;k<50;k++){const h=dvRand(H);if(h.st>=0&&byKey["s"+h.st])return {t,n:h.n,xy:[h.x,h.y],sids:[h.st],h};}}
+  if(t==="c"){for(let k=0;k<80;k++){const c=dvRand(CN);const A=String(c.a)[0]==="s"?+String(c.a).slice(1):null;if(A==null||!byKey["s"+A]||!byKey["s"+c.b])continue;
+      const a=byKey["s"+A],b=byKey["s"+c.b];return {t,n:a.n+" con "+b.n,xy:[c.x,c.y],sids:[A,c.b],a2:[A,c.b]};}}
+  for(let k=0;k<50;k++){const o=dvRand(S);if(o.c&&o.b)return {t:"s",n:o.n,xy:o.c,sids:[o.i]};}return null;}
+function dvNodes(e,R){const out=[];for(const [k,v] of ESID){if(!e.sids.includes(v))continue;const a=+k.split(",")[0],p=NODE.get(a);if(p&&Math.hypot(p[0]-e.xy[0],p[1]-e.xy[1])<R&&ADJ.has(a))out.push(a);}return [...new Set(out)];}
+function dvPath(A,B,opt={}){const goal=new Set(B),D=new Map(),P=new Map(),pq=[];const push=(c,n)=>{pq.push([c,n]);let i=pq.length-1;while(i>0){const j=(i-1)>>1;if(pq[j][0]<=pq[i][0])break;[pq[i],pq[j]]=[pq[j],pq[i]];i=j;}};
+  const pop=()=>{const t=pq[0],l=pq.pop();if(pq.length){pq[0]=l;let i=0;for(;;){const a=2*i+1,b=a+1;let m=i;if(a<pq.length&&pq[a][0]<pq[m][0])m=a;if(b<pq.length&&pq[b][0]<pq[m][0])m=b;if(m===i)break;[pq[i],pq[m]]=[pq[m],pq[i]];i=m;}}return t;};
+  for(const a of A){D.set(a,0);push(0,a);}let it=0;
+  while(pq.length&&it++<300000){const [c,u]=pop();if(c>D.get(u))continue;if(goal.has(u)&&c>150){const p=[u];let x=u;while(P.has(x)){x=P.get(x);p.push(x);}return p.reverse();}
+    const nb=(ADJ.get(u)||[]).map(z=>[z[0],0]);if(opt.contra)for(const z of (PRED.get(u)||[]))nb.push([z[0],1]);
+    for(const [v,ct] of nb){const l=eLen(u,v);let w=l;const sid=ESID.get(u+","+v);const nm=ENM.get(u+","+v)||"";
+      if(sid==null||sid<0)w*=nm?3:1.2;if(opt.pen&&opt.pen.has(u+","+v))w*=opt.pen.get(u+","+v);if(ct)w*=opt.contra;
+      const nc=c+w;if(nc<(D.has(v)?D.get(v):1e18)){D.set(v,nc);P.set(v,u);push(nc,v);}}}return null;}
+function dvIds(p){const ids=[];let run=[];for(let i=1;i<p.length;i++){const sid=ESID.get(p[i-1]+","+p[i]);if(sid==null||sid<0)continue;const l=eLen(p[i-1],p[i]);
+    if(ids.length&&ids[ids.length-1][0]===sid)ids[ids.length-1][1]+=l;else ids.push([sid,l]);}
+  let L=ids.filter((x,i)=>x[1]>=20||i===0||i===ids.length-1);const out=[];for(const [sid] of L)if(out[out.length-1]!==sid)out.push(sid);return out;}
+const dvLen=p=>{let l=0;for(let i=1;i<p.length;i++)l+=eLen(p[i-1],p[i]);return Math.round(l);};
+function dvQ(o){const q={a:DV.A.n,b:DV.B.n,at:DV.A.t,bt:DV.B.t};if(DV.A.a2)q.a2=DV.A.a2;if(DV.B.a2)q.b2=DV.B.a2;return q;}
+function dvFix(ids){const o=ids.slice();if(DV.A.t==="h"&&o[0]!==DV.A.sids[0])o.unshift(DV.A.sids[0]);if(DV.B.t==="h"&&o[o.length-1]!==DV.B.sids[0])o.push(DV.B.sids[0]);
+  if(DV.A.t!=="h"&&!DV.A.sids.includes(o[0]))o.unshift(DV.A.sids[0]);if(DV.B.t!=="h"&&!DV.B.sids.includes(o[o.length-1]))o.push(DV.B.sids[0]);return o;}
+async function dvCheck(ids){const q=dvQ();const its=exItems(q,ids);await ensureTiles(itemsBox(its));const R=await checkRoute(its,false);const bad=R.steps.find(x=>!x.ok);return bad?bad.why||"mal":"ok";}
+async function dvBuild(){const A=DV.A,B=DV.B;const bx=[Math.min(A.xy[0],B.xy[0])-600,Math.min(A.xy[1],B.xy[1])-600,Math.max(A.xy[0],B.xy[0])+600,Math.max(A.xy[1],B.xy[1])+600];await ensureTiles(bx);
+  const NA=dvNodes(A,A.t==="h"?150:80),NB=dvNodes(B,B.t==="h"?150:80);if(!NA.length||!NB.length)return "Sin nodos cerca de los puntos";
+  const p0=dvPath(NA,NB);if(!p0)return "No hay ruta";const o0=dvFix(dvIds(p0));if(await dvCheck(o0)!=="ok")return "La ruta más corta no pasa el comprobador";
+  const opts=[{ids:o0,p:p0,l:dvLen(p0),w:"ok"}];const key=o=>o.join(",");const seen=new Set([key(o0)]);
+  /* válidas con rodeo: penalizar la ruta anterior */
+  for(let k=0;k<4&&opts.filter(o=>o.w==="ok").length<3;k++){const pen=new Map();for(const o of opts)for(let i=1;i<o.p.length;i++){pen.set(o.p[i-1]+","+o.p[i],2.5+k);pen.set(o.p[i]+","+o.p[i-1],2.5+k);}
+    const p=dvPath(NA,NB,{pen});if(!p)break;const ids=dvFix(dvIds(p)),l=dvLen(p);if(seen.has(key(ids))||l>opts[0].l*1.8)continue;seen.add(key(ids));if(await dvCheck(ids)==="ok")opts.push({ids,p,l,w:"ok"});}
+  /* incorrectas: en contra de dirección y sin continuidad */
+  const bad=[];for(const f of [0.3,0.5]){const p=dvPath(NA,NB,{contra:f});if(!p)continue;const ids=dvFix(dvIds(p));if(seen.has(key(ids)))continue;seen.add(key(ids));const w=await dvCheck(ids);if(w!=="ok")bad.push({ids,p,l:dvLen(p),w:w==="giro"?"giro":"sentido"});}
+  for(const o of opts.slice()){if(o.ids.length<4)continue;for(let t=0;t<4;t++){const i=1+Math.floor(Math.random()*(o.ids.length-2));const ids=o.ids.slice(0,i).concat(o.ids.slice(i+1));if(seen.has(key(ids)))continue;const w=await dvCheck(ids);if(w!=="ok"){seen.add(key(ids));bad.push({ids,p:o.p,l:null,w:"cont",skip:o.ids[i]});break;}}if(bad.length>=3)break;}
+  DV.pool={ok:opts,bad};return dvCompose();}
+function dvCompose(){const {ok,bad}=DV.pool,sh=a=>a.sort(()=>Math.random()-.5);let O=[];
+  if(DV.k==="dist"){const c=ok[0],alt=ok.slice(1);O=[c].concat(sh(alt.concat(bad).slice()).slice(0,2));if(O.length<3)return "Faltan opciones (prueba otros puntos)";O.forEach((o,i)=>o.w=i===0?"ok":o.w==="ok"?"largo":o.w);}
+  else{const c=ok.length>1&&Math.random()<.6?dvRand(ok.slice(1)):ok[0];if(bad.length<2)return "Faltan incorrectas (prueba otros puntos)";O=[c].concat(sh(bad.slice()).slice(0,2));}
+  O=sh(O.map(o=>({...o})));DV.opts=O;DV.c=O.findIndex(o=>o.w==="ok");return null;}
+function dvDraw(c){if(!DV||!DV.opts)return;const M=mapE;DV.opts.forEach((o,i)=>{const P=o.p.map(q=>NODE.get(q)).filter(Boolean).map(p=>M.toScreen(p[0],p[1]));if(P.length<2)return;
+    c.save();c.lineCap="round";c.lineJoin="round";c.strokeStyle=DVCOL[i];c.globalAlpha=DV.sel==null||DV.sel===i?.9:.15;c.lineWidth=DV.sel===i?7:5;c.setLineDash(i===0?[]:i===1?[12,6]:[3,6]);
+    c.beginPath();P.forEach((p,j)=>j?c.lineTo(p[0]+(i-1)*3,p[1]+(i-1)*3):c.moveTo(p[0]+(i-1)*3,p[1]+(i-1)*3));c.stroke();c.restore();});
+  for(const [e,l] of [[DV.A,"A"],[DV.B,"B"]]){const p=M.toScreen(e.xy[0],e.xy[1]);c.fillStyle="#3b82f6";c.beginPath();c.arc(p[0],p[1],11,0,7);c.fill();c.fillStyle="#fff";c.font="700 12px Barlow,sans-serif";c.textAlign="center";c.textBaseline="middle";c.fillText(l,p[0],p[1]+.5);}}
+const DVW={ok:"Correcta",largo:"Válida pero más larga",sentido:"Dirección prohibida",giro:"Giro prohibido",cont:"Sin continuidad"};
+const dvTxt=o=>[DV.A.t==="h"?DV.A.n:null].concat(o.ids.map(id=>(byKey["s"+id]||{}).n||"?")).concat([DV.B.t==="h"?DV.B.n:null]).filter(Boolean).join(" – ");
+function dvUI(msg){const bar=$("devbar");if(!DV){bar.style.display="none";return;}bar.style.display="flex";$("info").style.display="none";
+  const tp={h:"Hito",s:"Calle",c:"Cruce"};
+  bar.innerHTML='<h4>Crear pregunta de recorrido</h4>'+
+   '<div class="cx-row" style="flex-wrap:wrap"><span class="note">Salida</span>'+["h","s","c"].map(t=>'<button class="chip'+(DV.ta===t?" on":"")+'" data-ta="'+t+'">'+tp[t]+'</button>').join("")+'<span class="note" style="margin-left:8px">Llegada</span>'+["h","s","c"].map(t=>'<button class="chip'+(DV.tb===t?" on":"")+'" data-tb="'+t+'">'+tp[t]+'</button>').join("")+'</div>'+
+   '<div class="cx-row"><button class="chip'+(DV.k==="dist"?" on":"")+'" data-k="dist">La más corta</button><button class="chip'+(DV.k!=="dist"?" on":"")+'" data-k="ok">Recorrido correcto (puede dar vueltas)</button></div>'+
+   (DV.A?'<div class="cx-step"><b>A</b> '+esc(tp[DV.A.t])+': '+esc(DV.A.n)+'<br><b>B</b> '+esc(tp[DV.B.t])+': '+esc(DV.B.n)+'</div>':'')+
+   (msg?'<div class="cx-step" style="color:var(--warn)">'+esc(msg)+'</div>':'')+
+   (DV.opts?'<div class="cx-ch">'+DV.opts.map((o,i)=>'<div data-o="'+i+'" style="cursor:pointer'+(DV.sel===i?";outline:2px solid "+DVCOL[i]:"")+'"><span><b style="color:'+DVCOL[i]+'">'+"ABC"[i]+')</b> '+esc(dvTxt(o))+'</span><b>'+esc(DVW[o.w])+(o.l?' · '+(o.l/1000).toFixed(1)+' km':'')+'</b></div>').join("")+'</div>':'')+
+   '<div class="cx-row" style="flex-wrap:wrap"><button class="btn small" id="dv-new">Otros puntos</button>'+(DV.pool?'<button class="btn small" id="dv-mix">Otras opciones</button><button class="btn small primary" id="dv-save">Guardar pregunta</button>':'')+'<button class="btn small" id="dv-exit">Salir</button><span class="note">Guardadas: '+(DV.saved||0)+'</span></div>';
+  bar.querySelectorAll("[data-ta]").forEach(b=>b.onclick=ev=>{ev.stopPropagation();DV.ta=b.dataset.ta;dvNew();});
+  bar.querySelectorAll("[data-tb]").forEach(b=>b.onclick=ev=>{ev.stopPropagation();DV.tb=b.dataset.tb;dvNew();});
+  bar.querySelectorAll("[data-k]").forEach(b=>b.onclick=ev=>{ev.stopPropagation();DV.k=b.dataset.k;if(DV.pool){const m=dvCompose();mapE.draw();dvUI(m);}else dvUI();});
+  bar.querySelectorAll("[data-o]").forEach(b=>b.onclick=ev=>{ev.stopPropagation();DV.sel=DV.sel===+b.dataset.o?null:+b.dataset.o;mapE.draw();dvUI();});
+  $("dv-new").onclick=ev=>{ev.stopPropagation();dvNew();};$("dv-exit").onclick=ev=>{ev.stopPropagation();DV=null;mapE.draw();dvUI();};
+  if($("dv-mix"))$("dv-mix").onclick=ev=>{ev.stopPropagation();const m=dvCompose();mapE.draw();dvUI(m);};
+  if($("dv-save"))$("dv-save").onclick=async ev=>{ev.stopPropagation();if(!DV.opts)return;const q=dvQ();q.o=DV.opts.map(o=>o.ids);q.w=DV.opts.map(o=>o.w);q.l=DV.opts.map(o=>o.w==="ok"||o.w==="largo"?o.l:null);q.c=DV.c;if(DV.k==="dist")q.k="dist";
+    q.axy=DV.A.xy.map(Math.round);q.bxy=DV.B.xy.map(Math.round);const bt=$("dv-save");bt.disabled=true;bt.textContent="Guardando…";
+    try{const w=await sb.from("callejero_preguntas").insert({email:sbUser.email,q,app_ver:APPVER});if(w.error)throw w.error;DV.saved=(DV.saved||0)+1;dvNew("Guardada. Aquí tienes otra.");}catch(e){dvUI("No se pudo guardar. Inténtalo más tarde.");}};}
+async function dvNew(msg){if(!DV)return;DV.opts=null;DV.pool=null;DV.sel=null;await loadCN();
+  let why="";for(let t=0;t<8;t++){const ta=DV.ta||dvRand(["h","s","c"]),tb=DV.tb||dvRand(["h","s","c"]);DV.A=dvEnd(ta);if(!DV.A)continue;
+    let d=0;for(let u=0;u<200;u++){DV.B=dvEnd(tb);if(!DV.B)continue;d=Math.hypot(DV.A.xy[0]-DV.B.xy[0],DV.A.xy[1]-DV.B.xy[1]);if(d>=800&&d<=4000)break;DV.B=null;}if(!DV.B)continue;
+    dvUI("Calculando…");const m=[Math.min(DV.A.xy[0],DV.B.xy[0]),Math.min(DV.A.xy[1],DV.B.xy[1]),Math.max(DV.A.xy[0],DV.B.xy[0]),Math.max(DV.A.xy[1],DV.B.xy[1])];mapE.fit([m[0]-150,m[1]-150,m[2]+150,m[3]+150],60);
+    const r=await dvBuild();if(!r){mapE.draw();dvUI(msg);return;}why=r;DV.pool=null;DV.opts=null;}
+  mapE.draw();dvUI("No he encontrado una buena pregunta ("+why+"). Pulsa «Otros puntos».");}
+function devStart(){if(!isDev())return;show("map");DV={k:"dist",ta:null,tb:null,saved:0};dvNew();}
 function trList(){const d=new Set(REP.del);const L=[];for(const r of REP.list)if(r.tr&&!d.has(r.id))for(const t of r.tr)L.push(t);return L;}
 const trNear=(P,q)=>P&&q&&Math.hypot(P[0]-q[0],P[1]-q[1])<4;
 function trPatchW(w,T){const L=w[2];if(!L||L.length<2)return false;const A=NODE.get(L[0]),B=NODE.get(L[L.length-1]);let hit=null;
@@ -3331,7 +3408,7 @@ mapE.dirArrows=false;mapE.showNames=true;chip("ch-names","showNames");mapE.showL
 const mq=window.matchMedia("(prefers-color-scheme: dark)");const recolor=()=>{readColors();if(mapS.tc)mapS.tc.clear();if(mapE.tc)mapE.tc.clear();mapS.draw();mapE.draw();};
 if(mq.addEventListener)mq.addEventListener("change",recolor);new MutationObserver(recolor).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{mapS.draw();mapE.draw();});
-$("app-ver").textContent=APPVER;$("tm-open").onclick=()=>{tmMonth=null;tmSel=null;show("tm");};$("tm-back").onclick=()=>show("set");$("tm-prev").onclick=()=>{let [y,m]=tmMonth;m--;if(m<0){m=11;y--;}tmMonth=[y,m];renderTm();};$("tm-next").onclick=()=>{let [y,m]=tmMonth;m++;if(m>11){m=0;y++;}tmMonth=[y,m];renderTm();};loadLocal();loadCN();if(!ST.meta.dv){ST.meta.zone=-1;ST.meta.dv=1;}if(ST.meta.bq==null)ST.meta.bq=-1;refreshKnown();renderHome();renderSync();initCloud();initSupa();
+$("app-ver").textContent=APPVER;$("dev-open").onclick=()=>devStart();$("tm-open").onclick=()=>{tmMonth=null;tmSel=null;show("tm");};$("tm-back").onclick=()=>show("set");$("tm-prev").onclick=()=>{let [y,m]=tmMonth;m--;if(m<0){m=11;y--;}tmMonth=[y,m];renderTm();};$("tm-next").onclick=()=>{let [y,m]=tmMonth;m++;if(m>11){m=0;y++;}tmMonth=[y,m];renderTm();};loadLocal();loadCN();if(!ST.meta.dv){ST.meta.zone=-1;ST.meta.dv=1;}if(ST.meta.bq==null)ST.meta.bq=-1;refreshKnown();renderHome();renderSync();initCloud();initSupa();
 try{if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol)&&!/claude/.test(location.hostname))navigator.serviceWorker.register("sw.js").catch(()=>{});}catch(e){}
 </script>
 </body>
