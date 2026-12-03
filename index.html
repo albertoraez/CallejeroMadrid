@@ -1146,7 +1146,8 @@ class MapView{
     const lblA=this._fcOn&&this._fcMode==="nombres";if(lblA)c.globalAlpha=.7;
     const discs=[];if(this._arrOcc)for(const o of this._arrOcc)discs.push(o);   /* no escribir nombres encima de las flechas del cruce pulsado */
     const hit=(x,y,r)=>{for(const o of discs){const dx=o[0]-x,dy=o[1]-y,rr=o[2]+r;if(dx*dx+dy*dy<rr*rr)return true;}return false;};
-    const text=(t,x,y,ang,o)=>{const size=o.size||12;c.font=(o.bold?"700 ":"500 ")+size+"px Barlow, system-ui, sans-serif";
+    const zs=k>0.6?Math.min(1.9,1+Math.log2(k/0.6)*0.3):1;   /* con más zoom, nombres más grandes */
+    const text=(t,x,y,ang,o)=>{const size=(o.size||12)*zs;c.font=(o.bold?"700 ":"500 ")+size+"px Barlow, system-ui, sans-serif";
       const w=c.measureText(t).width,r=size*0.62,ca=Math.cos(ang),sa=Math.sin(ang),n=Math.max(1,Math.ceil(w/(r*1.6)));
       if(o.clamp){x=Math.max(w/2+4,Math.min(this.W-w/2-4,x));y=Math.max(12,Math.min(this.H-12,y));}
       if(!o.force){if(x<-w/2||y<-20||x>this.W+w/2||y>this.H+20)return false;for(let i=0;i<=n;i++){const q=-w/2+w*i/n;if(hit(x+ca*q,y+sa*q,r))return false;}}
@@ -1223,7 +1224,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.2.41";
+const APPVER="0.2.42";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
