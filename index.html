@@ -1256,7 +1256,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.2.52";
+const APPVER="0.2.53";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -3409,7 +3409,7 @@ function trConfirm(){const P=CX.trP,bar=$("cxbar");
     const m0=tr[0].m||[mapE.cx,mapE.cy],ll=toLL(m0[0],m0[1]);
     REP.list.push({id:Date.now(),t:new Date().toISOString(),modo:"Mapa (editor de tramos)",clave:"tramos "+tr.map(t=>t.n).join(", "),pregunta:tr.map(t=>(t.n||"vía sin nombre")+": "+TRANT[t.antes]+" → "+TROW[t.ow]).join(" · ")+" · "+ll[0].toFixed(5)+","+ll[1].toFixed(5),fix:"Cambiado con el editor de tramos",tr});saveRep();repSend(REP.list[REP.list.length-1]).then(o=>toast(o?'Gracias, reporte enviado.':'Guardado aquí; se enviará al volver a tener conexión.'));
     const n=P.length;CX.trP=[];CX.tr=null;cxMsg(n+(n===1?" tramo guardado.":" tramos guardados.")+" Puedes seguir con otro.");mapE.draw();trUI();};}
-function cxStart(app){mapE.focusAll=null;if(!mapE.showLanes)$("ch-lane").click();if(mapE.k<0.9){mapE.k=0.9;}
+function cxStart(app){if(!repCan()){toast("Entra con Google en Ajustes para poder modificar cruces y vías.");return;}mapE.focusAll=null;if(!mapE.showLanes)$("ch-lane").click();if(mapE.k<0.9){mapE.k=0.9;}
   CX={col:3,app:null,ch:[],tap0:mapE.onTap};mapE.onTap=cxTap;cxM="";
   if(app){CX.app=app;mapE.focus=app;mapE.focusRun=streetRun(app);const Z=NODE.get(app.n);if(Z){mapE.cx=Z[0];mapE.cy=Z[1];}}
   mapE.draw();cxUI();}
