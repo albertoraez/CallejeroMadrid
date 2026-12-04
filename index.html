@@ -1256,7 +1256,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.2.56";
+const APPVER="0.2.57";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -1375,6 +1375,9 @@ function itemsLeft(){let n=0;for(const g of BG)for(const o of g.items)if(!introd
 function connsLeft(){if(!CN.length)return 0;let n=0;for(const c of CN)if(!ST.cards["j"+c.i+"j"]&&c.a[0]==="s"&&!hwConn(c)&&connWanted(c))n++;return n;}
 function newPerDay(){return Math.ceil(itemsLeft()/daysLeft());}
 function newBudget(){rollDay();if(ST.meta.npdT==null)ST.meta.npdT=newPerDay();return Math.max(0,ST.meta.npdT+ST.meta.extra-ST.meta.dNew);}
+/* vías para las rutas de Hoy: lo visto del barrio en curso y, si es poco, también del barrio anterior */
+function rtKeys(min){const ord=groupOrder(),cg=currentGroup();let i=cg>=0?ord.indexOf(cg):ord.length;const ks=new Set();
+  for(let j=i;j>=0&&j>=i-3;j--){const g=BG[ord[j]];if(!g)continue;for(const o of g.items)if(introduced(o))ks.add(o.key);if(ks.size>=min&&j<i)break;if(ks.size>=min*3)break;}return ks;}
 function currentGroup(){for(const gi of groupOrder())if(BG[gi].items.some(o=>!introduced(o)))return gi;return -1;}
 /* dominio de un elemento: 0 sin ver, .3 visto, .6 aprendido, 1 consolidado (todas sus tarjetas a 21 días o más) */
 /* escalón de una tarjeta = en cuántos días distintos la has acertado (las antiguas se pasan según su intervalo) */
@@ -1440,8 +1443,7 @@ function pick(){const s=session;s.n++;
     const ch=FC.find(c=>c.s.some(i=>s.chunk.has("s"+i))&&fcReady(c));if(ch){s.n--;return{type:"fintro",ch};}}
   if(FC.length&&!s.practice&&!s.review&&!s.fcBack&&s.done>=6&&!s.timeUp){s.fcBack=true;const ch=FC.find(fcReady);if(ch){s.n--;return{type:"fintro",ch};}}
   /* cada ~10 tarjetas, una ruta corta del barrio (a veces una larga que solo se puede hacer de una forma) */
-  if(!s.practice&&!s.review&&!s.timeUp&&s.done-(s.lastRt||0)>=16&&s.done>=6){s.lastRt=s.done;const cg=currentGroup(),g=BG[cg>=0?cg:0];
-    const ks=new Set((g?g.items:[]).filter(introduced).map(o=>o.key));
+  if(!s.practice&&!s.review&&!s.timeUp&&s.done-(s.lastRt||0)>=16&&s.done>=6){s.lastRt=s.done;const ks=rtKeys(6);
     if(ks.size>=3){const long=Math.random()<.25;const r=(long&&groupRoute(ks,2,true))||groupRoute(ks,2);if(r){s.n--;return{type:"groute",r};}}}
   /* grupo cerrado con sus cruces: una ruta corta que pase por sus vías */
   if(s.chunk&&s.ccDone&&!s.grDone&&!(s.cq&&s.cq.length)){
@@ -1467,7 +1469,7 @@ function pick(){const s=session;s.n++;
   if(s.learn.length){s.learn.sort((a,b)=>(isRecent(a.key)-isRecent(b.key))||a.at-b.at);const l=s.learn.shift();return{type:"card",key:l.key,learn:l};}
   /* para terminar el día: una ruta que mezcle lo ya visto del barrio en curso (lo más parecido al examen) */
   if(!s.practice&&!s.review&&s.exq&&s.exDone<s.exq){const i=exPick();if(i!=null){s.exDone++;s.n--;return{type:"exh",i};}else s.exq=0;}
-  if(!s.practice&&!s.review&&!s.finalRoute&&!s.timeUp&&s.done>=8){s.finalRoute=true;const cg=currentGroup(),g=BG[cg>=0?cg:0],ks=new Set((g?g.items:[]).filter(introduced).map(o=>o.key));
+  if(!s.practice&&!s.review&&!s.finalRoute&&!s.timeUp&&s.done>=8){s.finalRoute=true;const ks=rtKeys(8);
     const r=ks.size>=4?(groupRoute(ks,3,true)||groupRoute(ks,3)):null;if(r)return{type:"groute",r};}
   return null;}
 function nextCard(){
