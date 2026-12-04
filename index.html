@@ -1256,7 +1256,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.2.49";
+const APPVER="0.2.50";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -1732,14 +1732,14 @@ function driveEnd(){const s=session,D=s.drive;hideMap(false);mapS.resize();
   $("dr-again").onclick=()=>{session=null;startDrive();};$("dr-fin").onclick=exitStudy;}
 
 function simEnd(){const m=session.sim,n=session.total,ans=m.ok+m.bad,blank=n-ans,nota=Math.max(0,(m.ok-m.bad/3)/n*10);clearInterval(window._tmr);
-  if(n>=30){const M=ST.meta;(M.sims=M.sims||[]).push({d:dayNum(),n,ok:m.ok,bad:m.bad,nota:+nota.toFixed(2),min:Math.round((Date.now()-(session.deadline-90*6e4))/6e4)});touchMeta();}
+  if(n>=30){const M=ST.meta;(M.sims=M.sims||[]).push({d:dayNum(),n,ok:m.ok,bad:m.bad,nota:+nota.toFixed(2),pct:seenPct(),min:Math.round((Date.now()-(session.deadline-90*6e4))/6e4)});touchMeta();}
   const best=lsGet("simBest")||{};const k=String(n);if(!best[k]||nota>best[k])best[k]=+nota.toFixed(2);lsSet("simBest",best);
   $("st-tag").textContent="Simulacro terminado";$("st-tag").className="tag";
   $("prompt").innerHTML='<div class="q">Nota: <b>'+nota.toFixed(2).replace(".",",")+'</b> / 10</div><div class="res-big '+(nota>=7?"ok":nota>=5?"warn":"bad")+'">'+(nota>=5?"Aprobado":"Suspenso")+'</div><div class="extra">Cada fallo resta 1/3 de un acierto; en blanco no resta. Mejor nota con '+n+' preguntas: '+String(best[k]).replace(".",",")+'.'+(m.timeOut?' Se acabó el tiempo.':'')+'</div>';
   $("panel").innerHTML='<div class="cele-stats res"><div><b style="color:var(--ok)">'+m.ok+'</b><span>bien</span></div><div><b style="color:var(--muted)">'+blank+'</b><span>en blanco</span></div><div><b style="color:var(--bad)">'+m.bad+'</b><span>mal</span></div></div>'+(m.wrong.length?'<button class="btn block" id="sim-rev">Repasar las '+m.wrong.length+' falladas con la corrección</button>':'')+'<button class="btn primary block" id="b-fin">Terminar</button>';
   mapS.fit(CITY,0);$("b-fin").onclick=exitStudy;
   if(m.wrong.length)$("sim-rev").onclick=()=>{const keys=m.wrong.map(i=>"e"+i+"e");session={practice:true,rev:keys,learn:[],news:[],n:0,sinceNew:0,cur:null,answered:false,done:0,ok:0,total:keys.length};nextCard();};}
-function startSim(n,mins){loadEX().then(()=>{const all=PR.simAll;const L=[];EX.forEach((q,i)=>{if(all||exReady(q))L.push(i);});
+function startSim(n,mins,onlyReady){loadEX().then(()=>{const all=onlyReady?false:PR.simAll;const L=[];EX.forEach((q,i)=>{if(all||exReady(q))L.push(i);});
   if(L.length<n){alert("Todavía no hay suficientes recorridos con lo que has visto ("+L.length+"). Prueba con «Todo Madrid» o con el simulacro corto.");return;}
   let keys;if(n>=30){const D_=shuffle(L.filter(i=>EX[i].k==="dist")),C_=shuffle(L.filter(i=>EX[i].k!=="dist")),hh=C_.filter(i=>EX[i].at==="h"&&EX[i].bt==="h"),ot=C_.filter(i=>!(EX[i].at==="h"&&EX[i].bt==="h"));
     const nd=Math.min(3,D_.length),no=Math.min(Math.round(n*.15),ot.length);let pick=D_.slice(0,nd).concat(ot.slice(0,no));pick=pick.concat(hh.filter(i=>!pick.includes(i)).slice(0,n-pick.length));
@@ -2422,7 +2422,7 @@ function renderExam(key){
   const hoy=session.cur&&session.cur.type==="exh",sim=session.sim;
   $("st-tag").textContent=hoy?"Recorrido tipo examen":sim?"Simulacro · "+(session.done+(sim.blank||0)+1)+"/"+session.total:"Examen · "+(session.done+1)+"/"+session.total;$("st-tag").className="tag";
   $("v-study").classList.add("exmode");
-  $("prompt").innerHTML='<div class="q" style="font-size:17px">'+(q.k==="dist"?'<span class="k">Según el criterio de distancia</span>, indicar el recorrido más corto ':'Indicar el recorrido correcto ')+(q.at==="s"&&q.bt==="s"?"entre las siguientes vías":q.at==="h"&&q.bt==="h"?"entre los siguientes hitos":"entre los siguientes puntos")+': de <b>'+esc(exLbl(q,"a"))+'</b> a <b>'+esc(exLbl(q,"b"))+'</b> (turismo no prioritario):</div>';
+  $("prompt").innerHTML='<div class="q" style="font-size:17px">'+(q.real?'<span class="tag" style="margin-right:6px">Examen real '+q.real+'</span>':'')+(q.k==="dist"?'<span class="k">Según el criterio de distancia</span>, indicar el recorrido más corto ':'Indicar el recorrido correcto ')+(q.at==="s"&&q.bt==="s"?"entre las siguientes vías":q.at==="h"&&q.bt==="h"?"entre los siguientes hitos":"entre los siguientes puntos")+': de <b>'+esc(exLbl(q,"a"))+'</b> a <b>'+esc(exLbl(q,"b"))+'</b> (turismo no prioritario):</div>';
   /* pista: el mapa con el origen y el destino marcados (sin el recorrido) */
   const ep=(nm,t,e)=>{if(t==="c"){const p=q[e+"xy"];return {h:{x:p[0],y:p[1],n:"cruce de "+nm}};}if(t==="s"){const x=S.find(z=>z.n===nm);return x?{s:x}:null;}const h=H.find(z=>z.n===nm);return h?{h}:null;};
   hideMap(true,()=>{$("v-study").classList.remove("exq");if(mapS.resize)mapS.resize();const a=ep(q.a,q.at,'a'),b=ep(q.b,q.bt,'b'),bb=[1e9,1e9,-1e9,-1e9],add=(x,y)=>{bb[0]=Math.min(bb[0],x);bb[1]=Math.min(bb[1],y);bb[2]=Math.max(bb[2],x);bb[3]=Math.max(bb[3],y);};
@@ -2929,13 +2929,18 @@ function snd(k){if(!sndOn())return;try{ACX=ACX||new (window.AudioContext||window
 document.addEventListener("click",ev=>{const b=ev.target.closest&&ev.target.closest("button");if(!b||b.disabled)return;if(b.closest(".exo,.opt")||b.classList.contains("exo")||b.classList.contains("opt"))return;snd("tap");},true);
 function reviewPhase(){try{return nextNew(1).length===0&&nextConn(1).length===0;}catch(e){return false;}}
 function worstGroup(){let best=null,bv=2;for(const g of BG){if(!g.items.length)continue;const m=bgMastery(g);if(m.seen<g.items.length)continue;if(m.v<bv){bv=m.v;best=g;}}return best;}
-function renderReview(){const on=reviewPhase();$("rp-card").hidden=!on;if(!on)return;const M=ST.meta,sims=M.sims||[],t=dayNum();
-  const due=EX?EX.filter(exDue).length:0,g=worstGroup();
-  $("rp-txt").innerHTML="Ya lo has visto todo. Cada día: tus repasos, <b>12 recorridos</b>"+(due?" (+"+due+" fallados que tocan)":"")+" y <b>10 tarjetas de refuerzo</b>"+(g?" de <b>"+esc(g.name)+"</b>, tu barrio más flojo":"")+".";
+function seenPct(){let n=0,v=0;for(const o of [...S,...H]){n++;if(introduced(o))v++;}return n?Math.round(100*v/n):0;}
+function renderReview(){const rp=reviewPhase(),M=ST.meta,sims=M.sims||[],t=dayNum();
+  const avail=EX?EX.filter(exReady).length:0;const on=rp||avail>=30;$("rp-card").hidden=!on;if(!on)return;
+  const due=EX?EX.filter(exDue).length:0,g=rp?worstGroup():null,per=rp?7:30;
+  $("rp-card").querySelector("h2").textContent=rp?"Fase de repaso":"Simulacro mensual";
+  $("rp-txt").innerHTML=rp?"Ya lo has visto todo. Cada día: tus repasos, <b>12 recorridos</b>"+(due?" (+"+due+" fallados que tocan)":"")+" y <b>10 tarjetas de refuerzo</b>"+(g?" de <b>"+esc(g.name)+"</b>, tu barrio más flojo":"")+".":
+    "Mientras aprendes, una vez al mes: 30 recorridos como en el examen, solo con lo que ya has visto ("+avail.toLocaleString("es-ES")+" disponibles).";
   const l3=sims.slice(-3);$("rp-nota").textContent=l3.length?(l3.reduce((a,x)=>a+x.nota,0)/l3.length).toFixed(1).replace(".",","):"–";
   const last=sims[sims.length-1];$("rp-last").textContent=last?last.nota.toFixed(1).replace(".",","):"–";
-  const nx=last?last.d+7:t;$("rp-next").textContent=nx<=t?"hoy":nx-t===1?"mañana":"en "+(nx-t)+" días";$("rp-sim").hidden=nx>t;
-  $("rp-hist").textContent=sims.length?"Notas: "+sims.slice(-8).map(x=>x.nota.toFixed(1).replace(".",",")).join(" · "):"";}
+  const nx=last?last.d+per:t;$("rp-next").textContent=nx<=t?"hoy":nx-t===1?"mañana":"en "+(nx-t)+" días";$("rp-sim").hidden=nx>t;
+  $("rp-sim").textContent=(rp?"Hacer el simulacro semanal":"Hacer el simulacro mensual")+" · 30 preguntas · 90 min";
+  $("rp-hist").textContent=sims.length?"Notas: "+sims.slice(-8).map(x=>x.nota.toFixed(1).replace(".",",")+(x.pct!=null&&x.pct<100?" ("+x.pct+" % visto)":"")).join(" · "):"";}
 function renderHome(){try{renderReview();}catch(e){}
   rollDay();const due=countDue(),nb=Math.min(newBudget(),nextNew(999).length);
   let lrn=0;for(const k in ST.cards)if(ST.cards[k][3]===0)lrn++;
@@ -3435,11 +3440,14 @@ function laneTap(x,y,M,box0){M=M||mapE;if(!M.showLanes||M.k<0.45||!M.laneTiles)r
   /* segundo toque sobre el MISMO cruce: todos los giros de la calle; tocar otro cruce enseña solo ese */
   const sameSt=M.focus&&(M.focus===app||app.n===M.focus.n);
   /* segundo toque en el mismo cruce o en la misma calle: todos los giros de la calle (los dos sentidos); tercero: cerrar */
-  if(sameSt&&M.focusAll){M.focus=null;M.focusRun=null;M.focusAll=null;M.draw();(box0||$("info")).style.display="none";return true;}
-  if(sameSt&&!M.focusAll&&!CX){const f=M.focus,sid=ESID.get(f.u+","+f.n);const L=[];
+  /* doble toque (dos toques rápidos) en el mismo cruce: toda la calle; un toque normal en el mismo cruce no cambia nada (y quita la vista de toda la calle) */
+  const now=Date.now(),dbl=sameSt&&now-(M._tapT||0)<450;M._tapT=now;
+  if(sameSt&&M.focusAll){M.focusAll=null;M.draw();return true;}
+  if(sameSt&&!dbl&&!CX){return true;}
+  if(sameSt&&!M.focusAll&&!CX){M._tapT=0;const f=M.focus,sid=ESID.get(f.u+","+f.n);const L=[];
     for(const k of APP.keys()){const s=ESID.get(k);if(sid>=0?s!==sid:(getApp(k)||{}).name!==f.name)continue;const a=getApp(k);if(a&&(a===f||relApp(a)))L.push(a);}
     M.focusAll=L;M.focusSid=sid;M.draw();const bx=box0||$("info");bx.style.display="block";
-    bx.innerHTML=esc("Todos los giros de "+(f.name||"esta vía"))+"<small>"+L.length+" cruces con sus giros (en todos los sentidos en que se circula). Toca otra vez el cruce para cerrar.</small>";return true;}
+    bx.innerHTML=esc("Todos los giros de "+(f.name||"esta vía"))+"<small>"+L.length+" cruces con sus giros (en todos los sentidos en que se circula). Toca el cruce para volver a ver solo ese.</small>";return true;}
   M.focusAll=null;
   const run=streetRun(app);if(M===mapE){M.hl=[];M.labels=[];}M.focus=app;M.focusRun=run;M.draw();
   const fmt=(a,e)=>KINDTXT[e.kind]+(e.name&&e.name!==a.name?" a "+e.name:e.kind===0?" por "+(e.name||a.name):e.name?"":" (vía sin nombre)")+(e.lab?" ("+e.lab+")":"");
@@ -3500,7 +3508,7 @@ $("app-ver").textContent=APPVER;$("dev-open").onclick=()=>devStart();const sndT=
    const cards=[...document.querySelectorAll("#v-set .card")];cards.forEach(c=>{const h=c.querySelector("h2");c.dataset.tab=(h&&TAB[h.textContent.trim()])||"mas";});
    const setTab=t=>{lsSet("setTab",t);document.querySelectorAll("#set-tabs button").forEach(b=>b.classList.toggle("on",b.dataset.t===t));cards.forEach(c=>c.classList.toggle("tab-off",c.dataset.tab!==t));};
    document.querySelectorAll("#set-tabs button").forEach(b=>b.onclick=()=>setTab(b.dataset.t));setTab(lsGet("setTab")||"est");}
-  $("rp-sim").onclick=()=>startSim(30,90);$("tm-open").onclick=()=>{tmMonth=null;tmSel=null;show("tm");};$("tm-back").onclick=()=>show("set");$("tm-prev").onclick=()=>{let [y,m]=tmMonth;m--;if(m<0){m=11;y--;}tmMonth=[y,m];renderTm();};$("tm-next").onclick=()=>{let [y,m]=tmMonth;m++;if(m>11){m=0;y++;}tmMonth=[y,m];renderTm();};loadLocal();loadCN();if(!ST.meta.dv){ST.meta.zone=-1;ST.meta.dv=1;}if(ST.meta.bq==null)ST.meta.bq=-1;refreshKnown();renderHome();renderSync();initCloud();initSupa();
+  $("rp-sim").onclick=()=>startSim(30,90,true);$("tm-open").onclick=()=>{tmMonth=null;tmSel=null;show("tm");};$("tm-back").onclick=()=>show("set");$("tm-prev").onclick=()=>{let [y,m]=tmMonth;m--;if(m<0){m=11;y--;}tmMonth=[y,m];renderTm();};$("tm-next").onclick=()=>{let [y,m]=tmMonth;m++;if(m>11){m=0;y++;}tmMonth=[y,m];renderTm();};loadLocal();loadCN();if(!ST.meta.dv){ST.meta.zone=-1;ST.meta.dv=1;}if(ST.meta.bq==null)ST.meta.bq=-1;refreshKnown();renderHome();renderSync();initCloud();initSupa();
 try{if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol)&&!/claude/.test(location.hostname))navigator.serviceWorker.register("sw.js").catch(()=>{});}catch(e){}
 </script>
 </body>
