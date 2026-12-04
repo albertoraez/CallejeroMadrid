@@ -1256,7 +1256,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.2.57";
+const APPVER="0.2.58";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -1406,6 +1406,7 @@ async function startSession(){
     /* refuerzo: 10 tarjetas del barrio con peor nivel medio */
     const g=worstGroup();if(g){const ks=shuffle(g.items.filter(introduced).flatMap(o=>cardTypes(o).map(t=>o.key+t)).filter(k=>ST.cards[k]&&!rev.includes(k))).slice(0,10);rev.push(...ks);}}
   loadDR();session={rev,learn,news:nextNew(newBudget()),cnews:nextConn(connBudget()),cq:[],n:0,sinceNew:9,cur:null,answered:false,done:0,exq,exDone:0};
+  setTimeout(()=>{genKick();setTimeout(genKick,8000);},3000);
   refreshKnown();show("study");nextCard();
 }
 function remaining(){const s=session;if(s.drive)return s.drive.max?Math.max(0,s.drive.max-s.drive.n):"∞";return s.rev.length+s.learn.length+s.news.length*3+(s.cnews?s.cnews.length*2:0);}
@@ -1465,6 +1466,9 @@ function pick(){const s=session;s.n++;
     if(pend.length){pend.sort((a,b)=>a.at-b.at);s.learn.splice(s.learn.indexOf(pend[0]),1);return{type:"card",key:pend[0].key,learn:pend[0]};}
     const a=s.cnews[0].a,items=s.cnews.filter(c=>c.a===a).slice(0,3);s.cnews=s.cnews.filter(c=>!items.includes(c));
     s.cchunk=new Set(items.map(c=>"j"+c.i+"j"));s.n--;s.sinceNew=0;return{type:"cintro",items};}
+  /* recorridos tipo examen intercalados: uno cada ~8 tarjetas (más seguidos hacia el final) */
+  if(!s.practice&&!s.review&&s.exq&&s.exDone<s.exq&&s.done>=5){const left=s.rev.length+s.learn.length,gap=left<15?3:8;
+    if(s.done-(s.lastEx||0)>=gap){s.lastEx=s.done;const i=exPick();if(i!=null){s.exDone++;s.n--;genKick();return{type:"exh",i};}}}
   if(s.rev.length){return{type:"card",key:s.rev.shift()};}
   if(s.learn.length){s.learn.sort((a,b)=>(isRecent(a.key)-isRecent(b.key))||a.at-b.at);const l=s.learn.shift();return{type:"card",key:l.key,learn:l};}
   /* para terminar el día: una ruta que mezcle lo ya visto del barrio en curso (lo más parecido al examen) */
@@ -2385,7 +2389,7 @@ function exItems(q,o){const sIt=id=>{const x=byKey["s"+id];return {n:x.n,sid:x.i
   const ep=(nm,t,id)=>{if(t!=="h")return sIt(id);const h=H.find(h=>h.n===nm),st=byKey["s"+h.st];return {n:h.n,sid:st.i,b:st.b,o:h,hito:true,via:st.n};};
   return [ep(q.a,q.at,o[0])].concat(o.slice(1,-1).map(sIt)).concat([ep(q.b,q.bt,o[o.length-1])]);}
 function exText(q,o){return (q.at!=="h"?[]:[q.a]).concat(o.map(id=>byKey["s"+id].n)).concat(q.bt!=="h"?[]:[q.b]).join(" – ")+".";}
-const EXDAY=6;
+const EXDAY=10;
 /* preguntas de examen que ya puedes hacer: todas sus vías e hitos vistos */
 function exKnownEnd(q,e){if(q[e+"t"]==="c")return q[e+"2"].every(id=>byKey["s"+id]&&introduced(byKey["s"+id]));const o=exEP(q,e);return !!o&&introduced(o);}
 function exReady(q){if(q._r!=null&&q._rd===ST.meta.dNew+"|"+dayNum())return q._r;
@@ -2397,7 +2401,8 @@ function exReady(q){if(q._r!=null&&q._rd===ST.meta.dNew+"|"+dayNum())return q._r
 function exPick(){if(!EX||!EX.length)return null;const h=lsGet("exh")||{},t=dayNum(),cg=currentGroup(),g=BG[cg>=0?cg:0],cur=new Set((g?g.items:[]).map(o=>o.i));
   const L=[];EX.forEach((q,i)=>{if(session&&session.exSeen&&session.exSeen.has(i))return;const due=exDue(q);if(!due&&h[i]!=null&&t-h[i]<21)return;if(!due&&!exReady(q))return;
     const near=q.o[q.c].filter(id=>cur.has(id)).length;L.push([(due?1000:0)+near+Math.random()*2,i]);});
-  if(!L.length)return null;L.sort((a,b)=>b[0]-a[0]);const i=L[0][1];(session.exSeen=session.exSeen||new Set()).add(i);return i;}
+  if(!L.length||(L[0][0]<1000&&GENQ.length&&Math.random()<.6)){if(GENQ.length){const q=GENQ.shift();EX.push(q);const i=EX.length-1;(session.exSeen=session.exSeen||new Set()).add(i);genKick();return i;}if(!L.length)return null;}
+  L.sort((a,b)=>b[0]-a[0]);const i=L[0][1];(session.exSeen=session.exSeen||new Set()).add(i);return i;}
 /* diferencias entre opciones: tachar lo que sobra y resaltar lo que faltaba, y explicar la trampa */
 const exNames=(q,o)=>(q.at!=="h"?[]:[q.a]).concat(o.map(id=>byKey["s"+id].n)).concat(q.bt!=="h"?[]:[q.b]);
 function exDiff(q,k,pn){const C=exNames(q,q.o[q.c]),CS=new Set(C),K=exNames(q,q.o[k]),KS=new Set(K);
@@ -2411,9 +2416,9 @@ function exDiff(q,k,pn){const C=exNames(q,q.o[q.c]),CS=new Set(C),K=exNames(q,q.
 /* recorridos fallados: vuelven a los 1, 3, 7, 21 y 60 días */
 const EXINT=[1,3,7,21,60];const exSig=q=>q.a+">"+q.b+">"+q.o[q.c].join(",");
 function exSR(q,ok){const m=ST.meta,R=m.exr||(m.exr={}),sg=exSig(q),t=dayNum(),e=R[sg];
-  if(!ok)R[sg]=[0,t+EXINT[0]];else if(e){if(e[1]>t){}else if(e[0]+1>=EXINT.length)delete R[sg];else R[sg]=[e[0]+1,t+EXINT[e[0]+1]];}
+  if(!ok)R[sg]=[0,t+EXINT[0]];else if(e){if(e[0]+1>=EXINT.length)delete R[sg];else R[sg]=[e[0]+1,t+Math.max(1,Math.round(EXINT[e[0]+1]*(0.8+Math.random()*.4)))];}
   touchMeta();}
-const exDue=q=>{const e=ST.meta.exr&&ST.meta.exr[exSig(q)];return e&&e[1]<=dayNum();};
+const exDue=q=>{const e=ST.meta.exr&&ST.meta.exr[exSig(q)];if(!e)return false;const d=e[1]-dayNum();return d<=0||(d<=Math.ceil((EXINT[e[0]]||1)*.25)&&Math.random()<.3);};
 const exCount=()=>EX?EX.filter(exReady).length:0;
 /* fallar un recorrido refuerza lo que te ha engañado: el giro o el tramo que no vale vuelve pronto a repasarse */
 function softLapse(k){const c=ST.cards[k];if(!c||c[3]===0)return false;const t=dayNum();c[8]=Math.max(1,stepOf(c)-1);c[1]=1;c[0]=Math.min(c[0],t+1);touch(k);return true;}
@@ -3308,7 +3313,7 @@ function dvPath(A,B,opt={}){const goal=new Set(B),D=new Map(),P=new Map(),pq=[];
   while(pq.length&&it++<300000){const [c,u]=pop();if(c>D.get(u))continue;if(goal.has(u)&&c>150){const p=[u];let x=u;while(P.has(x)){x=P.get(x);p.push(x);}return p.reverse();}
     const nb=(ADJ.get(u)||[]).map(z=>[z[0],0]);if(opt.contra)for(const z of (PRED.get(u)||[]))nb.push([z[0],1]);
     for(const [v,ct] of nb){const l=eLen(u,v);let w=l;const sid=ESID.get(u+","+v);const nm=ENM.get(u+","+v)||"";
-      if(sid==null||sid<0)w*=nm?3:1.2;if(opt.pen&&opt.pen.has(u+","+v))w*=opt.pen.get(u+","+v);if(ct)w*=opt.contra;
+      if(sid==null||sid<0)w*=nm?3:1.2;else if(opt.known&&!opt.known.has(sid))w*=5;if(opt.pen&&opt.pen.has(u+","+v))w*=opt.pen.get(u+","+v);if(ct)w*=opt.contra;
       const nc=c+w;if(nc<(D.has(v)?D.get(v):1e18)){D.set(v,nc);P.set(v,u);push(nc,v);}}}return null;}
 function dvIds(p){const ids=[];let run=[];for(let i=1;i<p.length;i++){const sid=ESID.get(p[i-1]+","+p[i]);if(sid==null||sid<0)continue;const l=eLen(p[i-1],p[i]);
     if(ids.length&&ids[ids.length-1][0]===sid)ids[ids.length-1][1]+=l;else ids.push([sid,l]);}
@@ -3320,18 +3325,21 @@ function dvFix(ids){const o=ids.slice();if(DV.A.t==="h"&&o[0]!==DV.A.sids[0])o.u
 async function dvCheck(ids){const q=dvQ();const its=exItems(q,ids);await ensureTiles(itemsBox(its));const R=await checkRoute(its,false);const bad=R.steps.find(x=>!x.ok);return bad?bad.why||"mal":"ok";}
 async function dvBuild(){const A=DV.A,B=DV.B;const bx=[Math.min(A.xy[0],B.xy[0])-600,Math.min(A.xy[1],B.xy[1])-600,Math.max(A.xy[0],B.xy[0])+600,Math.max(A.xy[1],B.xy[1])+600];await ensureTiles(bx);
   const NA=dvNodes(A,A.t==="h"?150:80),NB=dvNodes(B,B.t==="h"?150:80);if(!NA.length||!NB.length)return "Sin nodos cerca de los puntos";
-  const p0=dvPath(NA,NB);if(!p0)return "No hay ruta";const o0=dvFix(dvIds(p0));if(await dvCheck(o0)!=="ok")return "La ruta más corta no pasa el comprobador";
+  const KN=DV.known?{known:DV.known}:{};const p0=dvPath(NA,NB,KN);if(!p0)return "No hay ruta";const o0=dvFix(dvIds(p0));if(await dvCheck(o0)!=="ok")return "La ruta más corta no pasa el comprobador";
   const opts=[{ids:o0,p:p0,l:dvLen(p0),w:"ok"}];const key=o=>o.join(",");const seen=new Set([key(o0)]);
   /* válidas con rodeo: penalizar la ruta anterior */
   for(let k=0;k<4&&opts.filter(o=>o.w==="ok").length<3;k++){const pen=new Map();for(const o of opts)for(let i=1;i<o.p.length;i++){pen.set(o.p[i-1]+","+o.p[i],2.5+k);pen.set(o.p[i]+","+o.p[i-1],2.5+k);}
-    const p=dvPath(NA,NB,{pen});if(!p)break;const ids=dvFix(dvIds(p)),l=dvLen(p);if(seen.has(key(ids))||l>opts[0].l*1.8)continue;seen.add(key(ids));if(await dvCheck(ids)==="ok")opts.push({ids,p,l,w:"ok"});}
+    const p=dvPath(NA,NB,{...KN,pen});if(!p)break;const ids=dvFix(dvIds(p)),l=dvLen(p);if(seen.has(key(ids))||l>opts[0].l*1.8)continue;seen.add(key(ids));if(await dvCheck(ids)==="ok")opts.push({ids,p,l,w:"ok"});}
   /* incorrectas: en contra de dirección y sin continuidad */
-  const bad=[];for(const f of [0.3,0.5]){const p=dvPath(NA,NB,{contra:f});if(!p)continue;const ids=dvFix(dvIds(p));if(seen.has(key(ids)))continue;seen.add(key(ids));const w=await dvCheck(ids);if(w!=="ok")bad.push({ids,p,l:dvLen(p),w:w==="giro"?"giro":"sentido"});}
+  const bad=[];for(const f of [0.3,0.5]){const p=dvPath(NA,NB,{...KN,contra:f});if(!p)continue;const ids=dvFix(dvIds(p));if(seen.has(key(ids)))continue;seen.add(key(ids));const w=await dvCheck(ids);if(w!=="ok")bad.push({ids,p,l:dvLen(p),w:w==="giro"?"giro":"sentido"});}
   for(const o of opts.slice()){if(o.ids.length<4)continue;for(let t=0;t<4;t++){const i=1+Math.floor(Math.random()*(o.ids.length-2));const ids=o.ids.slice(0,i).concat(o.ids.slice(i+1));if(seen.has(key(ids)))continue;const w=await dvCheck(ids);if(w!=="ok"){seen.add(key(ids));bad.push({ids,p:o.p,l:null,w:"cont",skip:o.ids[i]});break;}}if(bad.length>=3)break;}
   DV.pool={ok:opts,bad};return dvCompose();}
 function dvCompose(){const {ok,bad}=DV.pool,sh=a=>a.sort(()=>Math.random()-.5);let O=[];
   if(DV.k==="dist"){const c=ok[0],alt=ok.slice(1);O=[c].concat(sh(alt.concat(bad).slice()).slice(0,2));if(O.length<3)return "Faltan opciones (prueba otros puntos)";O.forEach((o,i)=>o.w=i===0?"ok":o.w==="ok"?"largo":o.w);}
   else{const c=ok.length>1&&Math.random()<.6?dvRand(ok.slice(1)):ok[0];if(bad.length<2)return "Faltan incorrectas (prueba otros puntos)";O=[c].concat(sh(bad.slice()).slice(0,2));}
+  {const J=(a,b)=>{const A=new Set(a),B=new Set(b);let n=0;for(const x of A)if(B.has(x))n++;return n/(new Set([...a,...b]).size||1);};
+   for(let i=0;i<O.length;i++)for(let j=i+1;j<O.length;j++)if(J(O[i].ids,O[j].ids)>0.85&&O[i].w!=="cont"&&O[j].w!=="cont")return "Opciones demasiado parecidas";}
+  if(DV.known){const unk=o=>o.ids.filter(id=>!DV.known.has(id)).length;const c=O.find(o=>o.w==="ok");if(unk(c)>0)return "La buena usa calles no vistas";if(O.some(o=>unk(o)>1))return "Opciones con calles no vistas";}
   O=sh(O.map(o=>({...o})));DV.opts=O;DV.c=O.findIndex(o=>o.w==="ok");return null;}
 function dvDraw(c){if(!DV||!DV.opts)return;const M=mapE;DV.opts.forEach((o,i)=>{const P=o.p.map(q=>NODE.get(q)).filter(Boolean).map(p=>M.toScreen(p[0],p[1]));if(P.length<2)return;
     c.save();c.lineCap="round";c.lineJoin="round";c.strokeStyle=DVCOL[i];c.globalAlpha=DV.sel==null||DV.sel===i?.9:.15;c.lineWidth=DV.sel===i?7:5;c.setLineDash(i===0?[]:i===1?[12,6]:[3,6]);
@@ -3363,6 +3371,23 @@ async function dvNew(msg){if(!DV)return;DV.opts=null;DV.pool=null;DV.sel=null;aw
     dvUI("Calculando…");const m=[Math.min(DV.A.xy[0],DV.B.xy[0]),Math.min(DV.A.xy[1],DV.B.xy[1]),Math.max(DV.A.xy[0],DV.B.xy[0]),Math.max(DV.A.xy[1],DV.B.xy[1])];mapE.fit([m[0]-150,m[1]-150,m[2]+150,m[3]+150],60);
     const r=await dvBuild();if(!r){mapE.draw();dvUI(msg);return;}why=r;DV.pool=null;DV.opts=null;}
   mapE.draw();dvUI("No he encontrado una buena pregunta ("+why+"). Pulsa «Otros puntos».");}
+/* ---- recorridos tipo examen generados en el momento con lo ya visto (Hoy) ---- */
+let GENQ=[],GENBUSY=false;
+function genPools(){const ord=groupOrder(),cg=currentGroup(),curBg=cg,known=new Set(),cur={h:[],s:[]},old={h:[],s:[]};
+  for(const g of BG)for(const o of g.items){if(!introduced(o))continue;const P=g===BG[curBg]?cur:old;if(o.t==="h"||o.key[0]==="h"){const h=H.find(x=>x.n===o.n);if(h&&h.st>=0)P.h.push(h);}else{known.add(o.i);P.s.push(o);}}
+  return {known,cur,old};}
+function genEnd(P,known){const r=Math.random();
+  if(r<.45&&P.h.length){const h=dvRand(P.h);if(known.has(h.st))return {t:"h",n:h.n,xy:[h.x,h.y],sids:[h.st]};}
+  if(r<.8){for(let k=0;k<40;k++){const c=dvRand(CN);if(String(c.a)[0]!=="s")continue;const A=+String(c.a).slice(1);if(!known.has(A)||!known.has(c.b)||A===c.b)continue;
+      if(!P.s.some(o=>o.i===A||o.i===c.b))continue;return {t:"c",n:byKey["s"+A].n+" con "+byKey["s"+c.b].n,xy:[c.x,c.y],sids:[A,c.b],a2:[A,c.b]};}}
+  const o=dvRand(P.s);return o&&o.c?{t:"s",n:o.n,xy:o.c,sids:[o.i]}:null;}
+async function genOne(){if(GENBUSY||DV||GENQ.length>=3)return;GENBUSY=true;try{await loadCN();const {known,cur,old}=genPools();if(known.size<6)return;
+  for(let t=0;t<6;t++){const useCur=Math.random()<.3&&cur.s.length>=2;const PA=useCur?cur:(old.s.length?old:cur),PB=Math.random()<.5?PA:(old.s.length?old:cur);
+    const A=genEnd(PA,known);if(!A)continue;let B=null;for(let u=0;u<60;u++){const b=genEnd(PB,known);if(!b)continue;const d=Math.hypot(A.xy[0]-b.xy[0],A.xy[1]-b.xy[1]);if(d>=400&&d<=2200&&b.n!==A.n){B=b;break;}}if(!B)continue;
+    DV={k:Math.random()<.25?"dist":"ok",A,B,known,gen:true};let err;try{err=await dvBuild();}catch(e){err="x";}
+    if(!err&&DV.opts){const q=dvQ();q.o=DV.opts.map(o=>o.ids);q.w=DV.opts.map(o=>o.w);q.l=DV.opts.map(o=>o.w==="ok"||o.w==="largo"?o.l:null);q.c=DV.c;if(DV.k==="dist")q.k="dist";q.axy=A.xy.map(Math.round);q.bxy=B.xy.map(Math.round);q.gen=1;DV=null;GENQ.push(q);break;}
+    DV=null;await new Promise(r=>setTimeout(r,30));}}finally{DV=null;GENBUSY=false;}}
+function genKick(){if(!session||session.practice||session.review)return;setTimeout(()=>genOne(),400);}
 function devStart(){if(!isDev())return;show("map");DV={k:"dist",ta:null,tb:null,saved:0};dvNew();}
 function trList(){const d=new Set(REP.del);const L=[];for(const r of REP.list)if(r.tr&&!d.has(r.id))for(const t of r.tr)L.push(t);return L;}
 const trNear=(P,q)=>P&&q&&Math.hypot(P[0]-q[0],P[1]-q[1])<4;
