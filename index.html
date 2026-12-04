@@ -1203,7 +1203,7 @@ class MapView{
     const forced=new Set();
     if(this.showAdm){if(k<ADMK){for(const o of ADMD){const p=this.toScreen(o.c[0],o.c[1]);text(o.n.replace(/^\d+ /,"").toUpperCase(),p[0],p[1],0,{size:k<0.025?13:15,bold:true,color:COL.ink,force:k>=0.03});}}
       else if(k<1.6){for(const o of ADMB){const p=this.toScreen(o.c[0],o.c[1]);if(p[0]<-60||p[1]<-20||p[0]>this.W+60||p[1]>this.H+20)continue;text(o.n,p[0],p[1],0,{size:k<0.1?12:14,bold:true,color:COL.ink,force:k<0.1?false:true});}}}
-    if(this.extraDraw)this.extraDraw(c,k);if(typeof mapE!=="undefined"&&this===mapE&&this.showPrio)prioDraw(this,c,k);if(typeof mapE!=="undefined"&&this===mapE&&DV)dvDraw(c);if(typeof mapE!=="undefined"&&this===mapE&&CX&&CX.tr)trDraw(c);
+    if(this.extraDraw)this.extraDraw(c,k);if(this.focus&&!this.focusAll&&this.showLanes)tapDots(this,c);if(typeof mapE!=="undefined"&&this===mapE&&this.showPrio)prioDraw(this,c,k);if(typeof mapE!=="undefined"&&this===mapE&&DV)dvDraw(c);if(typeof mapE!=="undefined"&&this===mapE&&CX&&CX.tr)trDraw(c);
     if(this.chk){const R=this.chk;c.lineCap="round";c.lineJoin="round";
       const pl=(pts,col,w,dash,al)=>{c.beginPath();pts.forEach((p,i)=>{const s=this.toScreen(p[0],p[1]);i?c.lineTo(s[0],s[1]):c.moveTo(s[0],s[1]);});c.setLineDash(dash||[]);c.globalAlpha=al;c.lineWidth=w;c.strokeStyle=col;c.stroke();c.setLineDash([]);c.globalAlpha=1;};
       const W=Math.max(7,Math.min(16,6+k*4));
@@ -1256,7 +1256,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.2.53";
+const APPVER="0.2.54";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -3425,24 +3425,47 @@ function cxSave(){if(!CX||!CX.ch.length)return;
   CXI=null;CXLc=null;try{cxRefresh();}catch(_){}
   const n=CX.ch.length;mapE.onTap=CX.tap0;CX=null;$("cxbar").style.display="none";mapE.draw();
   const box=$("info");box.style.display="block";box.innerHTML="Cambios guardados<small>"+n+(n===1?" giro cambiado":" giros cambiados")+". Ya se usan en el mapa, el comprobador y Hoy. Los tienes en Ajustes → Errores reportados.</small>";}
+let NAPP=null,NAPPn=-1;
+function nodeApps(n){if(NAPPn!==APP.size){NAPP=new Map();for(const k of APP.keys()){const v=+k.split(",")[1];let L=NAPP.get(v);if(!L){L=[];NAPP.set(v,L);}L.push(k);}NAPPn=APP.size;}return NAPP.get(n)||[];}
+/* puntos de los cruces cercanos que se pueden tocar */
+function tapDots(M,c){const F=NODE.get(M.focus.n);if(!F)return;const R=260/M.k;c.save();
+  for(const n of gridNodes(F[0]-R,F[1]-R,F[0]+R,F[1]+R)){if(n===M.focus.n)continue;const p=NODE.get(n);if(!p||Math.hypot(p[0]-F[0],p[1]-F[1])>R)continue;
+    const ks=nodeApps(n);if(!ks.length||!ks.some(k=>{const a=getApp(k);return a&&relApp(a);}))continue;
+    const q=M.toScreen(p[0],p[1]);c.beginPath();c.arc(q[0],q[1],5.5,0,7);c.fillStyle="rgba(255,255,255,.9)";c.fill();c.lineWidth=2;c.strokeStyle="#3b82f6";c.stroke();}
+  c.restore();}
+function nearApp(x,y,M){const R=30/M.k;let bn=null,bd=1e9;const cur=M.focus?M.focus.n:null;
+  for(const n of gridNodes(x-R,y-R,x+R,y+R)){const p=NODE.get(n);if(!p)continue;const d=Math.hypot(p[0]-x,p[1]-y);if(d>R)continue;
+    const ks=nodeApps(n);if(!ks.length)continue;if(!ks.some(k=>{const a=getApp(k);return a&&relApp(a);}))continue;
+    const dd=n===cur?d*1.35:d;   /* entre el seleccionado y otro, gana el otro */
+    if(dd<bd){bd=dd;bn=n;}}
+  if(bn==null)return null;const N=NODE.get(bn),vx=x-N[0],vy=y-N[1],vl=Math.hypot(vx,vy);
+  const apps=nodeApps(bn).map(getApp).filter(a=>a&&relApp(a));
+  if(cur===bn&&M.focus&&vl<6/M.k)return M.focus;
+  let ba=null,bs=-9;for(const a of apps){const U=NODE.get(a.u);if(!U)continue;const ux=U[0]-N[0],uy=U[1]-N[1],ul=Math.hypot(ux,uy)||1;
+    const sc=vl<6/M.k?a.ex.length/50:(vx*ux+vy*uy)/(vl*ul);if(sc>bs){bs=sc;ba=a;}}
+  return ba;}
 function laneTap(x,y,M,box0){M=M||mapE;if(!M.showLanes||M.k<0.45||!M.laneTiles)return false;
   const tol=24/M.k;let best=null,bd=tol;
   for(const w of (M.visW||[])){const L=w[2];for(let q=1;q<L.length;q++){const a=NODE.get(L[q-1]),b=NODE.get(L[q]);if(!a||!b)continue;
       const dx=b[0]-a[0],dy=b[1]-a[1],l=dx*dx+dy*dy;if(!l)continue;let t=((x-a[0])*dx+(y-a[1])*dy)/l;t=t<0?0:t>1?1:t;const ex=a[0]+t*dx-x,ey=a[1]+t*dy-y,dd=Math.hypot(ex,ey);
       if(dd<bd){bd=dd;const side=(dx*(y-a[1])-dy*(x-a[0]));best={w,q,fwd:w[0]===1?true:side<0};}}}
-  if(!best)return false;
+  /* 1) el cruce más cercano al dedo (unos 30 px); el sentido, por el brazo de la calle que se toca */
+  let app=null;{const near=nearApp(x,y,M);if(near)app=near;}
+  if(!app){if(!best)return false;
   const L=best.w[2];let path=best.fwd?L.slice(best.q-1):L.slice(0,best.q+1).reverse();
-  let app=null;for(let q=1;q<path.length&&!app;q++)app=getApp(path[q-1]+","+path[q]);
+  for(let q=1;q<path.length&&!app;q++)app=getApp(path[q-1]+","+path[q]);}
   /* cruces solo con calles fuera del temario (o sin nombre): no se muestran; se salta al siguiente cruce con una calle del temario */
   if(app&&!relApp(app)){const rr=streetRun(app);let nx=null;for(let j=1;j<rr.length&&!nx;j++)if(relApp(rr[j].app))nx=rr[j].app;if(nx)app=nx;}
   if(!app){M.focus=null;M.focusRun=null;M.draw();return false;}
   /* segundo toque sobre el MISMO cruce: todos los giros de la calle; tocar otro cruce enseña solo ese */
+  if(!M.focus&&M._lastOff===app.n&&Date.now()-(M._tapT||0)<450){M.focus=app;M._tapT=Date.now()-100;}   /* doble toque sobre un cruce ya seleccionado */
+  M._lastOff=null;
   const sameSt=M.focus&&(M.focus===app||app.n===M.focus.n);
   /* segundo toque en el mismo cruce o en la misma calle: todos los giros de la calle (los dos sentidos); tercero: cerrar */
   /* doble toque (dos toques rápidos) en el mismo cruce: toda la calle; un toque normal en el mismo cruce no cambia nada (y quita la vista de toda la calle) */
   const now=Date.now(),dbl=sameSt&&now-(M._tapT||0)<450;M._tapT=now;
-  if(sameSt&&M.focusAll){M.focusAll=null;M.draw();return true;}
-  if(sameSt&&!dbl&&!CX){return true;}
+  if(sameSt&&M.focusAll&&!CX){M.focus=null;M.focusRun=null;M.focusAll=null;M.draw();(box0||$("info")).style.display="none";return true;}
+  if(sameSt&&!dbl&&!CX){M.focus=null;M.focusRun=null;M._tapT=now;M._lastOff=app.n;M.draw();(box0||$("info")).style.display="none";return true;}
   if(sameSt&&!M.focusAll&&!CX){M._tapT=0;const f=M.focus,sid=ESID.get(f.u+","+f.n);const L=[];
     for(const k of APP.keys()){const s=ESID.get(k);if(sid>=0?s!==sid:(getApp(k)||{}).name!==f.name)continue;const a=getApp(k);if(a&&(a===f||relApp(a)))L.push(a);}
     M.focusAll=L;M.focusSid=sid;M.draw();const bx=box0||$("info");bx.style.display="block";
