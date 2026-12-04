@@ -310,6 +310,7 @@ textarea{width:100%;min-height:90px;font:12px/1.3 ui-monospace,Menlo,monospace;b
 .tm-k{display:inline-block;width:10px;height:10px;border-radius:2px;vertical-align:middle}
 .h{}.tm-bars i.h,.tm-k.h{background:var(--accent)}.tm-bars i.p,.tm-k.p{background:var(--go)}.tm-bars i.m,.tm-k.m{background:var(--emt)}
 .tm-tab{width:100%;border-collapse:collapse;font-size:14px}.tm-tab th,.tm-tab td{padding:6px 4px;text-align:right;border-bottom:1px solid rgba(127,127,127,.2)}.tm-tab th:first-child,.tm-tab td:first-child{text-align:left}
+.exd-bad{color:var(--no);text-decoration:line-through;text-decoration-thickness:2px}.exd-ok{background:color-mix(in srgb,var(--go) 30%,transparent);color:inherit;border-radius:3px;padding:0 2px}.exd-why{margin:6px 0 2px;font-weight:600}
 </style>
 </head>
 <body>
@@ -1234,7 +1235,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.2.44";
+const APPVER="0.2.45";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -2359,9 +2360,25 @@ function exReady(q){if(q._r!=null&&q._rd===ST.meta.dNew+"|"+dayNum())return q._r
   if(unk>1)ok=false;
   q._rd=ST.meta.dNew+"|"+dayNum();return q._r=ok;}
 function exPick(){if(!EX||!EX.length)return null;const h=lsGet("exh")||{},t=dayNum(),cg=currentGroup(),g=BG[cg>=0?cg:0],cur=new Set((g?g.items:[]).map(o=>o.i));
-  const L=[];EX.forEach((q,i)=>{if(h[i]!=null&&t-h[i]<21)return;if(session&&session.exSeen&&session.exSeen.has(i))return;if(!exReady(q))return;
-    const near=q.o[q.c].filter(id=>cur.has(id)).length;L.push([near+Math.random()*2,i]);});
+  const L=[];EX.forEach((q,i)=>{if(session&&session.exSeen&&session.exSeen.has(i))return;const due=exDue(q);if(!due&&h[i]!=null&&t-h[i]<21)return;if(!due&&!exReady(q))return;
+    const near=q.o[q.c].filter(id=>cur.has(id)).length;L.push([(due?1000:0)+near+Math.random()*2,i]);});
   if(!L.length)return null;L.sort((a,b)=>b[0]-a[0]);const i=L[0][1];(session.exSeen=session.exSeen||new Set()).add(i);return i;}
+/* diferencias entre opciones: tachar lo que sobra y resaltar lo que faltaba, y explicar la trampa */
+const exNames=(q,o)=>(q.at!=="h"?[]:[q.a]).concat(o.map(id=>byKey["s"+id].n)).concat(q.bt!=="h"?[]:[q.b]);
+function exDiff(q,k,pn){const C=exNames(q,q.o[q.c]),CS=new Set(C),K=exNames(q,q.o[k]),KS=new Set(K);
+  pn.querySelectorAll(".exo").forEach((b,j)=>{const N=exNames(q,q.o[j]),sp=b.querySelector(".ext");if(!sp)return;
+    sp.innerHTML=N.map(n=>j!==q.c&&!CS.has(n)?'<s class="exd-bad">'+esc(n)+'</s>':j===q.c&&k!==q.c&&!KS.has(n)?'<mark class="exd-ok">'+esc(n)+'</mark>':esc(n)).join(" – ")+".";});
+  if(k===q.c)return;const extra=K.filter(n=>!CS.has(n)),miss=C.filter(n=>!KS.has(n));const ls=a=>a.length<=2?a.join(" y "):a.slice(0,2).join(", ")+" y "+(a.length-2)+" más";
+  let t="";const w=q.w[k];
+  if(extra.length&&miss.length)t="Va por "+ls(extra)+" en lugar de por "+ls(miss)+".";else if(miss.length)t="Se salta "+ls(miss)+".";else if(extra.length)t="Añade "+ls(extra)+", que sobra.";else t="Mismas calles en otro orden.";
+  t+=w==="largo"?" Es válida, pero más larga.":w==="sentido"?" Además entra en dirección prohibida.":w==="giro"?" Además hace un giro prohibido.":w==="cont"?" Además hay calles que no se cruzan.":"";
+  const d=document.createElement("div");d.className="note exd-why";d.textContent="La trampa: "+t;pn.appendChild(d);}
+/* recorridos fallados: vuelven a los 1, 3, 7, 21 y 60 días */
+const EXINT=[1,3,7,21,60];const exSig=q=>q.a+">"+q.b+">"+q.o[q.c].join(",");
+function exSR(q,ok){const m=ST.meta,R=m.exr||(m.exr={}),sg=exSig(q),t=dayNum(),e=R[sg];
+  if(!ok)R[sg]=[0,t+EXINT[0]];else if(e){if(e[1]>t){}else if(e[0]+1>=EXINT.length)delete R[sg];else R[sg]=[e[0]+1,t+EXINT[e[0]+1]];}
+  touchMeta();}
+const exDue=q=>{const e=ST.meta.exr&&ST.meta.exr[exSig(q)];return e&&e[1]<=dayNum();};
 const exCount=()=>EX?EX.filter(exReady).length:0;
 /* fallar un recorrido refuerza lo que te ha engañado: el giro o el tramo que no vale vuelve pronto a repasarse */
 function softLapse(k){const c=ST.cards[k];if(!c||c[3]===0)return false;const t=dayNum();c[8]=Math.max(1,stepOf(c)-1);c[1]=1;c[0]=Math.min(c[0],t+1);touch(k);return true;}
@@ -2396,6 +2413,7 @@ function renderExam(key){
     {const h=lsGet("exh")||{};h[i]=dayNum();lsSet("exh",h);}
     if(!ok&&!session.practice)exLapse(q,k);
     pn.querySelectorAll(".exo").forEach((b2,j)=>{b2.disabled=true;b2.classList.add(j===q.c?"ok":j===k?"bad":"dim","cmp");b2.onclick=null;b2.insertAdjacentHTML("beforeend",'<span class="exw">'+esc(EXWHY[q.w[j]]+(q.w[j]!=="ok"&&q.w[j]!=="largo"?"":q.l[j]?" · "+(q.l[j]/1000).toFixed(1).replace(".",",")+" km":""))+'</span>');});
+    exDiff(q,k,pn);exSR(q,ok);
     hideMap(false);$("v-study").classList.remove("exq");$("v-study").classList.add("exdone");
     const res=document.createElement("div");res.innerHTML='<div class="fb '+(ok?"ok":"bad")+'">'+(ok?"✓ Correcto":"✗ La buena era la "+"ABC"[q.c])+(session.hint&&ok?" (con pista: cuenta como casi)":"")+'</div><div class="seg2 exv">'+q.o.map((_,j)=>'<button data-j="'+j+'">Ver '+"ABC"[j]+'</button>').join("")+'</div><div class="exsteps note">Calculando el recorrido…</div>';
     pn.appendChild(res);
