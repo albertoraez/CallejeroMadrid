@@ -1256,7 +1256,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.2.55";
+const APPVER="0.2.56";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -2314,7 +2314,7 @@ function groupRoute(keys,minIn,long){
     const path=[byKey[st]],cs=[];let cur=st;const H=hops[0]+Math.floor(Math.random()*(hops[1]-hops[0]+1));
     for(let d=0;d<H;d++){const pv=cs[cs.length-1];
       /* seguir en el sentido en que saliste: el siguiente giro va en esa dirección y más adelante por esa vía */
-      const L=(G.get(cur)||[]).filter(c=>!isPlz(cnB(c))&&!path.some(o=>o.n===cnB(c).n)&&(!pv||(pv.e!=null&&c.h!=null&&n8(c.h,pv.e)&&((c.x-pv.x)*Math.sin(pv.e*Math.PI/4)+(c.y-pv.y)*Math.cos(pv.e*Math.PI/4))>5)));if(!L.length)break;
+      const L=(G.get(cur)||[]).filter(c=>!isPlz(cnB(c))&&!path.some(o=>o.n===cnB(c).n)&&(!pv||((pv.tb||0)===(c.ta||0))&&(pv.e!=null&&c.h!=null&&n8(c.h,pv.e)&&((c.x-pv.x)*Math.sin(pv.e*Math.PI/4)+(c.y-pv.y)*Math.cos(pv.e*Math.PI/4))>5)));if(!L.length)break;
       const pref=L.filter(c=>keys.has(cnB(c).key)),src=pref.length&&Math.random()<.7?pref:L,c=src[Math.floor(Math.random()*src.length)];
       cs.push(c);path.push(cnB(c));cur=cnB(c).key;}
     if(path.length<(long?5:3))continue;
