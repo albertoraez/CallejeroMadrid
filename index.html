@@ -1235,7 +1235,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.2.45";
+const APPVER="0.2.46";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -1759,7 +1759,9 @@ function grade(key,res,lr){
   const sched=st=>{const base=LAD[Math.min(st,LAD.length-1)]||1,iv=base<=3?base:Math.round(base*(0.9+Math.random()*0.2));c[1]=iv;c[0]=t+iv;};
   if(c[3]===0){ // primera vez
     const l=lr||{key,at:0,step:0};
-    if(res===2){c[3]=1;c[8]=1;c[9]=t;if(wrote)c[10]=1;sched(1);}
+    /* lo nuevo: primer acierto a unas 6 tarjetas; hay que volver a acertarla 15-20 tarjetas después para darla por aprendida */
+    if(res===2&&!l.step&&!s.review){l.step=1;l.f=0;l.at=s.n+15+Math.floor(Math.random()*6);s.learn.push(l);}
+    else if(res===2){c[3]=1;c[8]=1;c[9]=t;if(wrote)c[10]=1;sched(1);}
     else{l.step=0;l.f=(l.f||0)+1;l.at=s.n+(res===1?6:5);if(l.f<3)s.learn.push(l);} /* tras 3 fallos seguidos, mejor otro día */
   }else if(lr&&lr.re){ // reaprendizaje dentro de la sesión: hasta acertarla una vez
     if(res!==2){lr.f=(lr.f||0)+1;lr.at=s.n+6;if(lr.f<3)s.learn.push(lr);}
@@ -1803,7 +1805,7 @@ function renderIntro(o){
   mapS.showNames=true;
   for(const t of cardTypes(o)){if(!ST.cards[o.key+t]){ST.cards[o.key+t]=[dayNum(),0,230,0,0,nowMin()];}}
   touch(o.key+"n");ST.meta.dNew++;touchMeta();
-  const s=session,ts=cardTypes(o);ts.forEach((t,i)=>s.learn.push({key:o.key+t,at:s.n+2+i*3,step:0}));
+  const s=session,ts=cardTypes(o);ts.forEach((t,i)=>s.learn.push({key:o.key+t,at:s.n+6+i*3,step:0}));
   $("st-tag").textContent="Nueva";$("st-tag").className="tag new";if(o.bg>0)mapS.extraDraw=ringDraw(ADMB[BG[o.bg].b],COL.accent,1.6,[6,5]);
   $("prompt").innerHTML='<div class="q">'+(o.kind==="s"?"Vía":"Hito")+" · "+esc(zoneName(o))+'</div><div class="placa">'+esc(o.n)+"</div>"+(o.kind==="h"&&o.a?'<div class="extra">'+esc(o.a)+"</div>":"");
   if(o.kind==="s"){mapS.hl=[{s:o,color:COL.target}];mapS.labels=contextLabels(o,6).concat([{s:o,force:true}]);mapS.fit(o.b,spanOf(o,2.1,450));}
@@ -1950,7 +1952,7 @@ const fcStreets=ch=>ch.s.map(i=>byKey["s"+i]).filter(Boolean);
 const fcReady=ch=>!ST.cards["q"+ch.i+"q"]&&fcStreets(ch).length===ch.s.length&&fcStreets(ch).every(knows);
 function fcFit(ch,pad){const b=[1e9,1e9,-1e9,-1e9];for(const q of ch.p){b[0]=Math.min(b[0],q[0]);b[1]=Math.min(b[1],q[1]);b[2]=Math.max(b[2],q[0]);b[3]=Math.max(b[3],q[1]);}mapS.fit([b[0]-pad,b[1]-pad,b[2]+pad,b[3]+pad],320);}
 const FCCOL=["#1c7ed6","#e8590c","#ae3ec9","#2f9e44","#c2255c","#0c8599"];
-function renderFIntro(ch){const s=session,k="q"+ch.i+"q",t=dayNum();if(!ST.cards[k]){ST.cards[k]=[t,0,230,0,0,nowMin(),1,0];touch(k);}s.learn.push({key:k,at:s.n+4,step:0});
+function renderFIntro(ch){const s=session,k="q"+ch.i+"q",t=dayNum();if(!ST.cards[k]){ST.cards[k]=[t,0,230,0,0,nowMin(),1,0];touch(k);}s.learn.push({key:k,at:s.n+6,step:0});
   const L=fcStreets(ch),last=L[L.length-1];
   $("st-tag").textContent="Cadena obligada";$("st-tag").className="tag new";
   $("prompt").innerHTML='<div class="q">Si entras por <b>'+esc(L[0].n)+'</b>, acabas <span class="k">sí o sí</span> en <b>'+esc(last.n)+'</b></div><div class="extra">Son calles de sentido único sin otra salida: '+L.map((o,i)=>'<b style="color:'+FCCOL[i%FCCOL.length]+'">'+esc(o.n)+'</b>').join(" → ")+'. Hasta ahí no puedes elegir; al llegar a '+esc(last.n)+' ya sí.</div>';
@@ -2062,7 +2064,7 @@ function cnWhy(c){const A=cnA(c),B0=cnB(c),al=cnAl(c.ba),B={n:B0.n+(al.length?" 
   return c.s===0?base+": se puede.":c.s===2?base+": giro prohibido.":base+": no se puede, "+B.n+" va en sentido contrario (dirección prohibida).";}
 /* presentación de 1 a 3 conexiones de la misma vía o hito */
 function renderCIntro(items){
-  const s=session,t=dayNum();items.forEach((c,i)=>{const k="j"+c.i+"j";if(!ST.cards[k]){ST.cards[k]=[t,0,230,0,0,nowMin(),1,0];touch(k);}ST.meta.dCon=(ST.meta.dCon||0)+1;s.learn.push({key:k,at:s.n+2+i*3,step:0});});touchMeta();
+  const s=session,t=dayNum();items.forEach((c,i)=>{const k="j"+c.i+"j";if(!ST.cards[k]){ST.cards[k]=[t,0,230,0,0,nowMin(),1,0];touch(k);}ST.meta.dCon=(ST.meta.dCon||0)+1;s.learn.push({key:k,at:s.n+6+i*3,step:0});});touchMeta();
   const c0=items[0],A=cnA(c0),isH=c0.a[0]==="h",V=isH?cnV(c0):A;
   $("st-tag").textContent="Conexiones";$("st-tag").className="tag new";
   $("prompt").innerHTML='<div class="q">'+(isH?"Saliendo de":"Desde")+" "+esc(A.n)+'</div><div class="extra">'+(isH?"La primera vía del temario a la que llegas por "+esc(V.n)+" en cada sentido.":"A qué vías del temario puedes pasar (en verde) y a cuáles no (en rojo).")+'</div><div class="cn-list">'+items.map((c,i)=>'<div class="cn-it" style="--cc:#334155"><b>'+(i+1)+'</b><span>'+esc(cnWhy(c))+'</span></div>').join("")+"</div>";
