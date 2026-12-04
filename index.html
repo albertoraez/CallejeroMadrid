@@ -311,6 +311,10 @@ textarea{width:100%;min-height:90px;font:12px/1.3 ui-monospace,Menlo,monospace;b
 .h{}.tm-bars i.h,.tm-k.h{background:var(--accent)}.tm-bars i.p,.tm-k.p{background:var(--go)}.tm-bars i.m,.tm-k.m{background:var(--emt)}
 .tm-tab{width:100%;border-collapse:collapse;font-size:14px}.tm-tab th,.tm-tab td{padding:6px 4px;text-align:right;border-bottom:1px solid rgba(127,127,127,.2)}.tm-tab th:first-child,.tm-tab td:first-child{text-align:left}
 .exd-bad{color:var(--no);text-decoration:line-through;text-decoration-thickness:2px}.exd-ok{background:color-mix(in srgb,var(--go) 30%,transparent);color:inherit;border-radius:3px;padding:0 2px}.exd-why{margin:6px 0 2px;font-weight:600}
+.capas{display:flex;flex-wrap:wrap;gap:6px;width:100%;padding:6px 0 2px}.capas[hidden]{display:none}
+.set-tabs{margin:0 0 12px;flex-shrink:0;grid-template-columns:repeat(4,1fr)}.set-tabs button.on{background:var(--accent);color:#06121f}
+.pr-more>summary{cursor:pointer;font-weight:600;padding:10px 2px;list-style:none}.pr-more>summary::before{content:'▸ ';}.pr-more[open]>summary::before{content:'▾ ';}
+.tab-off{display:none!important}
 </style>
 </head>
 <body>
@@ -390,14 +394,17 @@ textarea{width:100%;min-height:90px;font:12px/1.3 ui-monospace,Menlo,monospace;b
   <section class="view" id="v-map">
     <div id="search"><input id="q" type="search" placeholder="Buscar vía o hito" autocomplete="off"><div id="results"></div></div>
     <div class="chips">
-      <button class="chip on" id="ch-names">Nombres</button>
-      <button class="chip" id="ch-hitos">Hitos</button>
-      <button class="chip" id="ch-known">Aprendidas</button>
-      <button class="chip" id="ch-sat">Satélite</button>
       <button class="chip on" id="ch-lane">Circulación</button>
-      <button class="chip" id="ch-dir">Giros prohibidos</button>
-            <button class="chip" id="ch-adm">Distritos y barrios</button>
-      <button class="chip" id="ch-prio">Modo prioritario</button>
+      <button class="chip" id="ch-sat">Satélite</button>
+      <button class="chip" id="ch-capas" aria-expanded="false">Capas ▾</button>
+      <div id="capas" class="capas" hidden>
+        <button class="chip on" id="ch-names">Nombres</button>
+        <button class="chip" id="ch-hitos">Hitos</button>
+        <button class="chip" id="ch-known">Aprendidas</button>
+        <button class="chip" id="ch-dir">Giros prohibidos</button>
+        <button class="chip" id="ch-adm">Distritos y barrios</button>
+        <button class="chip" id="ch-prio">Modo prioritario</button>
+      </div>
     </div>
     <div class="mapwrap"><canvas id="c-map"></canvas>
       <div id="info"></div>
@@ -445,6 +452,7 @@ textarea{width:100%;min-height:90px;font:12px/1.3 ui-monospace,Menlo,monospace;b
           <div class="chips" id="pr-rlen" style="padding:0"></div>
         </div>
       </div>
+      <details class="pr-more"><summary>Más opciones: forma de responder y zona</summary>
       <div class="card">
         <h2>Forma de responder</h2>
         <div class="chips" id="pr-ans" style="padding:0"></div>
@@ -456,6 +464,7 @@ textarea{width:100%;min-height:90px;font:12px/1.3 ui-monospace,Menlo,monospace;b
         <div class="row" style="gap:8px"><button class="btn small" id="pr-all">Todas</button><button class="btn small" id="pr-none">Ninguna</button><button class="btn small" id="pr-mine" style="display:none">Los que he empezado</button></div>
         <div class="chips" id="pr-zones" style="padding:0"></div>
       </div>
+      </details>
       <div class="card">
         <h2>Qué entra</h2>
         <div class="chips" style="padding:0"><button class="chip on" id="pr-seen">Solo lo que ya he visto</button><button class="chip" id="pr-fails">Solo lo que más fallo</button></div>
@@ -500,6 +509,7 @@ textarea{width:100%;min-height:90px;font:12px/1.3 ui-monospace,Menlo,monospace;b
   <section class="view" id="v-set">
     <div class="scroll">
       <header><h1>Ajustes</h1></header>
+      <div class="seg2 set-tabs" id="set-tabs"><button data-t="est">Estudio</button><button data-t="cta">Cuenta</button><button data-t="mej">Mejorar</button><button data-t="mas">Más</button></div>
       <div class="card" id="dev-card" hidden>
         <h2>Desarrollador</h2>
         <p class="note">Crear preguntas de recorridos. Se guardan en Supabase y entran en la app cuando las revise y publique una versión.</p>
@@ -1246,7 +1256,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.2.48";
+const APPVER="0.2.49";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -3485,7 +3495,12 @@ mapE.dirArrows=false;mapE.showNames=true;chip("ch-names","showNames");mapE.showL
 const mq=window.matchMedia("(prefers-color-scheme: dark)");const recolor=()=>{readColors();if(mapS.tc)mapS.tc.clear();if(mapE.tc)mapE.tc.clear();mapS.draw();mapE.draw();};
 if(mq.addEventListener)mq.addEventListener("change",recolor);new MutationObserver(recolor).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{mapS.draw();mapE.draw();});
-$("app-ver").textContent=APPVER;$("dev-open").onclick=()=>devStart();const sndT=()=>{$("snd-t").textContent=sndOn()?"Activados":"Desactivados";$("snd-t").classList.toggle("on",sndOn());};sndT();$("snd-t").onclick=()=>{ST.meta.snd=!sndOn();touchMeta();sndT();};$("rp-sim").onclick=()=>startSim(30,90);$("tm-open").onclick=()=>{tmMonth=null;tmSel=null;show("tm");};$("tm-back").onclick=()=>show("set");$("tm-prev").onclick=()=>{let [y,m]=tmMonth;m--;if(m<0){m=11;y--;}tmMonth=[y,m];renderTm();};$("tm-next").onclick=()=>{let [y,m]=tmMonth;m++;if(m>11){m=0;y++;}tmMonth=[y,m];renderTm();};loadLocal();loadCN();if(!ST.meta.dv){ST.meta.zone=-1;ST.meta.dv=1;}if(ST.meta.bq==null)ST.meta.bq=-1;refreshKnown();renderHome();renderSync();initCloud();initSupa();
+$("app-ver").textContent=APPVER;$("dev-open").onclick=()=>devStart();const sndT=()=>{$("snd-t").textContent=sndOn()?"Activados":"Desactivados";$("snd-t").classList.toggle("on",sndOn());};sndT();$("snd-t").onclick=()=>{ST.meta.snd=!sndOn();touchMeta();sndT();};$("ch-capas").onclick=()=>{const c=$("capas");c.hidden=!c.hidden;$("ch-capas").classList.toggle("on",!c.hidden);$("ch-capas").textContent=c.hidden?"Capas ▾":"Capas ▴";if(mapE.resize)setTimeout(()=>mapE.resize(),0);};
+  {const TAB={"Tiempo de estudio":"est","Sonidos":"est","Meta":"est","Tu progreso":"est","Tu cuenta":"cta","Empezar de cero":"cta","Revisar señales":"mej","Errores reportados":"mej","Desarrollador":"mej","Fuentes de datos":"mas","Criterio del examen":"mas","Acerca de":"mas"};
+   const cards=[...document.querySelectorAll("#v-set .card")];cards.forEach(c=>{const h=c.querySelector("h2");c.dataset.tab=(h&&TAB[h.textContent.trim()])||"mas";});
+   const setTab=t=>{lsSet("setTab",t);document.querySelectorAll("#set-tabs button").forEach(b=>b.classList.toggle("on",b.dataset.t===t));cards.forEach(c=>c.classList.toggle("tab-off",c.dataset.tab!==t));};
+   document.querySelectorAll("#set-tabs button").forEach(b=>b.onclick=()=>setTab(b.dataset.t));setTab(lsGet("setTab")||"est");}
+  $("rp-sim").onclick=()=>startSim(30,90);$("tm-open").onclick=()=>{tmMonth=null;tmSel=null;show("tm");};$("tm-back").onclick=()=>show("set");$("tm-prev").onclick=()=>{let [y,m]=tmMonth;m--;if(m<0){m=11;y--;}tmMonth=[y,m];renderTm();};$("tm-next").onclick=()=>{let [y,m]=tmMonth;m++;if(m>11){m=0;y++;}tmMonth=[y,m];renderTm();};loadLocal();loadCN();if(!ST.meta.dv){ST.meta.zone=-1;ST.meta.dv=1;}if(ST.meta.bq==null)ST.meta.bq=-1;refreshKnown();renderHome();renderSync();initCloud();initSupa();
 try{if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol)&&!/claude/.test(location.hostname))navigator.serviceWorker.register("sw.js").catch(()=>{});}catch(e){}
 </script>
 </body>
