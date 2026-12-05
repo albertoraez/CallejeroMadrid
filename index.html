@@ -604,9 +604,9 @@ textarea{width:100%;min-height:90px;font:12px/1.3 ui-monospace,Menlo,monospace;b
   </nav>
 </div>
 
-<script src="data/mapa.97244ac535.js"></script>
+<script src="data/mapa.885c1c4424.js"></script>
 <script src="data/areas.a275c11354.js"></script>
-<script src="data/giros.a4fa785ce2.js"></script>
+<script src="data/giros.c646c40788.js"></script>
 <script src="data/senales.2d6f4ec6de.js"></script>
 <script>
 "use strict";
@@ -617,6 +617,8 @@ const EMTL=window.__EMT;
 const SGDONE=new Set(window.__SGDONE);  /* señales que ya he revisado y aplicado */
 const RV=(window.__RV).filter(r=>!SGDONE.has(String(r.id)));
 const ADM=window.__ADM;
+/* los túneles con nombre propio («Túnel de…», «Subterráneo…») no son calles para aprender: solo salen nombrados en recorridos y giros */
+const TUNS=D.S.filter(s=>s.tun);D.S=D.S.filter(s=>!s.tun);
 const S=D.S,H=D.H,$=id=>document.getElementById(id);
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const norm=t=>t.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"");
@@ -746,7 +748,7 @@ const BG=[{name:G[0].name,items:G[0].items.slice().sort((a,b)=>(a.kind==="h")-(b
   BG.push({name:ADMB[bi].n,dist:ADMD[ADMB[bi].d]?ADMD[ADMB[bi].d].n:"",items:it,b:bi});}
  BG.forEach((g,gi)=>g.items.forEach(o=>o.bg=gi));}
 const cardTypes=o=>o.kind==="s"?["n","u"]:(o.hasSt?["n","u","c"]:["n","u"]);
-const byKey={};for(const o of S)byKey[o.key]=o;for(const o of H)byKey[o.key]=o;
+const byKey={};for(const o of S)byKey[o.key]=o;for(const o of H)byKey[o.key]=o;for(const o of TUNS){o.kind="s";o.key="s"+o.i;o.tun=true;o.R=[];o.nn=norm(o.n);byKey[o.key]=o;}
 for(const h of H)h.street=h.st>=0?byKey["s"+h.st]:null;
 /* referencia de un hito: su vía de acceso resaltada y rotulada; si no está en el listado, las vías más cercanas */
 function hitoRef(m,o,n){if(o.street){m.hl=[{s:o.street,color:COL.accent,w:2}];return[{s:o.street,force:true,near:[o.x,o.y]}];}return nearest(o,S,n||4).map(s=>({s}));}
@@ -1256,7 +1258,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.2.64";
+const APPVER="0.2.65";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -2025,7 +2027,7 @@ const cnGo=c=>c.e!=null?"ir a "+cnB(c).n+" dirección "+DIRN[c.e]+(c.k===1?" (a 
 const cnAl=(L)=>(L||[]).map(b=>byKey["s"+b]).filter(Boolean).map(s=>s.n);
 const cnLinked=a=>{const o=new Set();for(const c of CN)if(c.a===a){const B=byKey["s"+c.b];if(B)o.add(B.n);for(const n of cnAl(c.ba))o.add(n);}return o;};
 const CNOPT=["Sí, girando a la izquierda","Sí, girando a la derecha","Sí, siguiendo recto","No, está prohibido"];
-const knows=o=>{const c=o&&ST.cards[o.key+"n"];return !!(c&&c[3]>0);};
+const knows=o=>{if(o&&o.tun)return true;const c=o&&ST.cards[o.key+"n"];return !!(c&&c[3]>0);};
 const cnA=c=>byKey[c.a],cnB=c=>byKey["s"+c.b],cnV=c=>c.v!=null?byKey["s"+c.v]:null;
 /* conexiones atrasadas (de vías ya sabidas) que entran cada día además de las de los grupos nuevos */
 function connPerDay(){return Math.ceil(connsLeft()/daysLeft()*1.15);}
@@ -2400,7 +2402,7 @@ function exKnownEnd(q,e){if(q[e+"t"]==="c")return q[e+"2"].every(id=>byKey["s"+i
 function exReady(q){if(q._r!=null&&q._rd===ST.meta.dNew+"|"+dayNum())return q._r;
   /* la buena y los extremos, todo visto; en las incorrectas como mucho una vía sin ver */
   let ok=exKnownEnd(q,"a")&&exKnownEnd(q,"b"),unk=0;
-  if(ok)q.o.forEach((o,j)=>{for(const id of o){const x=byKey["s"+id];if(x&&introduced(x))continue;if(j===q.c||!x)ok=false;else unk++;}});
+  if(ok)q.o.forEach((o,j)=>{for(const id of o){const x=byKey["s"+id];if(x&&(x.tun||introduced(x)))continue;if(j===q.c||!x)ok=false;else unk++;}});
   if(unk>1)ok=false;
   q._rd=ST.meta.dNew+"|"+dayNum();return q._r=ok;}
 function exPick(){if(!EX||!EX.length)return null;const h=lsGet("exh")||{},t=dayNum(),cg=currentGroup(),g=BG[cg>=0?cg:0],cur=new Set((g?g.items:[]).map(o=>o.i));
@@ -3388,7 +3390,7 @@ async function dvNew(msg){if(!DV)return;DV.opts=null;DV.pool=null;DV.sel=null;aw
   mapE.draw();dvUI("No he encontrado una buena pregunta ("+why+"). Pulsa «Otros puntos».");}
 /* ---- recorridos tipo examen generados en el momento con lo ya visto (Hoy) ---- */
 let GENQ=[],GENBUSY=false;
-function genPools(){const ord=groupOrder(),cg=currentGroup(),curBg=cg,known=new Set(),cur={h:[],s:[]},old={h:[],s:[]};
+function genPools(){const ord=groupOrder(),cg=currentGroup(),curBg=cg,known=new Set(TUNS.map(t=>+t.i)),cur={h:[],s:[]},old={h:[],s:[]};
   for(const g of BG)for(const o of g.items){if(!introduced(o))continue;const P=g===BG[curBg]?cur:old;if(o.t==="h"||o.key[0]==="h"){const h=H.find(x=>x.n===o.n);if(h&&h.st>=0)P.h.push(h);}else{known.add(o.i);P.s.push(o);}}
   return {known,cur,old};}
 function genEnd(P,known){const r=Math.random();
