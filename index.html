@@ -1256,7 +1256,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.2.60";
+const APPVER="0.2.61";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -2101,11 +2101,15 @@ function cnWhy(c){const A=cnA(c),B0=cnB(c),al=cnAl(c.ba),B={n:B0.n+(al.length?" 
   if(c.e!=null)return c.s===0?base+": se puede.":base+(c.sc?": no se puede, "+B.n+" es de sentido único en la otra dirección (dirección prohibida).":": no se puede.");
   return c.s===0?base+": se puede.":c.s===2?base+": giro prohibido.":base+": no se puede, "+B.n+" va en sentido contrario (dirección prohibida).";}
 /* presentación de 1 a 3 conexiones de la misma vía o hito */
+/* Street View en el cruce de una tarjeta, mirando en el sentido en que llegas */
+function cnSV(c){const q=(c.q&&c.q.length?c.q[c.q.length-1]:c.f)||[c.x,c.y];let dx=c.x-q[0],dy=c.y-q[1];const l=Math.hypot(dx,dy)||1;dx/=l;dy/=l;
+  const P=[c.x-dx*Math.min(15,l),c.y-dy*Math.min(15,l)],ll=toLL(P[0],P[1]),hd=(Math.atan2(dx,dy)*180/Math.PI+360)%360;return svLink(ll[0],ll[1],hd);}
+const svBtn=c=>'<a class="rep-link sv-l" href="'+cnSV(c)+'" target="_blank" rel="noopener" onclick="event.stopPropagation()">📷 Street View</a>';
 function renderCIntro(items){
   const s=session,t=dayNum();items.forEach((c,i)=>{const k="j"+c.i+"j";if(!ST.cards[k]){ST.cards[k]=[t,0,230,0,0,nowMin(),1,0];touch(k);}ST.meta.dCon=(ST.meta.dCon||0)+1;s.learn.push({key:k,at:s.n+6+i*3,step:0});});touchMeta();
   const c0=items[0],A=cnA(c0),isH=c0.a[0]==="h",V=isH?cnV(c0):A;
   $("st-tag").textContent="Conexiones";$("st-tag").className="tag new";
-  $("prompt").innerHTML='<div class="q">'+(isH?"Saliendo de":"Desde")+" "+esc(A.n)+'</div><div class="extra">'+(isH?"La primera vía del temario a la que llegas por "+esc(V.n)+" en cada sentido.":"A qué vías del temario puedes pasar (en verde) y a cuáles no (en rojo).")+'</div><div class="cn-list">'+items.map((c,i)=>'<div class="cn-it" style="--cc:#334155"><b>'+(i+1)+'</b><span>'+esc(cnWhy(c))+'</span></div>').join("")+"</div>";
+  $("prompt").innerHTML='<div class="q">'+(isH?"Saliendo de":"Desde")+" "+esc(A.n)+'</div><div class="extra">'+(isH?"La primera vía del temario a la que llegas por "+esc(V.n)+" en cada sentido.":"A qué vías del temario puedes pasar (en verde) y a cuáles no (en rojo).")+'</div><div class="cn-list">'+items.map((c,i)=>'<div class="cn-it" style="--cc:#334155"><b>'+(i+1)+'</b><span>'+esc(cnWhy(c))+' '+svBtn(c)+'</span></div>').join("")+"</div>";
   mapS.showNames=true;const BCOL=["#1c7ed6","#ae3ec9","#0c8599","#e8590c"],bset=[...new Set(items.map(c=>c.b))];mapS.hl=[{s:V,color:COL.target,w:2.4}].concat(bset.map((b,i)=>({s:byKey["s"+b],color:BCOL[i%BCOL.length],w:2.2})));
   mapS.labels=[{s:V,force:true}].concat(items.map(c=>({s:cnB(c),force:true})));
   if(isH)mapS.pins=[{x:A.x,y:A.y,color:COL.pin,label:A.n}];
@@ -2162,7 +2166,7 @@ function renderConn(p){
     $("prompt").innerHTML='<div class="q">¿Cuál es la <span class="k">primera vía</span> del temario a la que llegas? '+lvTag+'</div><div class="extra">Sales de <b>'+esc(A.n)+"</b> por <b>"+esc(V.n)+"</b>"+where+".</div>";
     if(useWrite(key,p))writeQ(B.n,v=>{let m={r:0};for(const n of okN){const s=S.find(x=>x.n===n);const r=gradeWritten(v,s,"s");if(r.r>m.r)m=r;}return m;},r=>{reveal();grade(key,Math.min(r,session.hint?1:2),p.learn);},{ph:"Escribe el nombre de la vía"});
     else{const ds=cnNear(c.x,c.y,okN.concat([V.n]),3),sim=simTo(B.n,S,okN.concat([V.n])).filter(s=>!ds.includes(s)).slice(0,1),opts=shuffle(ds.slice(0,3-sim.length).concat(sim).map(s=>s.n).concat([B.n]));
-      options(opts,B.n,ok=>{reveal();grade(key,res(ok),p.learn);});}
+      options(opts,B.n,ok=>{reveal();grade(key,res(ok),p.learn);if(!isH){const d=document.createElement('div');d.className='note';d.innerHTML=svBtn(c)+' <span>para comprobarlo en la calle</span>';$('panel').appendChild(d);}});}
     return;}
   /* vía -> vía. Nivel 1: «¿qué flecha te lleva a B?» (una letra por cada giro posible) o «¿se puede…?» con mapa. Nivel 2: «¿se puede…?» sin mapa */
   const letters=lvl===1&&c.s===0&&c.al&&c.al.length>=3&&c.k!==4&&!/^(Autov|Autopista|Carretera)/.test(cnA(c).n)&&!/^(Autov|Autopista|Carretera)/.test(cnB(c).n)&&((((cc&&cc[3])||0)+c.i)%2===0||session.practice&&Math.random()<.5);
@@ -2175,11 +2179,11 @@ function renderConn(p){
     const drawAlts=hi=>cx=>{cnArrow(cx,apL,COL.accent||"#2563eb",4);c.al.forEach((pl,j)=>{const col=hi==null?ALC[j%ALC.length]:(j===hi?(COL.ok||"#16a34a"):"#9ca3af");cnArrow(cx,[[c.x,c.y]].concat(pl.slice(1)),col,3.4);const t=tip(pl);cnDot(cx,t[0],t[1],col,LT[j]);});};
     mapS.extraDraw=drawAlts(null);mapS.labels=[];
     {const b=[1e9,1e9,-1e9,-1e9];for(const q of apL.concat(...c.al)){b[0]=Math.min(b[0],q[0]);b[1]=Math.min(b[1],q[1]);b[2]=Math.max(b[2],q[0]);b[3]=Math.max(b[3],q[1]);}mapS.fit([b[0]-40,b[1]-40,b[2]+40,b[3]+40],170);}
-    options(c.al.map((_,j)=>LT[j]),LT[c.ac],ok=>{const fb=mapS.k,cx0=mapS.cx,cy0=mapS.cy;reveal();mapS.extraDraw=drawAlts(c.ac);mapS.k=fb;mapS.cx=cx0;mapS.cy=cy0;mapS.draw();grade(key,res(ok),p.learn);});
+    options(c.al.map((_,j)=>LT[j]),LT[c.ac],ok=>{const fb=mapS.k,cx0=mapS.cx,cy0=mapS.cy;reveal();mapS.extraDraw=drawAlts(c.ac);mapS.k=fb;mapS.cx=cx0;mapS.cy=cy0;mapS.draw();grade(key,res(ok),p.learn);if(!isH){const d=document.createElement('div');d.className='note';d.innerHTML=svBtn(c)+' <span>para comprobarlo en la calle</span>';$('panel').appendChild(d);}});
   }else{
     const verb={0:"seguir recto",1:"girar a la izquierda",2:"girar a la derecha",4:"tomar la salida"}[c.k]||KTX[c.k];
     $("prompt").innerHTML='<div class="q">'+(c.e!=null?'¿<span class="k">Se puede</span> ir a <b>'+esc(B.n)+'</b> dirección <span class="k">'+DIRN[c.e]+'</span>? ':'¿<span class="k">Se puede '+verb+'</span> hacia <b>'+esc(B.n)+'</b>? ')+lvTag+'</div><div class="extra">Vas por <b>'+esc(A.n)+"</b>"+(c.cz?" ("+c.cz+")":"")+" en sentido <b>"+DIRN[c.h]+"</b>"+(lvl===1?" (flecha azul; en ámbar, el giro por el que se pregunta)":"")+" y llegas al cruce con <b>"+esc(B.n)+"</b>.</div>";
-    options(["Sí","No"],c.s===0?"Sí":"No",ok=>{reveal();grade(key,res(ok),p.learn);});
+    options(["Sí","No"],c.s===0?"Sí":"No",ok=>{reveal();grade(key,res(ok),p.learn);if(!isH){const d=document.createElement('div');d.className='note';d.innerHTML=svBtn(c)+' <span>para comprobarlo en la calle</span>';$('panel').appendChild(d);}});
   }
 }
 
