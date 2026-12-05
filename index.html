@@ -1256,7 +1256,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.2.58";
+const APPVER="0.2.59";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -2051,9 +2051,10 @@ let CNW=null;
    hacer son casi siempre obvios. Peso: 0 = no se pregunta. */
 const cnHash=i=>((i*2654435761)>>>0)/4294967296;
 function connWeight(c){const no=c.s!==0,contra=!!c.sc||c.s===1;
-  if(c.k===1)return no?(contra?(cnHash(c.i)<.5?2:0):4):(CNW.has(c.i)?3:0);   /* izquierda: prohibida 4, permitida (contraste) 3, contra la mitad */
-  if(c.k===0)return no?(contra?(cnHash(c.i)<.4?1:0):3):0;                     /* recto prohibido */
-  return no?(contra?(cnHash(c.i)<.25?1:0):3):(CNW.has(c.i)&&cnHash(c.i)<.3?1:0);  /* derecha: solo las prohibidas por señal; alguna permitida suelta */}
+  /* lo importante: giros prohibidos hacia calles que van en tu sentido (en un día normal parecerían permitidos); los de meterse en dirección contraria, pocos */
+  if(c.k===1)return no?(contra?(cnHash(c.i)<.2?1:0):6):(CNW.has(c.i)?3:0);
+  if(c.k===0)return no?(contra?(cnHash(c.i)<.15?1:0):5):0;
+  return no?(contra?(cnHash(c.i)<.1?1:0):5):(CNW.has(c.i)&&cnHash(c.i)<.3?1:0);}
 function connWanted(c){if(!CNW||CNW.n!==CN.length){CNW=new Set();CNW.n=CN.length;const J=new Map();
     for(const d of CN){if(d.a[0]!=="s"||d.k===4)continue;const k=d.a+"|"+Math.round(d.x/25)+"|"+Math.round(d.y/25)+"|"+d.h;if(!J.has(k))J.set(k,[]);J.get(k).push(d);}
     /* «sí» de contraste: en cruces con algún giro prohibido (por señal), el giro permitido; preferentemente a la izquierda */
@@ -3332,11 +3333,21 @@ async function dvBuild(){const A=DV.A,B=DV.B;const bx=[Math.min(A.xy[0],B.xy[0])
     const p=dvPath(NA,NB,{...KN,pen});if(!p)break;const ids=dvFix(dvIds(p)),l=dvLen(p);if(seen.has(key(ids))||l>opts[0].l*1.8)continue;seen.add(key(ids));if(await dvCheck(ids)==="ok")opts.push({ids,p,l,w:"ok"});}
   /* incorrectas: en contra de dirección y sin continuidad */
   const bad=[];for(const f of [0.3,0.5]){const p=dvPath(NA,NB,{...KN,contra:f});if(!p)continue;const ids=dvFix(dvIds(p));if(seen.has(key(ids)))continue;seen.add(key(ids));const w=await dvCheck(ids);if(w!=="ok")bad.push({ids,p,l:dvLen(p),w:w==="giro"?"giro":"sentido"});}
-  for(const o of opts.slice()){if(o.ids.length<4)continue;for(let t=0;t<4;t++){const i=1+Math.floor(Math.random()*(o.ids.length-2));const ids=o.ids.slice(0,i).concat(o.ids.slice(i+1));if(seen.has(key(ids)))continue;const w=await dvCheck(ids);if(w!=="ok"){seen.add(key(ids));bad.push({ids,p:o.p,l:null,w:"cont",skip:o.ids[i]});break;}}if(bad.length>=3)break;}
+  /* giros prohibidos de verdad (por señal, hacia una calle en su sentido): la ruta parece buena y solo falla en ese giro */
+  {const bx2=[Math.min(A.xy[0],B.xy[0])-250,Math.min(A.xy[1],B.xy[1])-250,Math.max(A.xy[0],B.xy[0])+250,Math.max(A.xy[1],B.xy[1])+250];const SN=new Map(S.map(o=>[o.n,o.i]));const cands=[];
+   for(const n of gridNodes(...bx2))for(const k of nodeApps(n)){const a=getApp(k);if(!a)continue;const sa=SN.get(a.name);if(sa==null||(DV.known&&!DV.known.has(sa)))continue;
+     for(const ex of a.ex){if(ex.st!==2||ex.hid)continue;const sb=SN.get(ex.name);if(sb==null||sb===sa||(DV.known&&!DV.known.has(sb)))continue;const p1=ex.p[0]===a.n?ex.p[1]:ex.p[0];if(p1==null||!(ADJ.get(a.n)||[]).some(z=>z[0]===p1))continue;cands.push([a,ex]);}}
+   for(const [a,ex] of shuffle(cands).slice(0,6)){const p1=dvPath(NA,[a.u],KN);if(!p1)continue;const tail=ex.p.filter(q=>q!==a.n);const end=tail[tail.length-1];const p2=dvPath([end],NB,KN);if(!p2)continue;
+     const p=p1.concat([a.n],tail,p2.slice(1));const ids=dvFix(dvIds(p));if(seen.has(key(ids)))continue;const w=await dvCheck(ids);if(w==="giro"){seen.add(key(ids));bad.push({ids,p,l:dvLen(p),w:"giro"});break;}}}
+  /* sin continuidad sutil: quitar primero las calles más cortas del recorrido (las de enlace) */
+  for(const o of opts.slice()){if(o.ids.length<4)continue;const LS=new Map();for(let i=1;i<o.p.length;i++){const sid=ESID.get(o.p[i-1]+","+o.p[i]);if(sid!=null)LS.set(sid,(LS.get(sid)||0)+eLen(o.p[i-1],o.p[i]));}
+    const order=o.ids.map((id,i)=>[i,LS.get(id)||0]).filter(x=>x[0]>0&&x[0]<o.ids.length-1).sort((x,y)=>x[1]-y[1]).map(x=>x[0]);
+    for(const i of order.slice(0,4)){const ids=o.ids.slice(0,i).concat(o.ids.slice(i+1));if(seen.has(key(ids)))continue;const w=await dvCheck(ids);if(w!=="ok"){seen.add(key(ids));bad.push({ids,p:o.p,l:null,w:"cont",skip:o.ids[i]});break;}}if(bad.length>=4)break;}
   DV.pool={ok:opts,bad};return dvCompose();}
 function dvCompose(){const {ok,bad}=DV.pool,sh=a=>a.sort(()=>Math.random()-.5);let O=[];
-  if(DV.k==="dist"){const c=ok[0],alt=ok.slice(1);O=[c].concat(sh(alt.concat(bad).slice()).slice(0,2));if(O.length<3)return "Faltan opciones (prueba otros puntos)";O.forEach((o,i)=>o.w=i===0?"ok":o.w==="ok"?"largo":o.w);}
-  else{const c=ok.length>1&&Math.random()<.6?dvRand(ok.slice(1)):ok[0];if(bad.length<2)return "Faltan incorrectas (prueba otros puntos)";O=[c].concat(sh(bad.slice()).slice(0,2));}
+  const g_=bad.filter(b=>b.w==="giro"),r_=bad.filter(b=>b.w!=="giro");const badPick=n=>{const L=[];if(g_.length&&Math.random()<.7)L.push(g_[0]);for(const b of sh(r_.slice()))if(L.length<n)L.push(b);for(const b of g_)if(L.length<n&&!L.includes(b))L.push(b);return L;};
+  if(DV.k==="dist"){const c=ok[0],alt=ok.slice(1);O=[c].concat(alt.length&&Math.random()<.5?[alt[0]].concat(badPick(1)):badPick(2));if(O.length<3)O=[c].concat(sh(alt.concat(bad).slice()).slice(0,2));if(O.length<3)return "Faltan opciones (prueba otros puntos)";O.forEach((o,i)=>o.w=i===0?"ok":o.w==="ok"?"largo":o.w);}
+  else{const c=ok.length>1&&Math.random()<.6?dvRand(ok.slice(1)):ok[0];if(bad.length<2)return "Faltan incorrectas (prueba otros puntos)";O=[c].concat(badPick(2));}
   {const J=(a,b)=>{const A=new Set(a),B=new Set(b);let n=0;for(const x of A)if(B.has(x))n++;return n/(new Set([...a,...b]).size||1);};
    for(let i=0;i<O.length;i++)for(let j=i+1;j<O.length;j++)if(J(O[i].ids,O[j].ids)>0.85&&O[i].w!=="cont"&&O[j].w!=="cont")return "Opciones demasiado parecidas";}
   if(DV.known){const unk=o=>o.ids.filter(id=>!DV.known.has(id)).length;const c=O.find(o=>o.w==="ok");if(unk(c)>0)return "La buena usa calles no vistas";if(O.some(o=>unk(o)>1))return "Opciones con calles no vistas";}
