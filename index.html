@@ -312,7 +312,7 @@ textarea{width:100%;min-height:90px;font:12px/1.3 ui-monospace,Menlo,monospace;b
 .tm-tab{width:100%;border-collapse:collapse;font-size:14px}.tm-tab th,.tm-tab td{padding:6px 4px;text-align:right;border-bottom:1px solid rgba(127,127,127,.2)}.tm-tab th:first-child,.tm-tab td:first-child{text-align:left}
 .exd-bad{color:var(--no);text-decoration:line-through;text-decoration-thickness:2px}.exd-ok{background:color-mix(in srgb,var(--go) 30%,transparent);color:inherit;border-radius:3px;padding:0 2px}.exd-why{margin:6px 0 2px;font-weight:600}
 .capas{display:flex;flex-wrap:wrap;gap:6px;width:100%;padding:6px 0 2px}.capas[hidden]{display:none}
-.set-tabs{margin:0 0 12px;flex-shrink:0;grid-template-columns:repeat(4,1fr)}.set-tabs button.on{background:var(--accent);color:#06121f}
+.set-tabs{margin:0 0 12px;flex-shrink:0;grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:1fr}.set-tabs button[hidden]{display:none}#tabs button:disabled,.chip:disabled,.set-tabs button:disabled{opacity:.35;pointer-events:none}.set-tabs button.on{background:var(--accent);color:#06121f}
 .pr-more>summary{cursor:pointer;font-weight:600;padding:10px 2px;list-style:none}.pr-more>summary::before{content:'▸ ';}.pr-more[open]>summary::before{content:'▾ ';}
 .tab-off{display:none!important}
 </style>
@@ -322,7 +322,7 @@ textarea{width:100%;min-height:90px;font:12px/1.3 ui-monospace,Menlo,monospace;b
   <div class="sp-logo"><span class="sp-ring"></span><img src="icon-192.png" alt=""></div>
   <div class="sp-t">Callejero<b>Bomberos Madrid</b></div>
   <div class="sp-bar"><i></i></div>
-  <div class="sp-v" id="sp-v">v0.2.81</div>
+  <div class="sp-v" id="sp-v">v0.2.82</div>
 </div></div>
 <style>
 #splash{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:var(--bg);transition:opacity .45s cubic-bezier(.4,0,.2,1),visibility .45s}
@@ -536,7 +536,8 @@ window.addEventListener("load",hide);setTimeout(hide,4000);})();</script>
   <section class="view" id="v-set">
     <div class="scroll">
       <header><h1>Ajustes</h1></header>
-      <div class="seg2 set-tabs" id="set-tabs"><button data-t="est">Estudio</button><button data-t="cta">Cuenta</button><button data-t="mej">Mejorar</button><button data-t="mas">Más</button></div>
+      <div class="seg2 set-tabs" id="set-tabs"><button data-t="est">Estudio</button><button data-t="cta">Cuenta</button><button data-t="mej">Mejorar</button><button data-t="mas">Más</button><button data-t="usr" id="set-usr" hidden>Usuarios</button></div>
+      <div class="card" id="usr-card"><h2>Usuarios</h2><p class="note">Cuentas que han entrado en la app (última vez y primera vez).</p><div id="usr-list" class="note">Cargando…</div><button class="btn small" id="usr-reload">Actualizar</button></div>
       <div class="card" id="dev-card" hidden>
         <h2>Desarrollador</h2>
         <p class="note">Crear preguntas de recorridos. Se guardan en Supabase y entran en la app cuando las revise y publique una versión.</p>
@@ -1287,7 +1288,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.2.81";
+const APPVER="0.2.82";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -1358,6 +1359,23 @@ const gateOn=()=>!inClaude()&&!!(SUPA.url&&SUPA.key);
 /* el inicio de sesión ya no es obligatorio: la pantalla de bloqueo no se muestra nunca; se entra con Google desde Ajustes si se quiere sincronizar */
 function showGate(msg,retry){return;$("gate").hidden=false;$("gate-msg").textContent=msg||"";$("gate-retry").hidden=!retry;$("gate-in").hidden=!!retry&&!sb;}
 function hideGate(){$("gate").hidden=true;}
+/* sin sesión: solo mapa (satélite, hitos, distritos) y Comprobar */
+const authOK=()=>inClaude()||!(SUPA.url&&SUPA.key)||!!sbUser||!!lsGet("authed");
+const LOCKCH=["ch-lane","ch-names","ch-known","ch-dir","ch-prio"];
+function applyAuth(){const ok=authOK();
+  for(const b of document.querySelectorAll('#tabs button[data-v="home"],#tabs button[data-v="prac"]'))b.disabled=!ok;
+  const mj=document.querySelector('#set-tabs button[data-t="mej"]');if(mj)mj.disabled=!ok;
+  $("set-usr").hidden=!isDev();
+  for(const id of LOCKCH){const b=$(id);if(!b)continue;b.disabled=!ok;if(!ok){const pr={"ch-lane":"showLanes","ch-names":"showNames","ch-known":"showKnown","ch-dir":"showDir","ch-prio":"showPrio"}[id];if(id!=="ch-names"&&mapE[pr]){mapE[pr]=false;b.classList.remove("on");mapE.draw&&mapE.draw();}}}
+  if(!ok){const cur=document.querySelector("#tabs button.on");if(cur&&(cur.dataset.v==="home"||cur.dataset.v==="prac"))show("map");
+    const st=document.querySelector('#set-tabs button.on');if(st&&(st.dataset.t==="mej"||st.dataset.t==="usr")&&window._setTab)window._setTab("est");}
+  else if(!isDev()){const st=document.querySelector('#set-tabs button.on');if(st&&st.dataset.t==="usr"&&window._setTab)window._setTab("est");}}
+async function loadUsers(){const L=$("usr-list");if(!isDev()||!sb){L.textContent="Solo para el desarrollador.";return;}L.textContent="Cargando…";
+  try{const r=await sb.from("callejero_accesos").select("email,nombre,first_seen,last_seen,visitas").order("last_seen",{ascending:false});if(r.error)throw r.error;
+    const f=t=>new Date(t).toLocaleString("es-ES",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"});
+    L.innerHTML=r.data.length?'<table class="tm-tab"><tr><th>Nombre / correo</th><th>Última vez</th><th>Primera vez</th><th>Veces</th></tr>'+r.data.map(u=>'<tr><td>'+(u.nombre?esc(u.nombre)+'<br>':'')+'<small>'+esc(u.email)+'</small></td><td>'+f(u.last_seen)+'</td><td>'+f(u.first_seen)+'</td><td>'+u.visitas+'</td></tr>').join("")+'</table>':"Todavía no ha entrado nadie.";}
+  catch(e){L.textContent="No se pudo cargar la lista.";}}
+let pinged=false;function ping(){if(pinged||!sb||!sbUser)return;pinged=true;sb.rpc("callejero_ping").then(()=>{},()=>{pinged=false;});}
 function markAuthed(u){if(u)lsSet("authed",{id:u.id,email:u.email||""});else{try{localStorage.removeItem(LS+"authed");}catch(e){}}}
 async function initSupa(){
   renderSb();if(inClaude()||!SUPA.url||!SUPA.key)return;
@@ -1365,16 +1383,17 @@ async function initSupa(){
   try{if(!window.supabase)await loadScript("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js");
     sb=window.supabase.createClient(SUPA.url,SUPA.key);
     const r=await sb.auth.getSession();sbUser=r.data&&r.data.session?r.data.session.user:null;
-    sb.auth.onAuthStateChange((ev,sess)=>{const u=sess?sess.user:null,was=sbUser&&sbUser.id;sbUser=u;renderSb();
+    sb.auth.onAuthStateChange((ev,sess)=>{const u=sess?sess.user:null,was=sbUser&&sbUser.id;sbUser=u;renderSb();setTimeout(()=>{applyAuth();if(u)ping();else pinged=false;},0);
       if(u){markAuthed(u);hideGate();}else if(ev==="SIGNED_OUT"){markAuthed(null);showGate("");}
       if(u&&u.id!==was)setTimeout(sbSync,0);});
     renderSb();
-    if(sbUser){markAuthed(sbUser);hideGate();sbSync();}
+    if(sbUser){markAuthed(sbUser);hideGate();sbSync();ping();}
     else if(had&&!navigator.onLine){hideGate();}
     else{markAuthed(null);showGate("");}
   }catch(e){
     setSb("No se ha podido cargar el inicio de sesión. Comprueba la conexión y vuelve a abrir la app.");
     if(had)hideGate();else showGate("No hay conexión. La primera vez necesitas internet para entrar con tu cuenta.",true);}
+  applyAuth();
 }
 async function sbPush(){const w=await sb.from("callejero_progreso").upsert({user_id:sbUser.id,data:JSON.parse(exportData()),updated_at:new Date().toISOString()});if(w.error)throw w.error;}
 async function sbSync(){
@@ -3019,11 +3038,11 @@ function renderHome(){try{renderReview();}catch(e){}
 function renderSync(){$("sync").textContent=cloudMsg;}
 
 /* ---------- navigation ---------- */
-function show(v){for(const s of document.querySelectorAll(".view"))s.classList.toggle("on",s.id==="v-"+v);
+function show(v){if(!authOK()&&(v==="home"||v==="prac"))v="map";for(const s of document.querySelectorAll(".view"))s.classList.toggle("on",s.id==="v-"+v);
   $("tabs").style.display=v==="study"?"none":"";for(const b of document.querySelectorAll("#tabs button"))b.classList.toggle("on",b.dataset.v===v);
   if(v==="map"){mapE.resize();if(!mapE.inited){mapE.inited=true;mapE.fit(CITY,0);}}
   if(v==="study")mapS.resize();if(v==="chk"&&!$("chk-res").hidden)mapC.resize();
-  if(v==="home")renderHome();if(v==="prac")renderPrac();if(v==="tm")renderTm();if(v==="set"){$("dev-card").hidden=!isDev();renderTmMini();renderHome();renderSync();renderSb();renderRep();renderRevSum();}}
+  if(v==="home")renderHome();if(v==="prac")renderPrac();if(v==="tm")renderTm();if(v==="set"){applyAuth();if(isDev())loadUsers();$("dev-card").hidden=!isDev();renderTmMini();renderHome();renderSync();renderSb();renderRep();renderRevSum();}}
 for(const b of document.querySelectorAll("#tabs button"))b.onclick=()=>show(b.dataset.v);
 for(const b of document.querySelectorAll(".zoom button"))b.onclick=()=>{(b.closest("#v-study")?mapS:b.closest("#v-chk")?mapC:mapE).zoom(parseFloat(b.dataset.z));};
 $("b-study").onclick=startSession;$("b-exit").onclick=exitStudy;
@@ -3630,11 +3649,11 @@ const mq=window.matchMedia("(prefers-color-scheme: dark)");const recolor=()=>{re
 if(mq.addEventListener)mq.addEventListener("change",recolor);new MutationObserver(recolor).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{mapS.draw();mapE.draw();});
 $("app-ver").textContent=APPVER;$("dev-open").onclick=()=>devStart();const sndT=()=>{$("snd-t").textContent=sndOn()?"Activados":"Desactivados";$("snd-t").classList.toggle("on",sndOn());};sndT();$("snd-t").onclick=()=>{ST.meta.snd=!sndOn();touchMeta();sndT();};$("ch-capas").onclick=()=>{const c=$("capas");c.hidden=!c.hidden;$("ch-capas").classList.toggle("on",!c.hidden);$("ch-capas").textContent=c.hidden?"Capas ▾":"Capas ▴";if(mapE.resize)setTimeout(()=>mapE.resize(),0);};
-  {const TAB={"Tiempo de estudio":"est","Sonidos":"est","Meta":"est","Tu progreso":"est","Tu cuenta":"cta","Empezar de cero":"cta","Revisar señales":"mej","Errores reportados":"mej","Desarrollador":"mej","Fuentes de datos":"mas","Criterio del examen":"mas","Acerca de":"mas"};
+  {const TAB={"Tiempo de estudio":"est","Sonidos":"est","Meta":"est","Tu progreso":"est","Tu cuenta":"cta","Empezar de cero":"cta","Revisar señales":"mej","Errores reportados":"mej","Desarrollador":"mej","Fuentes de datos":"mas","Criterio del examen":"mas","Acerca de":"mas","Usuarios":"usr"};
    const cards=[...document.querySelectorAll("#v-set .card")];cards.forEach(c=>{const h=c.querySelector("h2");c.dataset.tab=(h&&TAB[h.textContent.trim()])||"mas";});
    const setTab=t=>{lsSet("setTab",t);document.querySelectorAll("#set-tabs button").forEach(b=>b.classList.toggle("on",b.dataset.t===t));cards.forEach(c=>c.classList.toggle("tab-off",c.dataset.tab!==t));};
-   document.querySelectorAll("#set-tabs button").forEach(b=>b.onclick=()=>setTab(b.dataset.t));setTab(lsGet("setTab")||"est");}
-  $("rp-sim").onclick=()=>startSim(30,90,true);$("tm-open").onclick=()=>{tmMonth=null;tmSel=null;show("tm");};$("tm-back").onclick=()=>show("set");$("tm-prev").onclick=()=>{let [y,m]=tmMonth;m--;if(m<0){m=11;y--;}tmMonth=[y,m];renderTm();};$("tm-next").onclick=()=>{let [y,m]=tmMonth;m++;if(m>11){m=0;y++;}tmMonth=[y,m];renderTm();};loadLocal();loadCN();if(!ST.meta.dv){ST.meta.zone=-1;ST.meta.dv=1;}if(ST.meta.bq==null)ST.meta.bq=-1;refreshKnown();renderHome();renderSync();initCloud();initSupa();
+   document.querySelectorAll("#set-tabs button").forEach(b=>b.onclick=()=>setTab(b.dataset.t));{let t0=lsGet("setTab")||"est";if((t0==="mej"&&!authOK())||(t0==="usr"&&!isDev()))t0="est";setTab(t0);}window._setTab=setTab;}
+  $("usr-reload").onclick=()=>loadUsers();$("rp-sim").onclick=()=>startSim(30,90,true);$("tm-open").onclick=()=>{tmMonth=null;tmSel=null;show("tm");};$("tm-back").onclick=()=>show("set");$("tm-prev").onclick=()=>{let [y,m]=tmMonth;m--;if(m<0){m=11;y--;}tmMonth=[y,m];renderTm();};$("tm-next").onclick=()=>{let [y,m]=tmMonth;m++;if(m>11){m=0;y++;}tmMonth=[y,m];renderTm();};loadLocal();loadCN();if(!ST.meta.dv){ST.meta.zone=-1;ST.meta.dv=1;}if(ST.meta.bq==null)ST.meta.bq=-1;refreshKnown();renderHome();renderSync();initCloud();initSupa();
 try{if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol)&&!/claude/.test(location.hostname))navigator.serviceWorker.register("sw.js").catch(()=>{});}catch(e){}
 </script>
 </body>
