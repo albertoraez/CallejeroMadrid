@@ -322,7 +322,7 @@ textarea{width:100%;min-height:90px;font:12px/1.3 ui-monospace,Menlo,monospace;b
   <div class="sp-logo"><span class="sp-ring"></span><img src="icon-192.png" alt=""></div>
   <div class="sp-t">Callejero<b>Bomberos Madrid</b></div>
   <div class="sp-bar"><i></i></div>
-  <div class="sp-v" id="sp-v">v0.2.72</div>
+  <div class="sp-v" id="sp-v">v0.2.73</div>
 </div></div>
 <style>
 #splash{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:var(--bg);transition:opacity .45s cubic-bezier(.4,0,.2,1),visibility .45s}
@@ -1285,7 +1285,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.2.72";
+const APPVER="0.2.73";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -1973,16 +1973,18 @@ function renderCard(p){
     mapS.hl=[{s:o,color:COL.target}];mapS.labels=[{s:o,force:true}];mapS.fit(o.b,spanOf(o,1.4,320));
     options(["Sentido único","Doble sentido"],right,ok=>{mapS.showDir=true;mapS.draw();$("prompt").insertAdjacentHTML("beforeend",'<div class="extra">'+esc(OWTXT[o.ow])+"</div>");grade(key,ok?2:0,p.learn);});
   }else if(type==="c"){
-    const others=[];for(const h of nearest(o,H.filter(h=>h.hasSt),30)){if(h.s!==o.s&&!others.includes(h.s))others.push(h.s);if(others.length>=6)break;}
-    const simS=simTo(o.s,S,[o.s].concat(o.street?[o.street.n]:[])).map(x=>x.n).filter(n=>!others.includes(n)).slice(0,1);
-    const opts=shuffle(simS.concat(shuffle(others).slice(0,3-simS.length)).concat([o.s]));
+    /* nombre completo de la vía (sin abreviaturas de la dirección postal), y sin opciones repetidas */
+    const hSt=h=>h.street?h.street.n:String(h.s).replace(/^Pl\.\s/,"Plaza ").replace(/^C\.\s/,"Calle ").replace(/^Av(da)?\.\s/,"Avenida ").replace(/^P\.º\s|^Pº\s/,"Paseo ").replace(/^Gta\.\s/,"Glorieta ").replace(/^Ctra\.\s/,"Carretera ");
+    const RIGHT=hSt(o),seenN=new Set([norm(RIGHT)]),others=[];for(const h of nearest(o,H.filter(h=>h.hasSt),30)){const n=hSt(h);if(!seenN.has(norm(n))){seenN.add(norm(n));others.push(n);}if(others.length>=6)break;}
+    const simS=simTo(RIGHT,S,[RIGHT,o.s]).map(x=>x.n).filter(n=>!seenN.has(norm(n))).slice(0,1);
+    const opts=shuffle(simS.concat(shuffle(others).slice(0,3-simS.length)).concat([RIGHT]));
     const cc=ST.cards[key],wr=useWrite(key,p),lvl=session.practice?(nomap?2:1):wr&&cc&&cc[3]>0&&!(p.learn&&p.learn.re)&&cc[6]===2?2:1;
     $("prompt").innerHTML='<div class="q">¿En qué <span class="k">vía</span> está este hito? <span class="lvl l'+lvl+'">'+(lvl===2?"Nivel 2 · sin mapa":"Nivel 1 · con mapa")+'</span></div><div class="placa">'+esc(o.n)+"</div>";
     mapS.pins=[{x:o.x,y:o.y,color:COL.pin}];mapS.fit([o.x,o.y,o.x,o.y],1300);
     if(lvl===2)hideMap(true);
     const reveal=()=>{hideMap(false);mapS.pins[0].label=o.n;mapS.labels=hitoRef(mapS,o,4).concat(contextLabels(o,6).filter(l=>l.s!==o.street));mapS.draw();$("prompt").insertAdjacentHTML("beforeend",'<div class="extra">'+esc(o.a)+"</div>");};
-    if(wr)writeQ(o.s,v=>gradeWritten(v,o,"hc"),r=>{reveal();grade(key,r,p.learn);},{ph:"Escribe la calle",cap:()=>session.hint?1:2,capWhy:"Has mirado el mapa (pista): cuenta como casi."});
-    else options(opts,o.s,ok=>{reveal();grade(key,ok?(session.hint?1:2):0,p.learn);});
+    if(wr)writeQ(RIGHT,v=>gradeWritten(v,o,"hc"),r=>{reveal();grade(key,r,p.learn);},{ph:"Escribe la calle",cap:()=>session.hint?1:2,capWhy:"Has mirado el mapa (pista): cuenta como casi."});
+    else options(opts,RIGHT,ok=>{reveal();grade(key,ok?(session.hint?1:2):0,p.learn);});
   }else{
     $("prompt").innerHTML='<div class="q"><span class="k">Marca en el mapa</span> dónde está</div><div class="placa">'+esc(o.n)+"</div>";
     let refL=[];
