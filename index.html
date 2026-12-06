@@ -322,7 +322,7 @@ textarea{width:100%;min-height:90px;font:12px/1.3 ui-monospace,Menlo,monospace;b
   <div class="sp-logo"><span class="sp-ring"></span><img src="icon-192.png" alt=""></div>
   <div class="sp-t">Callejero<b>Bomberos Madrid</b></div>
   <div class="sp-bar"><i></i></div>
-  <div class="sp-v" id="sp-v">v0.2.73</div>
+  <div class="sp-v" id="sp-v">v0.2.74</div>
 </div></div>
 <style>
 #splash{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:var(--bg);transition:opacity .45s cubic-bezier(.4,0,.2,1),visibility .45s}
@@ -1191,7 +1191,7 @@ class MapView{
         for(const a of s.OL){let acc=step*0.5;for(let i=2;i<a.length;i+=2){const p=this.toScreen(a[i-2],a[i-1]),q=this.toScreen(a[i],a[i+1]),dx=q[0]-p[0],dy=q[1]-p[1],L=Math.hypot(dx,dy);if(!L)continue;const ux=dx/L,uy=dy/L;
           while(acc<=L){const x=p[0]+ux*acc,y=p[1]+uy*acc;if(x>-10&&y>-10&&x<this.W+10&&y<this.H+10){c.moveTo(x-ux*sz-uy*sz,y-uy*sz+ux*sz);c.lineTo(x,y);c.lineTo(x-ux*sz+uy*sz,y-uy*sz-ux*sz);}acc+=step;}acc-=L;}}}
       c.stroke();c.lineCap="butt";}
-    if(this.showDir){
+    if(this.showDir&&(this===mapE||this.showLanes)){   /* en las preguntas, las señales solo con la circulación encendida */
       if(k>=0.45){this.rsVis=[];for(const r of RS){const p=this.toScreen(r[0],r[1]);if(p[0]<-12||p[1]<-12||p[0]>this.W+12||p[1]>this.H+12)continue;this.rsVis.push([p[0],p[1],r]);drawRestr(c,p[0],p[1],r);}}else this.rsVis=[];}
     /* señales de giro prohibido «excepto EMT», con su placa debajo */
     if(this.showDir&&this===mapE&&k>=0.3){this.emVis=[];
@@ -1285,7 +1285,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.2.73";
+const APPVER="0.2.74";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
