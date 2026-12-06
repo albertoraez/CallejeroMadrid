@@ -322,7 +322,7 @@ textarea{width:100%;min-height:90px;font:12px/1.3 ui-monospace,Menlo,monospace;b
   <div class="sp-logo"><span class="sp-ring"></span><img src="icon-192.png" alt=""></div>
   <div class="sp-t">Callejero<b>Bomberos Madrid</b></div>
   <div class="sp-bar"><i></i></div>
-  <div class="sp-v" id="sp-v">v0.2.76</div>
+  <div class="sp-v" id="sp-v">v0.2.77</div>
 </div></div>
 <style>
 #splash{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:var(--bg);transition:opacity .45s cubic-bezier(.4,0,.2,1),visibility .45s}
@@ -1285,7 +1285,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.2.76";
+const APPVER="0.2.77";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -3344,7 +3344,12 @@ function dvEnd(t){if(t==="h"){for(let k=0;k<50;k++){const h=dvRand(H);if(h.st>=0
   if(t==="c"){for(let k=0;k<80;k++){const c=dvRand(CN);const A=String(c.a)[0]==="s"?+String(c.a).slice(1):null;if(A==null||!byKey["s"+A]||!byKey["s"+c.b])continue;
       const a=byKey["s"+A],b=byKey["s"+c.b];return {t,n:a.n+" con "+b.n,xy:[c.x,c.y],sids:[A,c.b],a2:[A,c.b]};}}
   for(let k=0;k<50;k++){const o=dvRand(S);if(o.c&&o.b)return {t:"s",n:o.n,xy:o.c,sids:[o.i]};}return null;}
-function dvNodes(e,R){const out=[];for(const [k,v] of ESID){if(!e.sids.includes(v))continue;const a=+k.split(",")[0],p=NODE.get(a);if(p&&Math.hypot(p[0]-e.xy[0],p[1]-e.xy[1])<R&&ADJ.has(a))out.push(a);}return [...new Set(out)];}
+function dvNodes(e,R,end){if(e.t==="h"||e.t==="c"){/* hitos y cruces: solo el tramo más cercano, por la calzada de ese lado; se sale (o se llega) en su sentido */
+    let best=null;const x=e.xy[0],y=e.xy[1];for(const [k,v] of ESID){if(!e.sids.includes(v))continue;const [a,b]=k.split(",").map(Number),P=NODE.get(a),Q=NODE.get(b);if(!P||!Q)continue;
+      const dx=Q[0]-P[0],dy=Q[1]-P[1],L=dx*dx+dy*dy,t=L?Math.max(0,Math.min(1,((x-P[0])*dx+(y-P[1])*dy)/L)):0,d=Math.hypot(P[0]+t*dx-x,P[1]+t*dy-y);
+      if(d<R&&(!best||d<best.d-1))best={d,L:[[a,b]]};else if(best&&Math.abs(d-best.d)<=1)best.L.push([a,b]);}
+    if(best){const o=best.L.map(z=>end?z[0]:z[1]).filter(n=>ADJ.has(n)||PRED.has(n));if(o.length)return [...new Set(o)];}}
+  const out=[];for(const [k,v] of ESID){if(!e.sids.includes(v))continue;const a=+k.split(",")[0],p=NODE.get(a);if(p&&Math.hypot(p[0]-e.xy[0],p[1]-e.xy[1])<R&&ADJ.has(a))out.push(a);}return [...new Set(out)];}
 function dvPath(A,B,opt={}){const goal=new Set(B),D=new Map(),P=new Map(),pq=[];const push=(c,n)=>{pq.push([c,n]);let i=pq.length-1;while(i>0){const j=(i-1)>>1;if(pq[j][0]<=pq[i][0])break;[pq[i],pq[j]]=[pq[j],pq[i]];i=j;}};
   const pop=()=>{const t=pq[0],l=pq.pop();if(pq.length){pq[0]=l;let i=0;for(;;){const a=2*i+1,b=a+1;let m=i;if(a<pq.length&&pq[a][0]<pq[m][0])m=a;if(b<pq.length&&pq[b][0]<pq[m][0])m=b;if(m===i)break;[pq[i],pq[m]]=[pq[m],pq[i]];i=m;}}return t;};
   for(const a of A){D.set(a,0);push(0,a);}let it=0;
@@ -3362,7 +3367,7 @@ function dvFix(ids){const o=ids.slice();if(DV.A.t==="h"&&o[0]!==DV.A.sids[0])o.u
   if(DV.A.t!=="h"&&!DV.A.sids.includes(o[0]))o.unshift(DV.A.sids[0]);if(DV.B.t!=="h"&&!DV.B.sids.includes(o[o.length-1]))o.push(DV.B.sids[0]);return o;}
 async function dvCheck(ids){const q=dvQ();const its=exItems(q,ids);await ensureTiles(itemsBox(its));const R=await checkRoute(its,false);const bad=R.steps.find(x=>!x.ok);return bad?bad.why||"mal":"ok";}
 async function dvBuild(){const A=DV.A,B=DV.B;const bx=[Math.min(A.xy[0],B.xy[0])-600,Math.min(A.xy[1],B.xy[1])-600,Math.max(A.xy[0],B.xy[0])+600,Math.max(A.xy[1],B.xy[1])+600];await ensureTiles(bx);
-  const NA=dvNodes(A,A.t==="h"?150:80),NB=dvNodes(B,B.t==="h"?150:80);if(!NA.length||!NB.length)return "Sin nodos cerca de los puntos";
+  const NA=dvNodes(A,A.t==="h"?150:80),NB=dvNodes(B,B.t==="h"?150:80,1);if(!NA.length||!NB.length)return "Sin nodos cerca de los puntos";
   const KN=DV.known?{known:DV.known}:{};const p0=dvPath(NA,NB,KN);if(!p0)return "No hay ruta";const o0=dvFix(dvIds(p0));if(await dvCheck(o0)!=="ok")return "La ruta más corta no pasa el comprobador";
   const opts=[{ids:o0,p:p0,l:dvLen(p0),w:"ok"}];const key=o=>o.join(",");const seen=new Set([key(o0)]);
   /* válidas con rodeo: penalizar la ruta anterior */
