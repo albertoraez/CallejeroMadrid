@@ -322,7 +322,7 @@ textarea{width:100%;min-height:90px;font:12px/1.3 ui-monospace,Menlo,monospace;b
   <div class="sp-logo"><span class="sp-ring"></span><img src="icon-192.png" alt=""></div>
   <div class="sp-t">Callejero<b>Bomberos Madrid</b></div>
   <div class="sp-bar"><i></i></div>
-  <div class="sp-v" id="sp-v">v0.2.77</div>
+  <div class="sp-v" id="sp-v">v0.2.78</div>
 </div></div>
 <style>
 #splash{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:var(--bg);transition:opacity .45s cubic-bezier(.4,0,.2,1),visibility .45s}
@@ -1285,7 +1285,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.2.77";
+const APPVER="0.2.78";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -2426,7 +2426,9 @@ const exLbl=(q,e)=>(q[e+"t"]==="c"?"el cruce de ":"")+q[e];
 function exItems(q,o){const sIt=id=>{const x=byKey["s"+id];return {n:x.n,sid:x.i,b:x.b,o:x};};
   const ep=(nm,t,id)=>{if(t!=="h")return sIt(id);const h=H.find(h=>h.n===nm),st=byKey["s"+h.st];return {n:h.n,sid:st.i,b:st.b,o:h,hito:true,via:st.n};};
   return [ep(q.a,q.at,o[0])].concat(o.slice(1,-1).map(sIt)).concat([ep(q.b,q.bt,o[o.length-1])]);}
-function exText(q,o){return (q.at!=="h"?[]:[q.a]).concat(o.map(id=>byKey["s"+id].n)).concat(q.bt!=="h"?[]:[q.b]).join(" – ")+".";}
+/* «P – X – P»: la vuelta por X (plaza o glorieta) se escribe como cambio de sentido */
+const stepNames=o=>o.map((id,i)=>{const n=(byKey["s"+id]||{}).n||"?";return i>0&&i<o.length-1&&o[i-1]===o[i+1]&&o[i-1]!==id?"cambio de sentido en "+n:n;});
+function exText(q,o){return (q.at!=="h"?[]:[q.a]).concat(stepNames(o)).concat(q.bt!=="h"?[]:[q.b]).join(" – ")+".";}
 const EXDAY=10;
 /* preguntas de examen que ya puedes hacer: todas sus vías e hitos vistos */
 function exKnownEnd(q,e){if(q[e+"t"]==="c")return q[e+"2"].every(id=>byKey["s"+id]&&introduced(byKey["s"+id]));const o=exEP(q,e);return !!o&&introduced(o);}
@@ -2442,7 +2444,7 @@ function exPick(){if(!EX||!EX.length)return null;const h=lsGet("exh")||{},t=dayN
   if(!L.length||(L[0][0]<1000&&GENQ.length&&Math.random()<.6)){if(GENQ.length){const q=GENQ.shift();EX.push(q);const i=EX.length-1;(session.exSeen=session.exSeen||new Set()).add(i);genKick();return i;}if(!L.length)return null;}
   L.sort((a,b)=>b[0]-a[0]);const i=L[0][1];(session.exSeen=session.exSeen||new Set()).add(i);return i;}
 /* diferencias entre opciones: tachar lo que sobra y resaltar lo que faltaba, y explicar la trampa */
-const exNames=(q,o)=>(q.at!=="h"?[]:[q.a]).concat(o.map(id=>byKey["s"+id].n)).concat(q.bt!=="h"?[]:[q.b]);
+const exNames=(q,o)=>(q.at!=="h"?[]:[q.a]).concat(stepNames(o)).concat(q.bt!=="h"?[]:[q.b]);
 function exDiff(q,k,pn){const C=exNames(q,q.o[q.c]),CS=new Set(C),K=exNames(q,q.o[k]),KS=new Set(K);
   pn.querySelectorAll(".exo").forEach((b,j)=>{const N=exNames(q,q.o[j]),sp=b.querySelector(".ext");if(!sp)return;
     sp.innerHTML=N.map(n=>j!==q.c&&!CS.has(n)?'<s class="exd-bad">'+esc(n)+'</s>':j===q.c&&k!==q.c&&!KS.has(n)?'<mark class="exd-ok">'+esc(n)+'</mark>':esc(n)).join(" – ")+".";});
@@ -3358,9 +3360,16 @@ function dvPath(A,B,opt={}){const goal=new Set(B),D=new Map(),P=new Map(),pq=[];
     for(const [v,ct] of nb){const l=eLen(u,v);let w=l;const sid=ESID.get(u+","+v);const nm=ENM.get(u+","+v)||"";
       if(sid==null||sid<0)w*=nm?3:1.2;else if(opt.known&&!opt.known.has(sid))w*=5;if(opt.pen&&opt.pen.has(u+","+v))w*=opt.pen.get(u+","+v);if(ct)w*=opt.contra;
       const nc=c+w;if(nc<(D.has(v)?D.get(v):1e18)){D.set(v,nc);P.set(v,u);push(nc,v);}}}return null;}
-function dvIds(p){const ids=[];let run=[];for(let i=1;i<p.length;i++){const sid=ESID.get(p[i-1]+","+p[i]);if(sid==null||sid<0)continue;const l=eLen(p[i-1],p[i]);
-    if(ids.length&&ids[ids.length-1][0]===sid)ids[ids.length-1][1]+=l;else ids.push([sid,l]);}
-  let L=ids.filter((x,i)=>x[1]>=20||i===0||i===ids.length-1);const out=[];for(const [sid] of L)if(out[out.length-1]!==sid)out.push(sid);return out;}
+function dvIds(p){const ids=[];for(let i=1;i<p.length;i++){const sid=ESID.get(p[i-1]+","+p[i]);if(sid==null||sid<0)continue;const l=eLen(p[i-1],p[i]);
+    if(ids.length&&ids[ids.length-1][0]===sid){const r=ids[ids.length-1];r[1]+=l;r[3]=p[i-1];r[4]=p[i];}else ids.push([sid,l,p[i-1],p[i-1],p[i]]);}
+  const hd=(a,b)=>{const P=NODE.get(a),Q=NODE.get(b);return P&&Q?Math.atan2(Q[0]-P[0],Q[1]-P[1]):0;};
+  const out=[];let drop=[];ids.forEach((x,i)=>{if(!(x[1]>=20||i===0||i===ids.length-1)){drop.push(x);return;}
+    const last=out[out.length-1];
+    if(last&&last.id===x[0]&&drop.length){/* misma vía antes y después: si es una vuelta, se nombra la plaza o glorieta por la que se da */
+      let d=Math.abs(hd(last.a,last.b)-hd(x[2],x[4]||x[3]));if(d>Math.PI)d=2*Math.PI-d;const X=drop.filter(z=>z[0]!==x[0]).sort((a,b)=>b[1]-a[1])[0];
+      if(d>2.3&&X)out.push({id:X[0]});}
+    if(!last||out[out.length-1].id!==x[0])out.push({id:x[0],a:x[3],b:x[4]});else{const o=out[out.length-1];o.a=x[3];o.b=x[4];}drop=[];});
+  return out.map(o=>o.id);}
 const dvLen=p=>{let l=0;for(let i=1;i<p.length;i++)l+=eLen(p[i-1],p[i]);return Math.round(l);};
 function dvQ(o){const q={a:DV.A.n,b:DV.B.n,at:DV.A.t,bt:DV.B.t};if(DV.A.a2)q.a2=DV.A.a2;if(DV.B.a2)q.b2=DV.B.a2;return q;}
 function dvFix(ids){const o=ids.slice();if(DV.A.t==="h"&&o[0]!==DV.A.sids[0])o.unshift(DV.A.sids[0]);if(DV.B.t==="h"&&o[o.length-1]!==DV.B.sids[0])o.push(DV.B.sids[0]);
@@ -3399,7 +3408,7 @@ function dvDraw(c){if(!DV||!DV.opts)return;const M=mapE;DV.opts.forEach((o,i)=>{
     c.beginPath();P.forEach((p,j)=>j?c.lineTo(p[0]+(i-1)*3,p[1]+(i-1)*3):c.moveTo(p[0]+(i-1)*3,p[1]+(i-1)*3));c.stroke();c.restore();});
   for(const [e,l] of [[DV.A,"A"],[DV.B,"B"]]){const p=M.toScreen(e.xy[0],e.xy[1]);c.fillStyle="#3b82f6";c.beginPath();c.arc(p[0],p[1],11,0,7);c.fill();c.fillStyle="#fff";c.font="700 12px Barlow,sans-serif";c.textAlign="center";c.textBaseline="middle";c.fillText(l,p[0],p[1]+.5);}}
 const DVW={ok:"Correcta",largo:"Válida pero más larga",sentido:"Dirección prohibida",giro:"Giro prohibido",cont:"Sin continuidad"};
-const dvTxt=o=>[DV.A.t==="h"?DV.A.n:null].concat(o.ids.map(id=>(byKey["s"+id]||{}).n||"?")).concat([DV.B.t==="h"?DV.B.n:null]).filter(Boolean).join(" – ");
+const dvTxt=o=>[DV.A.t==="h"?DV.A.n:null].concat(stepNames(o.ids)).concat([DV.B.t==="h"?DV.B.n:null]).filter(Boolean).join(" – ");
 function dvUI(msg){const bar=$("devbar");if(!DV){bar.style.display="none";return;}bar.style.display="flex";$("info").style.display="none";
   const tp={h:"Hito",s:"Calle",c:"Cruce"};
   bar.innerHTML='<h4>Crear pregunta de recorrido</h4>'+
