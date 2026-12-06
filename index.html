@@ -322,7 +322,7 @@ textarea{width:100%;min-height:90px;font:12px/1.3 ui-monospace,Menlo,monospace;b
   <div class="sp-logo"><span class="sp-ring"></span><img src="icon-192.png" alt=""></div>
   <div class="sp-t">Callejero<b>Bomberos Madrid</b></div>
   <div class="sp-bar"><i></i></div>
-  <div class="sp-v" id="sp-v">v0.2.82</div>
+  <div class="sp-v" id="sp-v">v0.2.83</div>
 </div></div>
 <style>
 #splash{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:var(--bg);transition:opacity .45s cubic-bezier(.4,0,.2,1),visibility .45s}
@@ -1288,7 +1288,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.2.82";
+const APPVER="0.2.83";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -1364,12 +1364,12 @@ const authOK=()=>inClaude()||!(SUPA.url&&SUPA.key)||!!sbUser||!!lsGet("authed");
 const LOCKCH=["ch-lane","ch-names","ch-known","ch-dir","ch-prio"];
 function applyAuth(){const ok=authOK();
   for(const b of document.querySelectorAll('#tabs button[data-v="home"],#tabs button[data-v="prac"]'))b.disabled=!ok;
-  const mj=document.querySelector('#set-tabs button[data-t="mej"]');if(mj)mj.disabled=!ok;
+  const mj=document.querySelector('#set-tabs button[data-t="mej"]');if(mj){mj.hidden=!isDev();mj.disabled=false;}
   $("set-usr").hidden=!isDev();
   for(const id of LOCKCH){const b=$(id);if(!b)continue;b.disabled=!ok;if(!ok){const pr={"ch-lane":"showLanes","ch-names":"showNames","ch-known":"showKnown","ch-dir":"showDir","ch-prio":"showPrio"}[id];if(id!=="ch-names"&&mapE[pr]){mapE[pr]=false;b.classList.remove("on");mapE.draw&&mapE.draw();}}}
   if(!ok){const cur=document.querySelector("#tabs button.on");if(cur&&(cur.dataset.v==="home"||cur.dataset.v==="prac"))show("map");
     const st=document.querySelector('#set-tabs button.on');if(st&&(st.dataset.t==="mej"||st.dataset.t==="usr")&&window._setTab)window._setTab("est");}
-  else if(!isDev()){const st=document.querySelector('#set-tabs button.on');if(st&&st.dataset.t==="usr"&&window._setTab)window._setTab("est");}}
+  else if(!isDev()){const st=document.querySelector('#set-tabs button.on');if(st&&(st.dataset.t==="usr"||st.dataset.t==="mej")&&window._setTab)window._setTab("est");}}
 async function loadUsers(){const L=$("usr-list");if(!isDev()||!sb){L.textContent="Solo para el desarrollador.";return;}L.textContent="Cargando…";
   try{const r=await sb.from("callejero_accesos").select("email,nombre,first_seen,last_seen,visitas").order("last_seen",{ascending:false});if(r.error)throw r.error;
     const f=t=>new Date(t).toLocaleString("es-ES",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"});
@@ -3652,7 +3652,7 @@ $("app-ver").textContent=APPVER;$("dev-open").onclick=()=>devStart();const sndT=
   {const TAB={"Tiempo de estudio":"est","Sonidos":"est","Meta":"est","Tu progreso":"est","Tu cuenta":"cta","Empezar de cero":"cta","Revisar señales":"mej","Errores reportados":"mej","Desarrollador":"mej","Fuentes de datos":"mas","Criterio del examen":"mas","Acerca de":"mas","Usuarios":"usr"};
    const cards=[...document.querySelectorAll("#v-set .card")];cards.forEach(c=>{const h=c.querySelector("h2");c.dataset.tab=(h&&TAB[h.textContent.trim()])||"mas";});
    const setTab=t=>{lsSet("setTab",t);document.querySelectorAll("#set-tabs button").forEach(b=>b.classList.toggle("on",b.dataset.t===t));cards.forEach(c=>c.classList.toggle("tab-off",c.dataset.tab!==t));};
-   document.querySelectorAll("#set-tabs button").forEach(b=>b.onclick=()=>setTab(b.dataset.t));{let t0=lsGet("setTab")||"est";if((t0==="mej"&&!authOK())||(t0==="usr"&&!isDev()))t0="est";setTab(t0);}window._setTab=setTab;}
+   document.querySelectorAll("#set-tabs button").forEach(b=>b.onclick=()=>setTab(b.dataset.t));{let t0=lsGet("setTab")||"est";if((t0==="mej"||t0==="usr")&&!isDev())t0="est";setTab(t0);}window._setTab=setTab;}
   $("usr-reload").onclick=()=>loadUsers();$("rp-sim").onclick=()=>startSim(30,90,true);$("tm-open").onclick=()=>{tmMonth=null;tmSel=null;show("tm");};$("tm-back").onclick=()=>show("set");$("tm-prev").onclick=()=>{let [y,m]=tmMonth;m--;if(m<0){m=11;y--;}tmMonth=[y,m];renderTm();};$("tm-next").onclick=()=>{let [y,m]=tmMonth;m++;if(m>11){m=0;y++;}tmMonth=[y,m];renderTm();};loadLocal();loadCN();if(!ST.meta.dv){ST.meta.zone=-1;ST.meta.dv=1;}if(ST.meta.bq==null)ST.meta.bq=-1;refreshKnown();renderHome();renderSync();initCloud();initSupa();
 try{if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol)&&!/claude/.test(location.hostname))navigator.serviceWorker.register("sw.js").catch(()=>{});}catch(e){}
 </script>
