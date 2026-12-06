@@ -322,7 +322,7 @@ textarea{width:100%;min-height:90px;font:12px/1.3 ui-monospace,Menlo,monospace;b
   <div class="sp-logo"><span class="sp-ring"></span><img src="icon-192.png" alt=""></div>
   <div class="sp-t">Callejero<b>Bomberos Madrid</b></div>
   <div class="sp-bar"><i></i></div>
-  <div class="sp-v" id="sp-v">v0.2.71</div>
+  <div class="sp-v" id="sp-v">v0.2.72</div>
 </div></div>
 <style>
 #splash{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:var(--bg);transition:opacity .45s cubic-bezier(.4,0,.2,1),visibility .45s}
@@ -1285,7 +1285,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.2.71";
+const APPVER="0.2.72";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -2212,8 +2212,8 @@ function renderConn(p){
   }else{
     const verb={0:"seguir recto",1:"girar a la izquierda",2:"girar a la derecha",4:"tomar la salida"}[c.k]||KTX[c.k];
     /* enunciado: «Por X en sentido norte llegas al cruce con Y. ¿Se puede girar a la derecha?» */
-    const vb={0:"seguir recto",1:"girar a la izquierda",2:"girar a la derecha",4:"tomar la salida"}[c.k];
-    $("prompt").innerHTML='<div class="q">Por <b>'+esc(A.n)+'</b>'+(c.cz?" ("+esc(c.cz)+")":"")+' en sentido <b>'+DIRN[c.h]+'</b> llegas al cruce con <b>'+esc(B.n)+'</b>. '+(vb?'¿<span class="k">Se puede '+vb+'</span>'+(c.k===4?' hacia <b>'+esc(B.n)+'</b>':'')+'?':'¿<span class="k">Se puede</span> ir a <b>'+esc(B.n)+'</b> dirección <span class="k">'+DIRN[c.e]+'</span>?')+' '+lvTag+'</div>'+(lvl===1?'<div class="extra">Flecha azul: por dónde vienes. En ámbar, el giro por el que se pregunta.</div>':'')+(vb&&c.e!=null?'<div class="extra">(para ir a '+esc(B.n)+' dirección '+DIRN[c.e]+')</div>':'');
+    const vb=c.rot&&c.e!=null?null:{0:"seguir recto",1:"girar a la izquierda",2:"girar a la derecha",4:"tomar la salida"}[c.k];
+    $("prompt").innerHTML='<div class="q">Por <b>'+esc(A.n)+'</b>'+(c.cz?" ("+esc(c.cz)+")":"")+' en sentido <b>'+DIRN[c.h]+'</b> llegas al cruce con <b>'+esc(B.n)+'</b>. '+(vb?'¿<span class="k">Se puede '+vb+'</span>'+(c.k===4?' hacia <b>'+esc(B.n)+'</b>':'')+'?':(c.rot?'¿<span class="k">Se puede tomar la salida</span> hacia <b>'+esc(B.n)+'</b> en sentido <span class="k">'+DIRN[c.e]+'</span>?':'¿<span class="k">Se puede</span> ir a <b>'+esc(B.n)+'</b> dirección <span class="k">'+DIRN[c.e]+'</span>?'))+' '+lvTag+'</div>'+(lvl===1?'<div class="extra">Flecha azul: por dónde vienes. En ámbar, el giro por el que se pregunta.</div>':'')+(vb&&c.e!=null?'<div class="extra">(para ir a '+esc(B.n)+' dirección '+DIRN[c.e]+')</div>':'');
     options(["Sí","No"],c.s===0?"Sí":"No",ok=>{reveal();grade(key,res(ok),p.learn);if(!isH){const d=document.createElement('div');d.className='note';d.innerHTML=svBtn(c)+' <span>para comprobarlo en la calle</span>';$('panel').appendChild(d);}});
   }
 }
