@@ -322,7 +322,7 @@ textarea{width:100%;min-height:90px;font:12px/1.3 ui-monospace,Menlo,monospace;b
   <div class="sp-logo"><span class="sp-ring"></span><img src="icon-192.png" alt=""></div>
   <div class="sp-t">Callejero<b>Bomberos Madrid</b></div>
   <div class="sp-bar"><i></i></div>
-  <div class="sp-v" id="sp-v">v0.2.83</div>
+  <div class="sp-v" id="sp-v">v0.2.84</div>
 </div></div>
 <style>
 #splash{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:var(--bg);transition:opacity .45s cubic-bezier(.4,0,.2,1),visibility .45s}
@@ -1288,7 +1288,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.2.83";
+const APPVER="0.2.84";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -1980,7 +1980,9 @@ function renderCard(p){
         return;}}}
   if(type==="n"){
     const ovN=o.kind==="s"?(OVL[o.i]||[]).concat(ALI[o.i]||[]).map(i=>byKey["s"+i]).filter(Boolean).map(x=>x.n):[];
-    const pool=o.kind==="s"?S:H,sim=simTo(o.n,pool,[o.n].concat(ovN)).slice(0,1),near_=shuffle(nearest(o,pool,8).filter(x=>!sim.includes(x)&&!ovN.includes(x.n))).slice(0,3-sim.length),opts=shuffle(sim.concat(near_).concat([o]));
+    /* hitos: las otras opciones, a más de 180 m (no se pide distinguir edificios de la misma manzana) */
+    const farH=x=>o.kind==="s"||Math.hypot(x.x-o.x,x.y-o.y)>=180;
+    const pool=o.kind==="s"?S:H,sim=simTo(o.n,pool,[o.n].concat(ovN)).filter(farH).slice(0,1),near_=shuffle(nearest(o,pool,o.kind==="s"?8:40).filter(x=>farH(x)&&!sim.includes(x)&&!ovN.includes(x.n)).slice(0,8)).slice(0,3-sim.length),opts=shuffle(sim.concat(near_).concat([o]));
     const hwA=o.kind==="s"&&!/^(Autov|Autopista)/.test(o.n)?(ALI[o.i]||[]).map(i=>byKey["s"+i]).filter(x=>x&&/^(Autov|Autopista)/.test(x.n)):[];
     const hwOf=o.kind==="s"&&/^(Autov|Autopista)/.test(o.n)?(ALI[o.i]||[]).map(i=>byKey["s"+i]).filter(Boolean):[];
     $("prompt").innerHTML=hwA.length?'<div class="q">¿<span class="k">Cómo se llama</span> este tramo de la <b>'+esc(hwA[0].n.replace(/^(Autovía|Autopista)\s+/,""))+'</b>?</div>':hwOf.length?'<div class="q">¿<span class="k">Cómo se llama</span> la vía resaltada?</div><div class="extra">Vale el nombre de la autovía o el de la calle ('+hwOf.length+' nombre'+(hwOf.length>1?'s':'')+' más).</div>':'<div class="q">'+(o.kind==="s"?(o.t==="Plaza"||o.t==="Glorieta"?"¿<span class=\"k\">Cómo se llama</span> la "+o.t.toLowerCase()+" resaltada?":"¿<span class=\"k\">Cómo se llama</span> la vía resaltada?"):"¿<span class=\"k\">Qué hito</span> hay en el punto marcado?")+"</div>";
