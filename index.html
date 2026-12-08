@@ -322,7 +322,7 @@ textarea{width:100%;min-height:90px;font:12px/1.3 ui-monospace,Menlo,monospace;b
   <div class="sp-logo"><span class="sp-ring"></span><img src="icon-192.png" alt=""></div>
   <div class="sp-t">Callejero<b>Bomberos Madrid</b></div>
   <div class="sp-bar"><i></i></div>
-  <div class="sp-v" id="sp-v">v0.2.85</div>
+  <div class="sp-v" id="sp-v">v0.2.86</div>
 </div></div>
 <style>
 #splash{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:var(--bg);transition:opacity .45s cubic-bezier(.4,0,.2,1),visibility .45s}
@@ -1288,7 +1288,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.2.85";
+const APPVER="0.2.86";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -1552,7 +1552,7 @@ function prPool(){const out=[];for(const o of [...S,...H]){if(!prIn(o))continue;
   for(const t of ["jc","jC"]){if(!PR.types.includes(t))continue;for(const c of CN){const A=cnA(c);if(!A||!prIn(A))continue;if(PR.seen&&!connReady(c))continue;
     if(PR.fails){const cc=ST.cards["j"+c.i+"j"];if(!cc||(cc[4]<1&&cc[2]>=230))continue;}out.push("j"+c.i+(t==="jC"?"J":"j"));}}
   if(PR.types.includes("vf"))for(const c of CN){if(c.a[0]!=="s"||c.k===3)continue;const A=cnA(c);if(!A||!prIn(A))continue;if(PR.seen&&!connReady(c))continue;out.push("j"+c.i+"V");}
-  if(PR.types.includes("rp"))EX.forEach((q,i)=>{if(q.o[q.c].length>10)return;const A=exEP(q,"a");if(A&&!prIn(A))return;out.push("p"+i+"p");});
+  if(PR.types.includes("rp"))EX.forEach((q,i)=>{if(q.del||q.o[q.c].length>10)return;const A=exEP(q,"a");if(A&&!prIn(A))return;out.push("p"+i+"p");});
   if(PR.types.includes("rt")){const fails=lsGet("rtf")||{};TR.forEach((q,i)=>{if(!q||!PR.rlen.includes(q.s.length))return;const B=byKey["s"+q.s[Math.min(1,q.s.length-1)]];if(!B||!prIn(B))return;
     if(PR.seen&&!q.s.every(id=>introduced(byKey["s"+id])))return;if(PR.fails&&!fails[i])return;out.push("r"+i+"t");});}
   if(PR.types.includes("rt")&&PR.rlen.some(v=>String(v).startsWith("ex"))){const fx=lsGet("exf3")||{};EX.forEach((q,i)=>{if(!PR.rlen.includes(exBand(q)))return;const A=exEP(q,"a");if(A&&!prIn(A))return;if(PR.fails&&!fx[i])return;out.push("e"+i+"e");});}
@@ -1798,7 +1798,7 @@ function simEnd(){const m=session.sim,n=session.total,ans=m.ok+m.bad,blank=n-ans
   $("panel").innerHTML='<div class="cele-stats res"><div><b style="color:var(--ok)">'+m.ok+'</b><span>bien</span></div><div><b style="color:var(--muted)">'+blank+'</b><span>en blanco</span></div><div><b style="color:var(--bad)">'+m.bad+'</b><span>mal</span></div></div>'+(m.wrong.length?'<button class="btn block" id="sim-rev">Repasar las '+m.wrong.length+' falladas con la corrección</button>':'')+'<button class="btn primary block" id="b-fin">Terminar</button>';
   mapS.fit(CITY,0);$("b-fin").onclick=exitStudy;
   if(m.wrong.length)$("sim-rev").onclick=()=>{const keys=m.wrong.map(i=>"e"+i+"e");session={practice:true,rev:keys,learn:[],news:[],n:0,sinceNew:0,cur:null,answered:false,done:0,ok:0,total:keys.length};nextCard();};}
-function startSim(n,mins,onlyReady){loadEX().then(()=>{const all=onlyReady?false:PR.simAll;const L=[];EX.forEach((q,i)=>{if(all||exReady(q))L.push(i);});
+function startSim(n,mins,onlyReady){loadEX().then(()=>{const all=onlyReady?false:PR.simAll;const L=[];EX.forEach((q,i)=>{if(q.del)return;if(all||exReady(q))L.push(i);});
   if(L.length<n){alert("Todavía no hay suficientes recorridos con lo que has visto ("+L.length+"). Prueba con «Todo Madrid» o con el simulacro corto.");return;}
   let keys;if(n>=30){const D_=shuffle(L.filter(i=>EX[i].k==="dist")),C_=shuffle(L.filter(i=>EX[i].k!=="dist")),hh=C_.filter(i=>EX[i].at==="h"&&EX[i].bt==="h"),ot=C_.filter(i=>!(EX[i].at==="h"&&EX[i].bt==="h"));
     const nd=Math.min(3,D_.length),no=Math.min(Math.round(n*.15),ot.length);let pick=D_.slice(0,nd).concat(ot.slice(0,no));pick=pick.concat(hh.filter(i=>!pick.includes(i)).slice(0,n-pick.length));
@@ -2440,7 +2440,7 @@ function renderGRoute(r){rtMark(r);if(session)session.lastRt=session.done;
 let EX=[],EXload=null;
 function loadEX(){if(!EXload)EXload=fetch("ex.json").then(r=>r.json()).then(j=>{j.forEach(q=>{q.at=q.at||"h";q.bt=q.bt||"h";});EX=j;if($("v-prac").classList.contains("on"))renderPrac();return EX;}).catch(()=>{EXload=null;return EX;});return EXload;}
 setTimeout(loadEX,2500);
-const exBand=q=>{const n=q.o[q.c].length;return n<10?"ex1":n<15?"ex2":"ex3";};
+const exBand=q=>{if(q.del)return "x";const n=q.o[q.c].length;return n<10?"ex1":n<15?"ex2":"ex3";};
 const EXWHY={ok:"Correcto",sentido:"Incorrecto: dirección prohibida",giro:"Incorrecto: giro prohibido",cont:"Incorrecto: sin continuidad",largo:"Válido, pero más largo"};
 /* los extremos pueden ser hitos o calles; entre medias, solo calles */
 /* extremo de una pregunta de examen: hito, vía o cruce de dos vías («c»: q.a2/q.b2 con los dos ids y q.axy/q.bxy) */
@@ -2455,14 +2455,14 @@ function exText(q,o){return (q.at!=="h"?[]:[q.a]).concat(stepNames(o)).concat(q.
 const EXDAY=10;
 /* preguntas de examen que ya puedes hacer: todas sus vías e hitos vistos */
 function exKnownEnd(q,e){if(q[e+"t"]==="c")return q[e+"2"].every(id=>byKey["s"+id]&&introduced(byKey["s"+id]));const o=exEP(q,e);return !!o&&introduced(o);}
-function exReady(q){if(q._r!=null&&q._rd===ST.meta.dNew+"|"+dayNum())return q._r;
+function exReady(q){if(q.del)return false;if(q._r!=null&&q._rd===ST.meta.dNew+"|"+dayNum())return q._r;
   /* la buena y los extremos, todo visto; en las incorrectas como mucho una vía sin ver */
   let ok=exKnownEnd(q,"a")&&exKnownEnd(q,"b"),unk=0;
   if(ok)q.o.forEach((o,j)=>{for(const id of o){const x=byKey["s"+id];if(x&&(x.tun?knows(x):introduced(x)))continue;if(j===q.c||!x)ok=false;else unk++;}});
   if(unk>1)ok=false;
   q._rd=ST.meta.dNew+"|"+dayNum();return q._r=ok;}
 function exPick(){if(!EX||!EX.length)return null;const h=lsGet("exh")||{},t=dayNum(),cg=currentGroup(),g=BG[cg>=0?cg:0],cur=new Set((g?g.items:[]).map(o=>o.i));
-  const L=[];EX.forEach((q,i)=>{if(session&&session.exSeen&&session.exSeen.has(i))return;const due=exDue(q);if(!due&&h[i]!=null&&t-h[i]<21)return;if(!due&&!exReady(q))return;
+  const L=[];EX.forEach((q,i)=>{if(q.del)return;if(session&&session.exSeen&&session.exSeen.has(i))return;const due=exDue(q);if(!due&&h[i]!=null&&t-h[i]<21)return;if(!due&&!exReady(q))return;
     const near=q.o[q.c].filter(id=>cur.has(id)).length;L.push([(due?1000:0)+near+Math.random()*2,i]);});
   if(!L.length||(L[0][0]<1000&&GENQ.length&&Math.random()<.6)){if(GENQ.length){const q=GENQ.shift();EX.push(q);const i=EX.length-1;(session.exSeen=session.exSeen||new Set()).add(i);genKick();return i;}if(!L.length)return null;}
   L.sort((a,b)=>b[0]-a[0]);const i=L[0][1];(session.exSeen=session.exSeen||new Set()).add(i);return i;}
@@ -2481,7 +2481,7 @@ const EXINT=[1,3,7,21,60];const exSig=q=>q.a+">"+q.b+">"+q.o[q.c].join(",");
 function exSR(q,ok){const m=ST.meta,R=m.exr||(m.exr={}),sg=exSig(q),t=dayNum(),e=R[sg];
   if(!ok)R[sg]=[0,t+EXINT[0]];else if(e){if(e[0]+1>=EXINT.length)delete R[sg];else R[sg]=[e[0]+1,t+Math.max(1,Math.round(EXINT[e[0]+1]*(0.8+Math.random()*.4)))];}
   touchMeta();}
-const exDue=q=>{const e=ST.meta.exr&&ST.meta.exr[exSig(q)];if(!e)return false;const d=e[1]-dayNum();return d<=0||(d<=Math.ceil((EXINT[e[0]]||1)*.25)&&Math.random()<.3);};
+const exDue=q=>{if(q.del)return false;const e=ST.meta.exr&&ST.meta.exr[exSig(q)];if(!e)return false;const d=e[1]-dayNum();return d<=0||(d<=Math.ceil((EXINT[e[0]]||1)*.25)&&Math.random()<.3);};
 const exCount=()=>EX?EX.filter(exReady).length:0;
 /* fallar un recorrido refuerza lo que te ha engañado: el giro o el tramo que no vale vuelve pronto a repasarse */
 function softLapse(k){const c=ST.cards[k];if(!c||c[3]===0)return false;const t=dayNum();c[8]=Math.max(1,stepOf(c)-1);c[1]=1;c[0]=Math.min(c[0],t+1);touch(k);return true;}
