@@ -322,7 +322,7 @@ textarea{width:100%;min-height:90px;font:12px/1.3 ui-monospace,Menlo,monospace;b
   <div class="sp-logo"><span class="sp-ring"></span><img src="icon-192.png" alt=""></div>
   <div class="sp-t">Callejero<b>Bomberos Madrid</b></div>
   <div class="sp-bar"><i></i></div>
-  <div class="sp-v" id="sp-v">v0.2.89</div>
+  <div class="sp-v" id="sp-v">v0.2.90</div>
 </div></div>
 <style>
 #splash{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:var(--bg);transition:opacity .45s cubic-bezier(.4,0,.2,1),visibility .45s}
@@ -1288,7 +1288,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.2.89";
+const APPVER="0.2.90";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -2060,7 +2060,13 @@ function renderForced(p){const key=p.key,ch=FC[+key.slice(1,-1)];if(!ch){nextCar
   const mid=L.slice(1);
   if(useWrite(key,p)){
     $("prompt").innerHTML='<div class="q">Entras por <b>'+esc(A.n)+'</b> (flecha azul). ¿A qué calle <span class="k">sales al final</span>?</div><div class="extra">Es una cadena de calles de sentido único: no puedes elegir hasta el final.</div>';
-    writeQ(last.n,v=>gradeWritten(v,last,"s"),r=>{reveal();grade(key,r,p.learn);},{ph:"Escribe el nombre de la calle"});return;}
+    /* si escribes una calle de en medio de la cadena, «¿y después?» hasta llegar al final o fallar */
+    let j=0,steps=0;const step=v=>{if(gradeWritten(v,last,"s").r===2)return null;
+      for(let k=j+1;k<L.length-1;k++)if(gradeWritten(v,L[k],"s").r===2){j=k;steps++;
+        mapS.hl=L.slice(0,k+1).map((o,i)=>({s:o,color:FCCOL[i%FCCOL.length],w:2.2}));mapS.labels=L.slice(0,k+1).map(o=>({s:o,force:true}));mapS.draw();
+        return {msg:"✓ Sí, pasas por "+L[k].n+". ¿Y después? ¿A qué calle sales al final?",ph:"¿Y después?"};}
+      return null;};
+    writeQ(last.n,v=>gradeWritten(v,last,"s"),r=>{reveal();grade(key,r,p.learn);},{ph:"Escribe el nombre de la calle",step,cap:()=>steps>1?1:2,capWhy:"Has llegado paso a paso: cuenta como casi."});return;}
   $("prompt").innerHTML='<div class="q">Entras por <b>'+esc(A.n)+'</b> (flecha azul). ¿Por qué calles <span class="k">pasas sí o sí</span>?</div><div class="extra">Elige el recorrido completo hasta la primera calle donde puedes elegir.</div>';
   const right=mid.map(o=>o.n).join(" → ");const ds=new Set();
   if(mid.length>1)ds.add(mid.slice().reverse().map(o=>o.n).join(" → "));
@@ -2612,10 +2618,13 @@ function useWrite(key,p){if(session&&session.practice&&PR.ans!=="auto")return se
   if(session&&session.practice)return c[3]>=2;const st=stepOf(c);if(st>=3&&!c[10])return true;return Math.random()<(st<=1?0.25:st===2?0.5:0.7);}
 function writeQ(right,check,cb,opts){if(session)session.wrote=true;
   const pn=$("panel");opts=opts||{};
-  pn.innerHTML='<input class="w-in" id="w-in" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" placeholder="'+(opts.ph||"Escribe el nombre")+'"><div class="w-row"><button class="btn primary" id="w-ok" disabled>Comprobar</button><button class="btn" id="w-no">No me acuerdo</button></div><p class="note">Valen abreviaturas (C/, Av., P.º…) y pequeñas faltas.</p>';
+  pn.innerHTML='<div id="w-steps"></div><input class="w-in" id="w-in" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" placeholder="'+(opts.ph||"Escribe el nombre")+'"><div class="w-row"><button class="btn primary" id="w-ok" disabled>Comprobar</button><button class="btn" id="w-no">No me acuerdo</button></div><p class="note">Valen abreviaturas (C/, Av., P.º…) y pequeñas faltas.</p>';
   const inp=$("w-in"),ok=$("w-ok");inp.oninput=()=>{ok.disabled=!inp.value.trim();};
   if(matchMedia("(pointer:fine)").matches)setTimeout(()=>inp.focus(),30);
-  const done=v=>{if(session.answered)return;session.answered=true;inp.blur();
+  const done=v=>{if(session.answered)return;
+    /* respuesta intermedia acertada (p. ej. una calle de en medio de una cadena): se sigue preguntando */
+    if(opts.step&&v!==null){const st=opts.step(v);if(st){$("w-steps").insertAdjacentHTML("beforeend",'<div class="w-ans">'+esc(v)+'</div><div class="fb ok">'+esc(st.msg)+'</div>');inp.value="";ok.disabled=true;inp.placeholder=st.ph||inp.placeholder;if(matchMedia("(pointer:fine)").matches)inp.focus();return;}}
+    session.answered=true;inp.blur();
     const m=v===null?{r:0}:check(v);let r=m.r;if(opts.cap!=null)r=Math.min(r,opts.cap());
     const cls=r===2?"ok":r===1?"warn":"bad";
     let msg=r===2?"✓ "+right:r===1?"Casi. Es "+right:v===null?"Era "+right:"✗ Es "+right;
