@@ -322,7 +322,7 @@ textarea{width:100%;min-height:90px;font:12px/1.3 ui-monospace,Menlo,monospace;b
   <div class="sp-logo"><span class="sp-ring"></span><img src="icon-192.png" alt=""></div>
   <div class="sp-t">Callejero<b>Bomberos Madrid</b></div>
   <div class="sp-bar"><i></i></div>
-  <div class="sp-v" id="sp-v">v0.2.87</div>
+  <div class="sp-v" id="sp-v">v0.2.88</div>
 </div></div>
 <style>
 #splash{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:var(--bg);transition:opacity .45s cubic-bezier(.4,0,.2,1),visibility .45s}
@@ -1288,7 +1288,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.2.87";
+const APPVER="0.2.88";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -2115,7 +2115,11 @@ function connWanted(c){if(!CNW||CNW.n!==CN.length){CNW=new Set();CNW.n=CN.length
     for(const L of J.values()){const no=L.filter(d=>d.s!==0&&!d.sc&&d.s!==1);if(!no.length)continue;
       const ys=L.filter(d=>d.s===0&&!no.some(n=>n.b===d.b&&n.k===d.k));const y=ys.find(d=>d.k===1)||ys.find(d=>d.k!==no[0].k)||ys[0];if(y)CNW.add(y.i);}}
   return connWeight(c)>0;}
-function connReady(c){const A=cnA(c),B=cnB(c);if(!A||!B||!knows(A)||!knows(B)||hwConn(c)||!connWanted(c))return false;if(c.v!=null&&!knows(cnV(c)))return false;return true;}
+/* zona estudiada: celdas de 400 m alrededor de las vías cortas que ya conoces (las largas, como Castellana, no cuentan) */
+let ZC=null,ZCv=-1;const ZK=(x,y)=>Math.floor(x/400)+"_"+Math.floor(y/400);
+function zoneSet(){const v=Object.keys(ST.cards).length;if(v!==ZCv||!ZC){ZC=new Set();for(const s of S){if(s.tun||s.hw||!knows(s))continue;const b=s.b;if(Math.hypot(b[2]-b[0],b[3]-b[1])>1500)continue;
+  for(let i=Math.floor(b[0]/400)-1;i<=Math.floor(b[2]/400)+1;i++)for(let j=Math.floor(b[1]/400)-1;j<=Math.floor(b[3]/400)+1;j++)ZC.add(i+"_"+j);}ZCv=v;}return ZC;}
+function connReady(c){const A=cnA(c),B=cnB(c);if(!A||!B||!knows(A)||!knows(B)||hwConn(c)||!connWanted(c))return false;if(!zoneSet().has(ZK(c.x,c.y)))return false;if(c.v!=null&&!knows(cnV(c)))return false;return true;}
 function nextConn(n){if(!CN.length||n<=0)return[];const el=[];
   for(const c of CN){if(ST.cards["j"+c.i+"j"])continue;if(connReady(c))el.push(c);}
   const ord=c=>Math.max(CNORD.has(c.a)?CNORD.get(c.a):1e9,CNORD.has("s"+c.b)?CNORD.get("s"+c.b):1e9);
