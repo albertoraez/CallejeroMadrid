@@ -322,7 +322,7 @@ textarea{width:100%;min-height:90px;font:12px/1.3 ui-monospace,Menlo,monospace;b
   <div class="sp-logo"><span class="sp-ring"></span><img src="icon-192.png" alt=""></div>
   <div class="sp-t">Callejero<b>Bomberos Madrid</b></div>
   <div class="sp-bar"><i></i></div>
-  <div class="sp-v" id="sp-v">v0.2.86</div>
+  <div class="sp-v" id="sp-v">v0.2.87</div>
 </div></div>
 <style>
 #splash{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:var(--bg);transition:opacity .45s cubic-bezier(.4,0,.2,1),visibility .45s}
@@ -1288,7 +1288,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.2.86";
+const APPVER="0.2.87";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -2579,7 +2579,14 @@ function matchHito(inp,name){const u=parseNm(inp,false),e=parseNm(name,false);if
     if(num!=null&&+num!==+pm[1])return{r:0};}
   const L=Math.max(u.core.length,e.core.length),rat=1-lev(u.core,e.core)/L;if(rat>=.85)return{r:2,typo:rat<1};
   const hit=e.w.filter(y=>u.w.some(x=>lev(x,y)<=tolOf(y.length))).length/e.w.length,extra=u.w.filter(x=>!e.w.some(y=>lev(x,y)<=tolOf(y.length))).length;
-  if(hit>=.99&&!extra)return{r:2,typo:true};if(hit>=.5&&extra<=1)return{r:1,why:"incompleto"};return{r:0};}
+  if(hit>=.99&&!extra)return{r:2,typo:true};
+  /* más flexible: cuentan solo las palabras propias del hito (no «hotel», «Madrid», «museo»…), con una letra más de margen */
+  const GEN=new Set(["hotel","the","madrid","de","del","la","las","el","los","y","en","museo","teatro","iglesia","parroquia","colegio","instituto","hospital","centro","estacion","mercado","biblioteca","edificio","palacio","plaza","calle","real","nh","collection","sede","ministerio","embajada","escuela","universidad","casa","torre","parque","jardin","jardines","basilica","convento","monasterio","fundacion","club","nuestra","senora","san","santa","santo","nacional","arte","cultural","municipal","deportivo","polideportivo","publica","publico","general","gran"]);
+  const tl=w=>tolOf(w.length)+(w.length>=5?1:0),eq=(x,y)=>lev(x,y)<=tl(y);
+  const kw=e.w.filter(y=>!GEN.has(y)),uw=u.w.filter(x=>!GEN.has(x));
+  if(kw.length){const h2=kw.filter(y=>uw.some(x=>eq(x,y))).length/kw.length,ex2=uw.filter(x=>!kw.some(y=>eq(x,y))).length;
+    if(h2>=.99&&ex2<=1)return{r:2,typo:true};if(h2>=.5&&ex2<=1)return{r:1,why:"incompleto"};}
+  if(hit>=.5&&extra<=1)return{r:1,why:"incompleto"};return{r:0};}
 function gradeWritten(inp,o,kind){
   if(kind==="hito"){const m=matchHito(inp,o.n);if(m.r<2){const oth=H.find(h=>h!==o&&matchHito(inp,h.n).r===2);if(oth)return{r:0,other:oth.n};}return m;}
   const names=kind==="hc"?[o.s].concat(o.street?[o.street.n]:[]):[o.n].concat(o.kind==="s"?(ALI[o.i]||[]).map(i=>byKey["s"+i]).filter(Boolean).map(x=>x.n):[]);let best={r:0};
