@@ -322,7 +322,7 @@ textarea{width:100%;min-height:90px;font:12px/1.3 ui-monospace,Menlo,monospace;b
   <div class="sp-logo"><span class="sp-ring"></span><img src="icon-192.png" alt=""></div>
   <div class="sp-t">Callejero<b>Bomberos Madrid</b></div>
   <div class="sp-bar"><i></i></div>
-  <div class="sp-v" id="sp-v">v0.2.90</div>
+  <div class="sp-v" id="sp-v">v0.2.91</div>
 </div></div>
 <style>
 #splash{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:var(--bg);transition:opacity .45s cubic-bezier(.4,0,.2,1),visibility .45s}
@@ -1288,7 +1288,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.2.90";
+const APPVER="0.2.91";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -2641,7 +2641,7 @@ function hideMap(on,onHint){const nm=$("nomap");nm.hidden=!on;if(!on)return;sess
 /* ---------- errores de corrección reportados por el usuario ---------- */
 let REP=lsGet("reports")||{list:[],del:[]};
 /* lo que ya he corregido: errores reportados hasta esta fecha y señales ya revisadas */
-const REPDONE=Date.parse("2026-12-03T19:40:00+01:00");
+const REPDONE=Date.parse("2026-12-08T12:00:00+01:00");
 {let ch=false;for(const r of REP.list)if(r.id<=REPDONE&&!REP.del.includes(r.id)){REP.del.push(r.id);ch=true;}if(ch)lsSet("reports",REP);}
 function saveRep(){lsSet("reports",REP);syncDirty=true;}
 /* enviar el reporte a Supabase (solo con sesión de Google); el texto queda guardado en local para aplicar los cambios del editor */
@@ -2649,7 +2649,12 @@ async function repSend(r){if(!sb||!sbUser)return false;try{const msg=String(r.fi
   const ctx=[r.clave&&("clave: "+r.clave),r.pregunta,r.app&&("respuesta de la app: "+r.app),r.user&&r.user!=="-"&&("respuesta del usuario: "+r.user)].filter(Boolean).join(" · ").slice(0,4000);
   const w=await sb.from("callejero_reportes").insert({email:sbUser.email||null,screen:r.modo||"",context:ctx,url:location.href,message:msg,data:r,app_ver:APPVER});
   if(w.error)throw w.error;r.sent=Date.now();saveRep();return true;}catch(e){return false;}}
-async function repFlush(){if(!sbUser)return;for(const r of REP.list)if(!r.sent&&r.id>REPDONE&&!REP.del.includes(r.id)&&(r.cx||r.tr))await repSend(r);}
+async function repFlush(){if(!sbUser)return;for(const r of REP.list)if(!r.sent&&r.id>REPDONE&&!REP.del.includes(r.id)&&(r.cx||r.tr))await repSend(r);
+  /* los reportes que ya he corregido desaparecen de Ajustes (sus cambios ya están en los datos de la app) */
+  try{const ids=REP.list.filter(r=>!REP.del.includes(r.id)).map(r=>r.id);if(!ids.length)return;
+    const q=await sb.rpc("callejero_resueltos",{ids});if(q.error||!q.data||!q.data.length)return;let cx=false;
+    for(const x of q.data){const id=+x.id;if(!REP.del.includes(id)){REP.del.push(id);const r=REP.list.find(r=>r.id===id);if(r&&r.cx)cx=true;}}
+    saveRep();if(typeof renderRep==="function")renderRep();if(cx)cxRefresh();}catch(_){}}
 const repCan=()=>!!(sb&&sbUser);
 function repVisible(){const d=new Set(REP.del);return REP.list.filter(r=>!d.has(r.id)).sort((a,b)=>b.id-a.id);}
 function addReportUI(info){const pn=$("panel");const btn=document.createElement("button");btn.className="rep-link";btn.hidden=!repCan();btn.textContent="⚑ Hay un error en la corrección";
