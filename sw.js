@@ -1,4 +1,4 @@
-const CACHE = "callejero-v220";
+const CACHE = "callejero-v221";
 const FILES = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./ex.json", "./cn.json", "./fc.json", "./dr.json"];
 const DATAFILES = ["./data/mapa.f3b15a2a09.js", "./data/areas.a275c11354.js", "./data/giros.393c44fc53.js", "./data/senales.b20f12bd36.js"];
 const KEEP = ["cdn.jsdelivr.net", "fonts.googleapis.com", "fonts.gstatic.com"];

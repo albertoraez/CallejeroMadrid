@@ -322,7 +322,7 @@ textarea{width:100%;min-height:90px;font:12px/1.3 ui-monospace,Menlo,monospace;b
   <div class="sp-logo"><span class="sp-ring"></span><img src="icon-192.png" alt=""></div>
   <div class="sp-t">Callejero<b>Bomberos Madrid</b></div>
   <div class="sp-bar"><i></i></div>
-  <div class="sp-v" id="sp-v">v0.2.95</div>
+  <div class="sp-v" id="sp-v">v0.2.96</div>
 </div></div>
 <style>
 #splash{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:var(--bg);transition:opacity .45s cubic-bezier(.4,0,.2,1),visibility .45s}
@@ -1288,7 +1288,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.2.95";
+const APPVER="0.2.96";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -2278,7 +2278,9 @@ function showUne(o,X,Y,key,p,q){
 /* ¿Qué vía une X con Y? */
 function cardUne(o,key,p){
   const sc=x=>(+x.imp||0)+(/^(Plaza|Glorieta|Puerta)/.test(x.n)?3:0)+Math.random()*1.5;
-  const T=touchList(o,90).filter(x=>linkSeen(o,x)).map(x=>[sc(x),x]).sort((a,b)=>b[0]-a[0]).slice(0,7).map(t=>t[1]);
+  /* solo vías que se conectan en coche con o (hay un giro entre ellas), no que se tocan por escaleras o zonas peatonales */
+  if(!window._CNP&&CN.length){window._CNP=new Set();for(const c of CN){const A=cnA(c),B=cnB(c);if(A&&B){_CNP.add(A.key+"|"+B.key);_CNP.add(B.key+"|"+A.key);}}}
+  const T=touchList(o,90).filter(x=>linkSeen(o,x)&&(!window._CNP||_CNP.has(o.key+"|"+x.key))).map(x=>[sc(x),x]).sort((a,b)=>b[0]-a[0]).slice(0,7).map(t=>t[1]);
   for(let i=0;i<T.length;i++)for(let j=i+1;j<T.length;j++){const X=T[i],Y=T[j];
     if(touches(X,Y,30)||cdist(X,Y)<120)continue;
     return showUne(o,X,Y,key,p,'¿Qué vía <span class="k">une</span> <b>'+esc(X.n)+'</b> con <b>'+esc(Y.n)+'</b>?');}
@@ -2460,7 +2462,10 @@ function exItems(q,o){const sIt=id=>{const x=byKey["s"+id];return {n:x.n,sid:x.i
   const ep=(nm,t,id)=>{if(t!=="h")return sIt(id);const h=H.find(h=>h.n===nm),st=byKey["s"+h.st];return {n:h.n,sid:st.i,b:st.b,o:h,hito:true,via:st.n};};
   return [ep(q.a,q.at,o[0])].concat(o.slice(1,-1).map(sIt)).concat([ep(q.b,q.bt,o[o.length-1])]);}
 /* «P – X – P»: la vuelta por X (plaza o glorieta) se escribe como cambio de sentido */
-const stepNames=o=>o.map((id,i)=>{const n=(byKey["s"+id]||{}).n||"?";return i>0&&i<o.length-1&&o[i-1]===o[i+1]&&o[i-1]!==id?"cambio de sentido en "+n:n;});
+/* «cambio de sentido en X» solo cuando el generador comprobó en el mapa que ahí se da la vuelta (no al cruzar una plaza siguiendo recto) */
+let UTK=null;const utk=()=>UTK||(UTK=new Set(lsGet("utk")||[]));
+function utAdd(k){const S_=utk();if(S_.has(k))return;S_.add(k);const L=[...S_].slice(-600);UTK=new Set(L);lsSet("utk",L);}
+const stepNames=o=>{const K=o.join(",");return o.map((id,i)=>{const n=(byKey["s"+id]||{}).n||"?";return i>0&&i<o.length-1&&o[i-1]===o[i+1]&&o[i-1]!==id&&utk().has(K+"@"+i)?"cambio de sentido en "+n:n;});};
 function exText(q,o){return (q.at!=="h"?[]:[q.a]).concat(stepNames(o)).concat(q.bt!=="h"?[]:[q.b]).join(" – ")+".";}
 const EXDAY=10;
 /* preguntas de examen que ya puedes hacer: todas sus vías e hitos vistos */
@@ -2854,7 +2859,10 @@ async function checkRoute(items,prio){
       const st=(f===2||f===3||f==="rev"||f===1)?"bad":"ok";const key=st+"|"+si;if(cur&&cur.key===key){cur.pts.push(xy(b));}else{cur={key,st,si,pts:[xy(a),xy(b)]};segs.push(cur);}}};
   let warn=false;
   while(start<items.length-1){const sub=items.slice(start);let lastOk=null,fail=null;
-    for(let k=2;k<=sub.length;k++){const p=routeSearch(sub.slice(0,k),{st:base,ped:prio});if(p){lastOk=p;continue;}fail=k;break;}
+    /* no vale dar la vuelta por calles que no se nombran (bajar y volver a subir por la misma calle) */
+    const hasRev=(p,its)=>{const pos=new Map();for(let j=0;j<p.length;j++){const m=p[j],r=pos.get(m[1]+","+m[0]);
+      if(r!=null)for(let t=r;t<=j;t++){const [a,b2]=p[t];if(!its.some(it=>member(it,a,b2)))return true;}pos.set(m[0]+","+m[1],j);}return false;};
+    for(let k=2;k<=sub.length;k++){const p=routeSearch(sub.slice(0,k),{st:base,ped:prio});if(p&&!hasRev(p,sub.slice(0,k))){lastOk=p;continue;}fail=k;break;}
     if(fail===null){addPath(lastOk);if(lastOk.some(m=>m[2]===4))warn=true;for(let i=0;i<sub.length-1;i++)steps.push({ok:true});break;}
     for(let i=0;i<fail-2;i++)steps.push({ok:true});
     const pre=sub.slice(0,fail);
@@ -3418,9 +3426,9 @@ function dvIds(p){const ids=[];for(let i=1;i<p.length;i++){const sid=ESID.get(p[
     const last=out[out.length-1];
     if(last&&last.id===x[0]&&drop.length){/* misma vía antes y después: si es una vuelta, se nombra la plaza o glorieta por la que se da */
       let d=Math.abs(hd(last.a,last.b)-hd(x[2],x[4]||x[3]));if(d>Math.PI)d=2*Math.PI-d;const X=drop.filter(z=>z[0]!==x[0]).sort((a,b)=>b[1]-a[1])[0];
-      if(d>2.3&&X)out.push({id:X[0]});}
+      if(d>2.3&&X)out.push({id:X[0],ut:1});}
     if(!last||out[out.length-1].id!==x[0])out.push({id:x[0],a:x[3],b:x[4]});else{const o=out[out.length-1];o.a=x[3];o.b=x[4];}drop=[];});
-  return out.map(o=>o.id);}
+  const R_=out.map(o=>o.id),K=R_.join(",");out.forEach((o,i)=>{if(o.ut)utAdd(K+"@"+i);});return R_;}
 const dvLen=p=>{let l=0;for(let i=1;i<p.length;i++)l+=eLen(p[i-1],p[i]);return Math.round(l);};
 function dvQ(o){const q={a:DV.A.n,b:DV.B.n,at:DV.A.t,bt:DV.B.t};if(DV.A.a2)q.a2=DV.A.a2;if(DV.B.a2)q.b2=DV.B.a2;return q;}
 function dvFix(ids){const o=ids.slice();if(DV.A.t==="h"&&o[0]!==DV.A.sids[0])o.unshift(DV.A.sids[0]);if(DV.B.t==="h"&&o[o.length-1]!==DV.B.sids[0])o.push(DV.B.sids[0]);
