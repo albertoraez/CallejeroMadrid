@@ -322,7 +322,7 @@ textarea{width:100%;min-height:90px;font:12px/1.3 ui-monospace,Menlo,monospace;b
   <div class="sp-logo"><span class="sp-ring"></span><img src="icon-192.png" alt=""></div>
   <div class="sp-t">Callejero<b>Bomberos Madrid</b></div>
   <div class="sp-bar"><i></i></div>
-  <div class="sp-v" id="sp-v">v0.2.94</div>
+  <div class="sp-v" id="sp-v">v0.2.95</div>
 </div></div>
 <style>
 #splash{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:var(--bg);transition:opacity .45s cubic-bezier(.4,0,.2,1),visibility .45s}
@@ -1288,7 +1288,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.2.94";
+const APPVER="0.2.95";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -2566,9 +2566,12 @@ const TYW={calle:"calle",c:"calle",cl:"calle",avenida:"avenida",av:"avenida",avd
 const STOPW=new Set(["de","del","la","las","los","el","y","e","a","al","en"]);
 const nrm=t=>t.normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().replace(/\.?º/g,"o").replace(/\.?ª/g,"a").replace(/c\/(?=\S)/g,"c ").replace(/[^a-z0-9ñ]+/g," ").trim();
 function parseNm(t,typed){let w=nrm(t).split(" ").filter(Boolean),ty="";
-  if(typed!==false){if(w[0]==="paso"&&(w[1]==="elevado"||w[1]==="superior")){ty="puente";w=w.slice(2);}else if(w.length>1&&TYW[w[0]]){ty=TYW[w[0]];w=w.slice(1);}}
+  if(typed!==false){if(w[0]==="paso"&&(w[1]==="elevado"||w[1]==="superior")){ty="puente";w=w.slice(2);}else if(w.length>1&&TYW[w[0]]){ty=TYW[w[0]];w=w.slice(1);}
+    /* tipo de vía con una letra mal («ronde», «calel», «avenda») */
+    else if(w.length>1&&w[0].length>=4&&!STOPW.has(w[0])){const k=Object.keys(TYW).find(k=>k.length>=4&&lev(k,w[0])<=1);if(k){ty=TYW[k];w=w.slice(1);}}}
   w=w.filter(x=>!STOPW.has(x));return {ty,core:w.join(" "),w};}
-function lev(a,b){if(a===b)return 0;const m=a.length,n=b.length;if(!m)return n;if(!n)return m;let p=Array(n+1).fill(0).map((_,j)=>j);for(let i=1;i<=m;i++){const q=[i];for(let j=1;j<=n;j++)q[j]=Math.min(p[j]+1,q[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=q;}return p[n];}
+/* distancia de edición; dos letras cambiadas de orden («valencai») cuentan como un solo fallo */
+function lev(a,b){if(a===b)return 0;const m=a.length,n=b.length;if(!m)return n;if(!n)return m;let pp=null,p=Array(n+1).fill(0).map((_,j)=>j);for(let i=1;i<=m;i++){const q=[i];for(let j=1;j<=n;j++){q[j]=Math.min(p[j]+1,q[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));if(pp&&i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1])q[j]=Math.min(q[j],pp[j-2]+1);}pp=p;p=q;}return p[n];}
 const tolOf=L=>L<=4?0:L<=8?1:L<=14?2:3;
 let CORES=null;function cores(){if(CORES)return CORES;CORES=new Map();for(const o of S){const p=parseNm(o.n);let L=CORES.get(p.core);if(!L)CORES.set(p.core,L=[]);L.push(o);}return CORES;}
 const TYNAME={calle:"Calle",avenida:"Avenida",plaza:"Plaza",paseo:"Paseo",ronda:"Ronda",glorieta:"Glorieta",camino:"Camino",carretera:"Carretera",carrera:"Carrera",travesia:"Travesía",costanilla:"Costanilla",cuesta:"Cuesta",autovia:"Autovía",autopista:"Autopista",puente:"Puente",bulevar:"Bulevar",pasaje:"Pasaje",canada:"Cañada",acceso:"Acceso"};
