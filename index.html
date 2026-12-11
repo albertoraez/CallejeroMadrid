@@ -327,7 +327,7 @@ textarea{width:100%;min-height:90px;font:12px/1.3 ui-monospace,Menlo,monospace;b
   <div class="sp-logo"><span class="sp-ring"></span><img src="icon-192.png" alt=""></div>
   <div class="sp-t">Callejero<b>Bomberos Madrid</b></div>
   <div class="sp-bar"><i></i></div>
-  <div class="sp-v" id="sp-v">v0.3.0</div>
+  <div class="sp-v" id="sp-v">v0.3.1</div>
 </div></div>
 <style>
 #splash{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:var(--bg);transition:opacity .45s cubic-bezier(.4,0,.2,1),visibility .45s}
@@ -1293,7 +1293,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.3.0";
+const APPVER="0.3.1";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -1464,6 +1464,8 @@ async function startSession(){
   setTimeout(()=>{genKick();setTimeout(genKick,8000);},3000);
   refreshKnown();show("study");nextCard();
 }
+/* lo que se enseña en «Quedan» no sube: las tarjetas falladas vuelven, pero ya estaban contadas */
+function leftTxt(v){const s=session;if(!s||s.drive||typeof v!=="number")return v;if(s.shownLeft!=null)v=Math.min(v,s.shownLeft);s.shownLeft=v;return v;}
 function remaining(){const s=session;if(s.drive)return s.drive.max?Math.max(0,s.drive.max-s.drive.n):"∞";return s.rev.length+s.learn.length+s.news.length*3+(s.cnews?s.cnews.length*2:0);}
 /* espaciado: la misma vía o hito no vuelve hasta pasadas al menos 4 tarjetas de otras cosas */
 const itemOfKey=k=>k[0]==="q"?k:k[0]==="j"?(()=>{const c=CNI.get(+k.slice(1,-1));return c?c.a:k;})():k.slice(0,-1);
@@ -1535,11 +1537,12 @@ function nextCard(){if(session)session.svOn=false;
   if(session&&session.drive){driveStep();return;}
   const s=session;if(s.deadline&&Date.now()>s.deadline){s.rev=[];s.learn=[];}
   /* estudio diario: pasado el tiempo elegido no entra nada nuevo; se cierran las que están a medias y los repasos quedan para mañana */
-  const p=pick();s.cur=p;s.answered=false;s.wrote=false;
+  /* «Quedan» incluye la tarjeta que se va a enseñar: se cuenta antes de sacarla de la cola (así no sube y baja) */
+  const r0=remaining();const p=pick();s.cur=p;s.answered=false;s.wrote=false;
   if(p){const it=p.key?itemOfKey(p.key):p.o?p.o.key:p.items&&p.items[0]?(p.items[0].key||p.items[0].a):null;if(it){s.recent=(s.recent||[]).concat([it]).slice(-8);}}
   {const ib=document.getElementById("info2");if(ib)ib.style.display="none";}mapS.focus=null;mapS.focusRun=null;
   mapS.hl=[];mapS.pins=[];mapS.labels=[];mapS.onTap=null;mapS.showNames=false;mapS.showDir=false;mapS.route=null;mapS.extraDraw=null;mapS.chk=null;hideMap(false);s.hint=false;$("v-study").classList.remove("exdone","exq","exmode");
-  $("st-left").textContent=p?"Quedan "+remaining():"";
+  $("st-left").textContent=p?"Quedan "+leftTxt(Math.max(r0,remaining()+1)):"";
   if(!p){s.ended=true;finish();return;}
   if(p.type==="intro")renderIntro(p.o);else if(p.type==="cintro")renderCIntro(p.items);else if(p.type==="bintro")renderBIntro(p.g,p.items,p.part,p.parts,p.prev);else if(p.type==="groute")renderGRoute(p.r);else if(p.type==="fintro")renderFIntro(p.ch);else if(p.type==="exh")renderExam("e"+p.i+"e");else renderCard(p);
 }
@@ -2083,7 +2086,7 @@ function renderCard(p){
       grade(key,res,p.learn);
       const msg=res===2?(d<1?"Correcto.":"Correcto, a "+fmtD(d)+"."):res===1?"Casi: te has quedado a "+fmtD(d)+".":"Fallo: estaba a "+fmtD(d)+".";
       $("panel").innerHTML='<div class="fb '+(res===2?"ok":res===1?"warn":"bad")+'">'+msg+'</div><button class="btn primary block" id="b-next">Siguiente</button>';
-      $("b-next").onclick=nextCard;$("st-left").textContent="Quedan "+remaining();
+      $("b-next").onclick=nextCard;$("st-left").textContent="Quedan "+leftTxt(remaining());
       const ll=toLL(pin[0],pin[1]);addReportUI({app:msg+" (posición de la app: "+o.n+")",user:"punto marcado en "+ll[0].toFixed(5)+", "+ll[1].toFixed(5)});
     };
   }
@@ -2594,7 +2597,7 @@ function renderExam(key){
     const nx=document.createElement("button");nx.className="btn primary block";nx.textContent="Siguiente";nx.onclick=nextCard;pn.appendChild(nx);
     if(!sim)addReportUI({app:"ABC"[q.c]+") "+exText(q,q.o[q.c]),user:"ABC"[k]+") "+exText(q,q.o[k])});
     const f=lsGet("exf3")||{};if(ok)delete f[i];else f[i]=1;lsSet("exf3",f);
-    if(hoy){session.done++;}else grade(key,ok?(session.hint?1:2):0,null);$("st-left").textContent=session.deadline?$("st-left").textContent:"Quedan "+remaining();
+    if(hoy){session.done++;}else grade(key,ok?(session.hint?1:2):0,null);$("st-left").textContent=session.deadline?$("st-left").textContent:"Quedan "+leftTxt(remaining());
     if(sim){nextCard();return;}
     const cache={};const view=async j=>{res.querySelectorAll(".exv button").forEach(b=>b.classList.toggle("on",+b.dataset.j===j));
       const its=exItems(q,q.o[j]);if(!cache[j]){await ensureTiles(itemsBox(its));cache[j]=await checkRoute(its,false);}
@@ -2695,7 +2698,7 @@ function writeQ(right,check,cb,opts){if(session)session.wrote=true;
     let sub=m.other?"«"+m.other+"» es otra vía distinta.":m.why==="tipo"?"El nombre está bien, pero el tipo de vía no.":m.why==="varias"?"Hay varias vías con ese nombre: escribe también el tipo (calle, plaza…).":m.why==="incompleto"?"Te falta parte del nombre.":m.typo&&r===2?"Ojo a cómo se escribe.":"";
     if(m.r===2&&r<2&&opts.capWhy)sub=opts.capWhy;
     pn.innerHTML='<div class="w-ans'+(v===null?" none":"")+'">'+(v===null?"No me acuerdo":esc(v))+'</div><div class="fb '+cls+'">'+esc(msg)+'</div>'+(sub?'<p class="note">'+esc(sub)+'</p>':'');
-    cb(r,v);$("st-left").textContent="Quedan "+remaining();
+    cb(r,v);$("st-left").textContent="Quedan "+leftTxt(remaining());
     const nx=document.createElement("button");nx.className="btn primary block";nx.textContent="Siguiente";nx.onclick=nextCard;pn.appendChild(nx);
     addReportUI({app:right,user:v===null?"(no me acuerdo)":v});};
   ok.onclick=()=>done(inp.value.trim());$("w-no").onclick=()=>done(null);
@@ -3072,7 +3075,7 @@ function options(list,right,cb,isHalf){
     b.onclick=()=>{if(session.answered)return;session.answered=true;const ok=t===right,half=!ok&&!!(isHalf&&isHalf(t));
       [...pn.querySelectorAll(".opt")].forEach(x=>{if(x.textContent===right)x.classList.add("good");else if(x===b)x.classList.add(half?"half":"wrong");x.disabled=true;});
       if(half){const fb=document.createElement("div");fb.className="fb warn";fb.textContent="Medio bien: el recorrido sí es incorrecto, pero por otro motivo.";pn.appendChild(fb);}
-      cb(ok,half);$("st-left").textContent="Quedan "+remaining();
+      cb(ok,half);$("st-left").textContent="Quedan "+leftTxt(remaining());
       const nx=document.createElement("button");nx.className="btn primary block";nx.textContent="Siguiente";nx.onclick=nextCard;pn.appendChild(nx);
       addReportUI({app:right,user:t});
     };pn.appendChild(b);});
