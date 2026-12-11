@@ -160,6 +160,7 @@ h2{font-family:var(--f-display);font-weight:600;font-size:20px;margin:0;letter-s
 canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
 .dr-cur{display:flex;align-items:center;gap:8px;background:var(--surface2,rgba(255,255,255,.06));border-radius:10px;padding:8px 10px;font-size:15px}.dr-cur span{margin-left:auto;opacity:.8}
 .dr-man{display:flex;flex-direction:column;align-items:center;padding:8px 0 2px}.dr-lbl{font-size:22px;font-weight:600;margin-top:4px}.dr-sub{opacity:.7;font-size:14px}
+.dr-where{background:var(--warn-soft);border-radius:10px;padding:8px 10px;margin-bottom:8px;font-size:.92em}
 .dr-dots{display:flex;gap:4px;justify-content:center;margin:6px 0}.dr-dots span{width:8px;height:8px;border-radius:50%}
 .dr-ok,.dr-no{border-radius:10px;padding:10px;text-align:center;font-size:17px;margin-top:6px}.dr-ok{background:rgba(34,197,94,.18);color:var(--ok)}.dr-no{background:rgba(239,68,68,.18);color:var(--bad)}
 .svbtn{position:absolute;left:10px;bottom:10px;width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--surface);display:flex;align-items:center;justify-content:center}
@@ -326,7 +327,7 @@ textarea{width:100%;min-height:90px;font:12px/1.3 ui-monospace,Menlo,monospace;b
   <div class="sp-logo"><span class="sp-ring"></span><img src="icon-192.png" alt=""></div>
   <div class="sp-t">Callejero<b>Bomberos Madrid</b></div>
   <div class="sp-bar"><i></i></div>
-  <div class="sp-v" id="sp-v">v0.2.99</div>
+  <div class="sp-v" id="sp-v">v0.3.0</div>
 </div></div>
 <style>
 #splash{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:var(--bg);transition:opacity .45s cubic-bezier(.4,0,.2,1),visibility .45s}
@@ -1292,7 +1293,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.2.99";
+const APPVER="0.3.0";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -1771,10 +1772,10 @@ function driveStep(){const s=session,D=s.drive;s.answered=false;
   /* bucle (vuelves al mismo sitio una y otra vez): sigues desde otro punto cercano */
   const sk=st.A.i+"|"+st.h;D.keys=(D.keys||[]).slice(-12);let loopMsg="";
   if(plan.length&&D.keys.filter(k=>k===sk).length>=2){const av=new Set(D.trail.slice(-8).map(o=>o.n).concat([st.A.n]));const ns=drNewStart(st.P,av);
-    if(ns){D.st=st=ns;plan=drPlan(st);D.keys=[];loopMsg="↪︎ Para no dar vueltas en círculo, <b>sigues desde otro punto cercano</b>.";}}
+    if(ns){D.st=st=ns;plan=drPlan(st);D.keys=[];D.cont=false;D.jump=true;loopMsg="↪︎ Para no dar vueltas en círculo, <b>sigues desde otro punto cercano</b>.";}}
   D.keys.push(st.A.i+"|"+st.h);
   if(!plan.length){const st0=st;
-    {const ns=drNewStart(st.P)||drNewStart();if(!ns){driveEnd();return;}D.st=st=ns;plan=drPlan(st);restart=drIn(st0.A)?"↪︎ Desde <b>"+esc(st0.A.n)+"</b> ya no hay giros que preguntarte (sus salidas dan a calles fuera del temario): <b>sigues desde un punto cercano</b>.":"↪︎ Has salido de la zona por <b>"+esc(st0.A.n)+"</b>; vuelves a entrar por aquí cerca.";}}
+    {const ns=drNewStart(st.P)||drNewStart();if(!ns){driveEnd();return;}D.st=st=ns;plan=drPlan(st);D.cont=false;D.jump=true;restart=drIn(st0.A)?"↪︎ Desde <b>"+esc(st0.A.n)+"</b> ya no hay giros que preguntarte (sus salidas dan a calles fuera del temario): <b>sigues desde un punto cercano</b>.":"↪︎ Has salido de la zona por <b>"+esc(st0.A.n)+"</b>; vuelves a entrar por aquí cerca.";}}
   /* no dar vueltas en círculo: las calles por las que acabas de pasar pesan muy poco */
   const rec=new Set(D.trail.slice(-6).map(o=>o.n)),wt=p=>p.w*(rec.has(p.B.n)?0.08:1);
   let tot=plan.reduce((a,b)=>a+wt(b),0),r=Math.random()*tot,ins=plan[0];for(const p of plan){if(r<wt(p)){ins=p;break;}r-=wt(p);}
@@ -1782,7 +1783,8 @@ function driveStep(){const s=session,D=s.drive;s.answered=false;
   if(loopMsg&&!restart)restart=loopMsg;
   const dots=(D.hist||[]).slice(-12).map(o=>'<span style="background:'+(o?"var(--ok)":"var(--bad)")+'"></span>').join("");
   $("prompt").innerHTML=(restart?'<div class="fb warn" style="margin-bottom:8px">'+restart+'</div>':'')+
-    (st.prev&&/sales de la plaza|rodeo|vuelves/.test(st.prev)?'<div class="ctx" style="font-size:.85em">'+st.prev+'</div>':'')+
+    /* dónde estás: al empezar, al recolocarte o tras un fallo hay que decirlo claro (sin mapa no se ve) */
+    (st.prev&&(!D.cont||/sales de la plaza|rodeo|vuelves/.test(st.prev))?'<div class="ctx dr-where">📍 '+(!D.cont?'<b>Empiezas aquí:</b> ':'')+st.prev+' Ahora vas por <b>'+esc(st.A.n)+'</b> hacia el <b>'+DIRN[st.h]+'</b>.</div>':'')+
     '<div class="dr-cur">🚗 <b>'+esc(st.A.n)+'</b><span>'+["↑","↗","→","↘","↓","↙","←","↖"][st.h]+' '+DIRN[st.h]+'</span></div>'+
     '<div class="dr-man">'+drSchem(ins)+'<div class="dr-lbl">'+drLbl(ins)+'</div><div class="dr-sub">¿cómo se llama?</div></div><div class="dr-dots">'+dots+'</div><div id="dr-fb"></div>';
   /* mapa */
@@ -1794,15 +1796,15 @@ function driveStep(){const s=session,D=s.drive;s.answered=false;
   hideMap(!DR.map);
   const right=ins.B.n;window._R=right;
   const after=ok=>{s.done++;if(ok)s.ok++;s.streak=ok?(s.streak||0)+1:0;s.bestRun=Math.max(s.bestRun||0,s.streak);
-    if(!ok&&!D.max)D.over=true;(D.hist=D.hist||[]).push(ok);
+    if(!ok&&!D.max)D.over=true;(D.hist=D.hist||[]).push(ok);(D.path=D.path||[]).push({p:man,ok});
     /* acierto: destello y sigue sola, sin enseñar el mapa */
     if(ok){$("dr-fb").innerHTML='<div class="dr-ok">✓ '+esc(ins.B.n)+'</div>';D.trail.push(st.A);
       if(ins.plaza)D.st=drPastPlaza(st,ins.B);else{const ns=drAfterTurn(ins.c);D.st=ns||{A:ins.B,h:drExitH(ins.c),P:[ins.c.x,ins.c.y],prev:''};}
       $("st-left").textContent="Aciertos "+s.ok+"/"+s.done+(s.streak>=3?" · racha "+s.streak+" 🔥":"");
       const nb=[...$("panel").querySelectorAll(".btn.primary")].pop();if(nb)nb.style.visibility="hidden";
       setTimeout(()=>{const nb=[...$("panel").querySelectorAll(".btn.primary")].pop();if(nb)nb.style.visibility="hidden";},0);
-      s.animNext=true;drAnimOk(man,st,()=>{if(session===s&&s.answered)nextCard();});return;}
-    $("dr-fb").innerHTML='<div class="dr-no">✗ Era <b>'+esc(ins.B.n)+'</b></div>';
+      s.animNext=true;D.cont=true;drAnimOk(man,st,()=>{if(session===s&&s.answered)nextCard();});return;}
+    $("dr-fb").innerHTML='<div class="dr-no">✗ Era <b>'+esc(ins.B.n)+'</b></div>';D.cont=true;
     hideMap(false);mapS.resize();mapS.showNames=true;
     const B=ins.B;mapS.hl=[{s:st.A,color:COL.target,w:2.2},{s:B,color:ok?(COL.ok||"#16a34a"):"#dc2626",w:2.6}];mapS.labels=[{s:st.A,force:true},{s:B,force:true}];
     mapS.extraDraw=cx=>{if(fromP)cnArrow(cx,fromP,"#9ca3af",4);cnArrow(cx,man,ok?(COL.ok||"#16a34a"):"#dc2626",6);drCar(cx,st);};
@@ -1823,8 +1825,19 @@ function driveStep(){const s=session,D=s.drive;s.answered=false;
     options(shuffle(ds.slice(0,3).concat([right])),right,ok=>after(ok));}}
 function driveEnd(){const s=session,D=s.drive;hideMap(false);mapS.resize();
   $("st-tag").textContent="Fin";$("st-tag").className="tag";
-  const tr=D.trail;mapS.hl=tr.map((o,i)=>({s:o,color:FCCOL[i%FCCOL.length],w:2}));mapS.labels=tr.slice(-8).map(o=>({s:o,force:true}));mapS.extraDraw=null;
-  if(tr.length){const b=[1e9,1e9,-1e9,-1e9];for(const o of tr){b[0]=Math.min(b[0],o.b[0]);b[1]=Math.min(b[1],o.b[1]);b[2]=Math.max(b[2],o.b[2]);b[3]=Math.max(b[3],o.b[3]);}mapS.fit(b,500);}
+  const tr=D.trail;mapS.hl=tr.map((o,i)=>({s:o,color:FCCOL[i%FCCOL.length],w:1.4,alpha:.45}));mapS.labels=tr.slice(-8).map(o=>({s:o,force:true}));
+  /* el recorrido que has hecho: cada maniobra (verde si acertaste, roja si no), con el inicio y el final */
+  const PP=(D.path||[]).filter(x=>x.p&&x.p.length>1);
+  mapS.extraDraw=cx=>{/* tramos entre maniobras: línea discontinua para que se lea como un recorrido seguido */
+    cx.save();cx.setLineDash([6,6]);cx.lineWidth=3;cx.strokeStyle="#6b7280";for(let i=1;i<PP.length;i++){const a=PP[i-1].p[PP[i-1].p.length-1],z=PP[i].p[0],qa=mapS.toScreen(a[0],a[1]),qz=mapS.toScreen(z[0],z[1]);cx.beginPath();cx.moveTo(qa[0],qa[1]);cx.lineTo(qz[0],qz[1]);cx.stroke();}cx.restore();
+    PP.forEach(x=>cnArrow(cx,x.p,x.ok?"#16a34a":"#dc2626",5));
+    if(PP.length){const a=PP[0].p[0],z=PP[PP.length-1].p[PP[PP.length-1].p.length-1];
+      for(const [P,c] of [[a,"#378ADD"],[z,"#111827"]]){const q=mapS.toScreen(P[0],P[1]);cx.beginPath();cx.arc(q[0],q[1],8,0,7);cx.fillStyle=c;cx.fill();cx.lineWidth=2.5;cx.strokeStyle="#fff";cx.stroke();}}};
+  if(PP.length){const b=[1e9,1e9,-1e9,-1e9];for(const x of PP)for(const P of x.p){b[0]=Math.min(b[0],P[0]);b[1]=Math.min(b[1],P[1]);b[2]=Math.max(b[2],P[0]);b[3]=Math.max(b[3],P[1]);}mapS.fit([b[0]-120,b[1]-120,b[2]+120,b[3]+120],400);}
+  else if(tr.length){const b=[1e9,1e9,-1e9,-1e9];for(const o of tr){b[0]=Math.min(b[0],o.b[0]);b[1]=Math.min(b[1],o.b[1]);b[2]=Math.max(b[2],o.b[2]);b[3]=Math.max(b[3],o.b[3]);}mapS.fit(b,500);}
+  /* sin saltos: el recorrido se dibuja como en el comprobador (cada vía de un color, numeradas) */
+  if(!D.jump&&tr.length){const L=[];for(const o of tr.concat(D.st&&D.st.A?[D.st.A]:[]))if(o&&o.kind==="s"&&(!L.length||L[L.length-1]!==o))L.push(o);
+    if(L.length>=2){const its=L.map(o=>({n:o.n,sid:o.i,b:o.b,o}));checkRoute(its,false).then(R=>{if(session!==s)return;R.items=its;mapS.extraDraw=null;drawChk(mapS,R);}).catch(()=>{});}}
   const best=lsGet("drBest")||0;if(!D.max&&s.ok>best)lsSet("drBest",s.ok);
   $("prompt").innerHTML='<div class="q">'+(D.max?"Recorrido terminado":"Te has perdido")+'</div><div class="extra">Aciertos: <b>'+s.ok+'</b> de '+s.done+((s.bestRun||0)>=3?' · mejor racha '+s.bestRun+' 🔥':'')+(!D.max?' · récord sin límite: '+Math.max(best,s.ok):'')+'</div><div class="extra">'+tr.map(o=>esc(o.n)).join(" → ")+'</div>';
   $("panel").innerHTML='<button class="btn primary block" id="dr-again">Otra vez</button><button class="btn block" id="dr-fin">Volver</button>';
