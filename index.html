@@ -322,7 +322,7 @@ textarea{width:100%;min-height:90px;font:12px/1.3 ui-monospace,Menlo,monospace;b
   <div class="sp-logo"><span class="sp-ring"></span><img src="icon-192.png" alt=""></div>
   <div class="sp-t">Callejero<b>Bomberos Madrid</b></div>
   <div class="sp-bar"><i></i></div>
-  <div class="sp-v" id="sp-v">v0.2.96</div>
+  <div class="sp-v" id="sp-v">v0.2.97</div>
 </div></div>
 <style>
 #splash{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:var(--bg);transition:opacity .45s cubic-bezier(.4,0,.2,1),visibility .45s}
@@ -1288,7 +1288,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.2.96";
+const APPVER="0.2.97";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -1897,7 +1897,10 @@ function renderIntro(o){
   $("prompt").innerHTML='<div class="q">'+(o.kind==="s"?"Vía":"Hito")+" · "+esc(zoneName(o))+'</div><div class="placa">'+esc(o.n)+"</div>"+(o.kind==="h"&&o.a?'<div class="extra">'+esc(o.a)+"</div>":"");
   if(o.kind==="s"){mapS.hl=[{s:o,color:COL.target}];mapS.labels=contextLabels(o,6).concat([{s:o,force:true}]);mapS.fit(o.b,spanOf(o,2.1,450));}
   else{mapS.pins=[{x:o.x,y:o.y,color:COL.pin,label:o.n}];mapS.labels=hitoRef(mapS,o,4).concat(contextLabels(o,5).filter(l=>l.s!==o.street));mapS.fit([o.x,o.y,o.x,o.y],1100);}
-  $("panel").innerHTML='<p class="hint">Fíjate en dónde está y qué vías tiene alrededor. Puedes mover y ampliar el mapa.</p><button class="btn primary block" id="b-ok">Entendido</button>';
+  /* Street View del sitio: el hito, o un punto de la propia vía */
+  let svP=null;if(o.kind==="h")svP=[o.x,o.y];else if(o.R&&o.R[0]&&o.R[0].length>=2){const R=o.R[0],k=(Math.floor(R.length/4))*2;svP=[R[k],R[k+1]];}
+  const svA=svP?(()=>{const ll=toLL(svP[0],svP[1]);return '<a class="rep-link sv-l" href="'+svLink(ll[0],ll[1],null)+'" target="_blank" rel="noopener">📷 Street View</a> <span class="note">para ver cómo es el sitio</span>';})():"";
+  $("panel").innerHTML='<p class="hint">Fíjate en dónde está y qué vías tiene alrededor. Puedes mover y ampliar el mapa.</p>'+(svA?'<p>'+svA+'</p>':'')+'<button class="btn primary block" id="b-ok">Entendido</button>';
   $("b-ok").onclick=nextCard;
 }
 const RTCOL=()=>[COL.ok,COL.target,COL.pin,COL.accent,"#0891b2"];
