@@ -158,6 +158,10 @@ h2{font-family:var(--f-display);font-weight:600;font-size:20px;margin:0;letter-s
 #prompt .ctx b{color:var(--accent)}
 .mapwrap{flex:1;min-height:0;position:relative;background:var(--map-bg)}
 canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+.dr-cur{display:flex;align-items:center;gap:8px;background:var(--surface2,rgba(255,255,255,.06));border-radius:10px;padding:8px 10px;font-size:15px}.dr-cur span{margin-left:auto;opacity:.8}
+.dr-man{display:flex;flex-direction:column;align-items:center;padding:8px 0 2px}.dr-lbl{font-size:22px;font-weight:600;margin-top:4px}.dr-sub{opacity:.7;font-size:14px}
+.dr-dots{display:flex;gap:4px;justify-content:center;margin:6px 0}.dr-dots span{width:8px;height:8px;border-radius:50%}
+.dr-ok,.dr-no{border-radius:10px;padding:10px;text-align:center;font-size:17px;margin-top:6px}.dr-ok{background:rgba(34,197,94,.18);color:var(--ok)}.dr-no{background:rgba(239,68,68,.18);color:var(--bad)}
 .svbtn{position:absolute;left:10px;bottom:10px;width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--surface);display:flex;align-items:center;justify-content:center}
 .svbtn svg{width:22px;height:22px;fill:#e8a400;stroke:#7a5600;stroke-width:1}
 .svbtn{touch-action:none;cursor:grab}
@@ -322,7 +326,7 @@ textarea{width:100%;min-height:90px;font:12px/1.3 ui-monospace,Menlo,monospace;b
   <div class="sp-logo"><span class="sp-ring"></span><img src="icon-192.png" alt=""></div>
   <div class="sp-t">Callejero<b>Bomberos Madrid</b></div>
   <div class="sp-bar"><i></i></div>
-  <div class="sp-v" id="sp-v">v0.2.98</div>
+  <div class="sp-v" id="sp-v">v0.2.99</div>
 </div></div>
 <style>
 #splash{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:var(--bg);transition:opacity .45s cubic-bezier(.4,0,.2,1),visibility .45s}
@@ -1288,7 +1292,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.2.98";
+const APPVER="0.2.99";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -1702,12 +1706,35 @@ function drPlan(st,shallow){const J=drAhead(st),opts=[];
       /* en un mismo cruce puede haber dos salidas al mismo lado: entonces la indicación no sería clara */
       const names=new Set(cs.map(c=>cnB(c).n));if(names.size>1){n++;continue;}
       const c=cs[0];seen.add(cnB(c).n);
-      if(n<2)opts.push({txt:'Toma <span class="k">la '+ORD[n]+' a la '+(side===1?"izquierda":"derecha")+'</span>',c,B:cnB(c),w:side===1?1.3:1,d:j.d,q:shallow?2:qual(drAfterTurn(c))});
+      if(n<2)opts.push({txt:'Toma <span class="k">la '+ORD[n]+' a la '+(side===1?"izquierda":"derecha")+'</span>',c,B:cnB(c),w:side===1?1.3:1,d:j.d,q:shallow?2:qual(drAfterTurn(c)),side,nth:n});
       n++;if(n>=2)break;}}
   const pz=drPlaza(st);if(pz)opts.push({txt:'Sigue <span class="k">recto hasta la siguiente plaza</span>',B:pz.o,plaza:true,w:.6,d:pz.d,q:shallow?2:qual(drPastPlaza(st,pz.o))});
   if(shallow)return opts;
   const best=Math.max(0,...opts.map(o=>o.q));return opts.filter(o=>o.q===best);}
 const isPlz=o=>/^(Plaza|Glorieta|Plazuela|Puerta)/.test(o.n);
+/* dibujo esquemático de la maniobra (sin mapa: hay que imaginárselo) */
+function drSchem(ins){const A="#f59e0b",G="var(--line,#4b5563)",W=120,H=120;let g='<svg class="dr-sch" viewBox="0 0 '+W+' '+H+'" width="132" height="132">';
+  g+='<rect x="52" y="4" width="16" height="112" rx="3" fill="'+G+'"/>';
+  let md="M60 108 V20";
+  if(ins.plaza){g+='<circle cx="60" cy="30" r="20" fill="none" stroke="'+G+'" stroke-width="10"/><path d="M60 108 V54" stroke="'+A+'" stroke-width="7" fill="none" stroke-linecap="round"/><path d="M50 62 L60 50 L70 62" stroke="'+A+'" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/>';}
+  else{const n=ins.nth||0,ys=n===0?[46]:[78,34],yT=ys[ys.length-1],L=ins.side===1;
+    for(const y of ys)g+=L?'<rect x="6" y="'+(y-5)+'" width="50" height="10" rx="3" fill="'+G+'"/>':'<rect x="64" y="'+(y-5)+'" width="50" height="10" rx="3" fill="'+G+'"/>';
+    const xe=L?14:106,d=L?-1:1;md='M60 108 V'+(yT+6)+' Q60 '+yT+' '+(60+d*6)+' '+yT+' H'+xe;
+    g+='<path d="M60 108 V'+(yT+6)+' Q60 '+yT+' '+(60+d*6)+' '+yT+' H'+xe+'" stroke="'+A+'" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/>';
+    g+='<path d="M'+(xe-d*10)+' '+(yT-9)+' L'+xe+' '+yT+' L'+(xe-d*10)+' '+(yT+9)+'" stroke="'+A+'" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/>';}
+  g+='<circle class="dr-dot" cx="60" cy="108" r="6" fill="#378ADD" data-md="'+md+'"/></svg>';return g;}
+/* acierto: el puntito recorre la maniobra (dibujo y, si está, mapa) */
+function drAnimOk(man,st,done){const dot=document.querySelector(".dr-dot");if(dot){const svg=dot.ownerSVGElement,md=dot.dataset.md;dot.remove();
+    svg.insertAdjacentHTML("beforeend",'<circle r="7" fill="#378ADD"><animateMotion dur="0.7s" fill="freeze" path="'+md+'"/></circle>');}
+  if(DR.map&&man&&man.length>1){const L=[0];for(let i=1;i<man.length;i++)L.push(L[i-1]+Math.hypot(man[i][0]-man[i-1][0],man[i][1]-man[i-1][1]));const T=L[L.length-1]||1,t0=performance.now(),dur=700;
+    const at=f=>{const d=f*T;let i=1;while(i<L.length-1&&L[i]<d)i++;const u=(d-L[i-1])/((L[i]-L[i-1])||1);return [man[i-1][0]+(man[i][0]-man[i-1][0])*u,man[i-1][1]+(man[i][1]-man[i-1][1])*u];};
+    const base=mapS.extraDraw;let P=man[0];mapS.extraDraw=cx=>{if(base)base(cx);const q=mapS.toScreen(P[0],P[1]);cx.beginPath();cx.arc(q[0],q[1],8,0,7);cx.fillStyle="#378ADD";cx.fill();cx.lineWidth=2.5;cx.strokeStyle="#fff";cx.stroke();};
+    const step=now=>{const f=Math.min(1,(now-t0)/dur);P=at(f*f*(3-2*f));mapS.draw();if(f<1)requestAnimationFrame(step);else setTimeout(done,150);};requestAnimationFrame(step);}
+  else setTimeout(done,800);}
+/* recentrar con animación */
+function fitAnim(m,b,minSpan,ms){const a={cx:m.cx,cy:m.cy,k:m.k};if(!m.W||a.k==null){m.fit(b,minSpan);return;}m.fit(b,minSpan);const z={cx:m.cx,cy:m.cy,k:m.k};const t0=performance.now();ms=ms||450;
+  const step=now=>{const f=Math.min(1,(now-t0)/ms),e=f*f*(3-2*f);m.cx=a.cx+(z.cx-a.cx)*e;m.cy=a.cy+(z.cy-a.cy)*e;m.k=a.k*Math.pow(z.k/a.k,e);m.draw();if(f<1)requestAnimationFrame(step);};m.cx=a.cx;m.cy=a.cy;m.k=a.k;requestAnimationFrame(step);}
+const drLbl=ins=>ins.plaza?"Recto hasta la siguiente plaza":(ins.nth?"2ª":"1ª")+" a la "+(ins.side===1?"izquierda":"derecha");
 /* estado tras hacer el giro c (vienes por A y giras a B); si B es una plaza, sales de ella por una de sus calles */
 function drAfterTurn(c){const A=cnA(c),B=cnB(c),side=c.k===1?"a la izquierda":c.k===2?"a la derecha":"recto";
   let st={A:B,h:drExitH(c),P:[c.x,c.y],from:c},prev='Vienes por <b>'+esc(A.n)+'</b> y giras '+side+' a <b>'+esc(B.n)+'</b>';
@@ -1731,7 +1758,8 @@ function drCar(cx,st){const [hx,hy]=drDir(st.h),q=mapS.toScreen(st.P[0],st.P[1])
   cx.save();cx.translate(q[0],q[1]);cx.rotate(a);cx.beginPath();cx.moveTo(13,0);cx.lineTo(-9,-9);cx.lineTo(-4,0);cx.lineTo(-9,9);cx.closePath();
   cx.fillStyle=COL.accent||"#2563eb";cx.strokeStyle="#fff";cx.lineWidth=2.5;cx.stroke();cx.fill();cx.restore();}
 function drFit(pts){const b=[1e9,1e9,-1e9,-1e9];for(const p of pts){b[0]=Math.min(b[0],p[0]);b[1]=Math.min(b[1],p[1]);b[2]=Math.max(b[2],p[0]);b[3]=Math.max(b[3],p[1]);}
-  const m=90;mapS.fit([b[0]-m,b[1]-m,b[2]+m,b[3]+m],Math.max(260,Math.max(b[2]-b[0],b[3]-b[1])+2*m));}
+  const m=90,B=[b[0]-m,b[1]-m,b[2]+m,b[3]+m],sp=Math.max(260,Math.max(b[2]-b[0],b[3]-b[1])+2*m);
+  if(session&&session.animNext&&DR.map){session.animNext=false;fitAnim(mapS,B,sp,450);}else{if(session)session.animNext=false;mapS.fit(B,sp);}}
 function driveStep(){const s=session,D=s.drive;s.answered=false;
   if((D.max&&D.n>=D.max)||D.over){driveEnd();return;}
   let st=D.st,plan=drPlan(st),restart="";
@@ -1752,7 +1780,11 @@ function driveStep(){const s=session,D=s.drive;s.answered=false;
   let tot=plan.reduce((a,b)=>a+wt(b),0),r=Math.random()*tot,ins=plan[0];for(const p of plan){if(r<wt(p)){ins=p;break;}r-=wt(p);}
   D.n++;$("st-tag").textContent="Conducción · "+D.n+(D.max?"/"+D.max:"");$("st-tag").className="tag";$("st-left").textContent=s.done?("Aciertos "+s.ok+"/"+s.done):"";
   if(loopMsg&&!restart)restart=loopMsg;
-  $("prompt").innerHTML=(restart?'<div class="fb warn" style="margin-bottom:8px">'+restart+'</div>':'')+'<div class="ctx">'+(st.prev?st.prev+' ':'')+'Ahora vas por <b>'+esc(st.A.n)+'</b> hacia el <b>'+DIRN[st.h]+'</b>.</div><div class="q">'+ins.txt+': ¿<span class="k">cómo se llama</span>?</div>';
+  const dots=(D.hist||[]).slice(-12).map(o=>'<span style="background:'+(o?"var(--ok)":"var(--bad)")+'"></span>').join("");
+  $("prompt").innerHTML=(restart?'<div class="fb warn" style="margin-bottom:8px">'+restart+'</div>':'')+
+    (st.prev&&/sales de la plaza|rodeo|vuelves/.test(st.prev)?'<div class="ctx" style="font-size:.85em">'+st.prev+'</div>':'')+
+    '<div class="dr-cur">🚗 <b>'+esc(st.A.n)+'</b><span>'+["↑","↗","→","↘","↓","↙","←","↖"][st.h]+' '+DIRN[st.h]+'</span></div>'+
+    '<div class="dr-man">'+drSchem(ins)+'<div class="dr-lbl">'+drLbl(ins)+'</div><div class="dr-sub">¿cómo se llama?</div></div><div class="dr-dots">'+dots+'</div><div id="dr-fb"></div>';
   /* mapa */
   /* mapa: de dónde vienes (gris), dónde estás (coche) y la maniobra que te piden (ámbar), sin nombres */
   const man=drMan(st,ins),fromP=st.from?cnAppr(st.from).concat([[st.from.x,st.from.y]]):null,AMB="#f59e0b";
@@ -1760,14 +1792,22 @@ function driveStep(){const s=session,D=s.drive;s.answered=false;
   mapS.extraDraw=cx=>{if(fromP)cnArrow(cx,fromP,"#9ca3af",4);cnArrow(cx,man,AMB,6);drCar(cx,st);};
   drFit(man.concat(fromP?fromP.slice(-3):[]));
   hideMap(!DR.map);
-  const right=ins.B.n;
+  const right=ins.B.n;window._R=right;
   const after=ok=>{s.done++;if(ok)s.ok++;s.streak=ok?(s.streak||0)+1:0;s.bestRun=Math.max(s.bestRun||0,s.streak);
-    if(!ok&&!D.max)D.over=true;
+    if(!ok&&!D.max)D.over=true;(D.hist=D.hist||[]).push(ok);
+    /* acierto: destello y sigue sola, sin enseñar el mapa */
+    if(ok){$("dr-fb").innerHTML='<div class="dr-ok">✓ '+esc(ins.B.n)+'</div>';D.trail.push(st.A);
+      if(ins.plaza)D.st=drPastPlaza(st,ins.B);else{const ns=drAfterTurn(ins.c);D.st=ns||{A:ins.B,h:drExitH(ins.c),P:[ins.c.x,ins.c.y],prev:''};}
+      $("st-left").textContent="Aciertos "+s.ok+"/"+s.done+(s.streak>=3?" · racha "+s.streak+" 🔥":"");
+      const nb=[...$("panel").querySelectorAll(".btn.primary")].pop();if(nb)nb.style.visibility="hidden";
+      setTimeout(()=>{const nb=[...$("panel").querySelectorAll(".btn.primary")].pop();if(nb)nb.style.visibility="hidden";},0);
+      s.animNext=true;drAnimOk(man,st,()=>{if(session===s&&s.answered)nextCard();});return;}
+    $("dr-fb").innerHTML='<div class="dr-no">✗ Era <b>'+esc(ins.B.n)+'</b></div>';
     hideMap(false);mapS.resize();mapS.showNames=true;
     const B=ins.B;mapS.hl=[{s:st.A,color:COL.target,w:2.2},{s:B,color:ok?(COL.ok||"#16a34a"):"#dc2626",w:2.6}];mapS.labels=[{s:st.A,force:true},{s:B,force:true}];
     mapS.extraDraw=cx=>{if(fromP)cnArrow(cx,fromP,"#9ca3af",4);cnArrow(cx,man,ok?(COL.ok||"#16a34a"):"#dc2626",6);drCar(cx,st);};
     mapS.draw();
-    $("prompt").insertAdjacentHTML("beforeend",'<div class="extra">'+(ok?"✓ ":"✗ ")+'Era <b>'+esc(B.n)+'</b>'+(ins.d?' (a unos '+Math.round(ins.d/10)*10+' m)':'')+'.</div>');
+
     /* avanzar */
     D.trail.push(st.A);
     if(ins.plaza){const pz=ins.B;
