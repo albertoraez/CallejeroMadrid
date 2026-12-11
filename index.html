@@ -322,7 +322,7 @@ textarea{width:100%;min-height:90px;font:12px/1.3 ui-monospace,Menlo,monospace;b
   <div class="sp-logo"><span class="sp-ring"></span><img src="icon-192.png" alt=""></div>
   <div class="sp-t">Callejero<b>Bomberos Madrid</b></div>
   <div class="sp-bar"><i></i></div>
-  <div class="sp-v" id="sp-v">v0.2.97</div>
+  <div class="sp-v" id="sp-v">v0.2.98</div>
 </div></div>
 <style>
 #splash{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:var(--bg);transition:opacity .45s cubic-bezier(.4,0,.2,1),visibility .45s}
@@ -822,7 +822,7 @@ class MapView{
   zoomAt(f,sx,sy){const w=this.toWorld(sx,sy);this.k=Math.max(0.008,Math.min(6,this.k*f));this.cx=w[0]-(sx-this.W/2)/this.k;this.cy=w[1]+(sy-this.H/2)/this.k;}
   zoom(f){this.zoomAt(f,this.W/2,this.H/2);this.draw();}
   fit(b,minSpan){if(!this.W){this.pendingFit=[b,minSpan];return;}const w=Math.max(b[2]-b[0],minSpan||0),h=Math.max(b[3]-b[1],minSpan||0);this.cx=(b[0]+b[2])/2;this.cy=(b[1]+b[3])/2;this.k=Math.max(0.008,Math.min(6,Math.min((this.W-50)/w,(this.H-50)/h)));this.draw();}
-  draw(){if(typeof mapS!=="undefined"&&this===mapS){const b=document.getElementById("sv2");if(b)b.style.display=session&&session.answered?"flex":"none";studyLayers();}if(this.raf)return;this.raf=requestAnimationFrame(()=>{this.raf=0;
+  draw(){if(typeof mapS!=="undefined"&&this===mapS){const b=document.getElementById("sv2");if(b)b.style.display=session&&(session.answered||session.svOn)?"flex":"none";studyLayers();}if(this.raf)return;this.raf=requestAnimationFrame(()=>{this.raf=0;
       const busy=performance.now()-(this.lastGesture||0)<160;
       if(busy&&this.snap&&this.snapV){this.fast();clearTimeout(this.fullT);this.fullT=setTimeout(()=>this.draw(),170);}
       else{this.paint();this.keepSnap();}});}
@@ -1288,7 +1288,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.2.97";
+const APPVER="0.2.98";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -1526,7 +1526,7 @@ function pick(){const s=session;s.n++;
   if(!s.practice&&!s.review&&!s.finalRoute&&!s.timeUp&&s.done>=8){s.finalRoute=true;const ks=rtKeys(8);
     const r=ks.size>=4?(groupRoute(ks,3,true)||groupRoute(ks,3)):null;if(r)return{type:"groute",r};}
   return null;}
-function nextCard(){
+function nextCard(){if(session)session.svOn=false;
   if(session&&session.drive){driveStep();return;}
   const s=session;if(s.deadline&&Date.now()>s.deadline){s.rev=[];s.learn=[];}
   /* estudio diario: pasado el tiempo elegido no entra nada nuevo; se cierran las que están a medias y los repasos quedan para mañana */
@@ -1871,7 +1871,7 @@ function contextLabels(o,max){const out=[],b=o.kind==="s"?o.b:[o.x,o.y,o.x,o.y],
 function viewFor(o){return o.sk?CITY:ZB[o.z];}
 const spanOf=(o,f,min)=>Math.max(min,f*Math.max(o.b[2]-o.b[0],o.b[3]-o.b[1]));
 function ringDraw(B,col,w,dash){return (c)=>{c.beginPath();for(const R of B.R){for(let i=0;i<R.length;i+=2){const q=mapS.toScreen(R[i],R[i+1]);i?c.lineTo(q[0],q[1]):c.moveTo(q[0],q[1]);}c.closePath();}c.globalAlpha=.07;c.fillStyle=col;c.fill();c.globalAlpha=1;c.lineWidth=w;if(dash)c.setLineDash(dash);c.strokeStyle=col;c.stroke();c.setLineDash([]);};}
-function renderBIntro(g,items,part,parts,prev){
+function renderBIntro(g,items,part,parts,prev){session.svOn=true;
   part=part||1;parts=parts||1;prev=prev||[];
   const ss=items.filter(o=>o.kind==="s"),hh=items.filter(o=>o.kind==="h"),bm=bgMastery(g);
   $("st-tag").textContent=part>1?"Parte "+part+" de "+parts:(bm.seen?"Barrio":"Barrio nuevo");$("st-tag").className="tag new";
@@ -1888,7 +1888,7 @@ function renderBIntro(g,items,part,parts,prev){
   if(g.b>=0&&part===1){const B=ADMB[g.b];for(const R of B.R)for(let i=0;i<R.length;i+=2)add(R[i],R[i+1]);}
   if(b[0]>b[2])add(0,0);mapS.fit([b[0]-150,b[1]-150,b[2]+150,b[3]+150],600);
   $("panel").innerHTML='<button class="btn primary block" id="b-ok">'+(part<parts?"Vistas: a practicar estas "+items.length:"Vistas: empezar")+'</button>';$("b-ok").onclick=nextCard;}
-function renderIntro(o){
+function renderIntro(o){session.svOn=true;
   mapS.showNames=true;
   for(const t of cardTypes(o)){if(!ST.cards[o.key+t]){ST.cards[o.key+t]=[dayNum(),0,230,0,0,nowMin()];}}
   touch(o.key+"n");ST.meta.dNew++;touchMeta();
@@ -1900,7 +1900,7 @@ function renderIntro(o){
   /* Street View del sitio: el hito, o un punto de la propia vía */
   let svP=null;if(o.kind==="h")svP=[o.x,o.y];else if(o.R&&o.R[0]&&o.R[0].length>=2){const R=o.R[0],k=(Math.floor(R.length/4))*2;svP=[R[k],R[k+1]];}
   const svA=svP?(()=>{const ll=toLL(svP[0],svP[1]);return '<a class="rep-link sv-l" href="'+svLink(ll[0],ll[1],null)+'" target="_blank" rel="noopener">📷 Street View</a> <span class="note">para ver cómo es el sitio</span>';})():"";
-  $("panel").innerHTML='<p class="hint">Fíjate en dónde está y qué vías tiene alrededor. Puedes mover y ampliar el mapa.</p>'+(svA?'<p>'+svA+'</p>':'')+'<button class="btn primary block" id="b-ok">Entendido</button>';
+  $("panel").innerHTML='<p class="hint">Fíjate en dónde está y qué vías tiene alrededor. Puedes mover y ampliar el mapa.</p>'+'<button class="btn primary block" id="b-ok">Entendido</button>';
   $("b-ok").onclick=nextCard;
 }
 const RTCOL=()=>[COL.ok,COL.target,COL.pin,COL.accent,"#0891b2"];
@@ -2046,7 +2046,7 @@ const fcStreets=ch=>ch.s.map(i=>byKey["s"+i]).filter(Boolean);
 const fcReady=ch=>!ST.cards["q"+ch.i+"q"]&&fcStreets(ch).length===ch.s.length&&fcStreets(ch).every(knows);
 function fcFit(ch,pad){const b=[1e9,1e9,-1e9,-1e9];for(const q of ch.p){b[0]=Math.min(b[0],q[0]);b[1]=Math.min(b[1],q[1]);b[2]=Math.max(b[2],q[0]);b[3]=Math.max(b[3],q[1]);}mapS.fit([b[0]-pad,b[1]-pad,b[2]+pad,b[3]+pad],320);}
 const FCCOL=["#1c7ed6","#e8590c","#ae3ec9","#2f9e44","#c2255c","#0c8599"];
-function renderFIntro(ch){const s=session,k="q"+ch.i+"q",t=dayNum();if(!ST.cards[k]){ST.cards[k]=[t,0,230,0,0,nowMin(),1,0];touch(k);}s.learn.push({key:k,at:s.n+6,step:0});
+function renderFIntro(ch){session.svOn=true;const s=session,k="q"+ch.i+"q",t=dayNum();if(!ST.cards[k]){ST.cards[k]=[t,0,230,0,0,nowMin(),1,0];touch(k);}s.learn.push({key:k,at:s.n+6,step:0});
   const L=fcStreets(ch),last=L[L.length-1];
   $("st-tag").textContent="Cadena obligada";$("st-tag").className="tag new";
   $("prompt").innerHTML='<div class="q">Si entras por <b>'+esc(L[0].n)+'</b>, acabas <span class="k">sí o sí</span> en <b>'+esc(last.n)+'</b></div><div class="extra">Son calles de sentido único sin otra salida: '+L.map((o,i)=>'<b style="color:'+FCCOL[i%FCCOL.length]+'">'+esc(o.n)+'</b>').join(" → ")+'. Hasta ahí no puedes elegir; al llegar a '+esc(last.n)+' ya sí.</div>';
@@ -2172,7 +2172,7 @@ function cnWhy(c){const A=cnA(c),B0=cnB(c),al=cnAl(c.ba),B={n:B0.n+(al.length?" 
 function cnSV(c){const q=(c.q&&c.q.length?c.q[c.q.length-1]:c.f)||[c.x,c.y];let dx=c.x-q[0],dy=c.y-q[1];const l=Math.hypot(dx,dy)||1;dx/=l;dy/=l;
   const P=[c.x-dx*Math.min(15,l),c.y-dy*Math.min(15,l)],ll=toLL(P[0],P[1]),hd=(Math.atan2(dx,dy)*180/Math.PI+360)%360;return svLink(ll[0],ll[1],hd);}
 const svBtn=c=>'<a class="rep-link sv-l" href="'+cnSV(c)+'" target="_blank" rel="noopener" onclick="event.stopPropagation()">📷 Street View</a>';
-function renderCIntro(items){
+function renderCIntro(items){session.svOn=true;
   const s=session,t=dayNum();items.forEach((c,i)=>{const k="j"+c.i+"j";if(!ST.cards[k]){ST.cards[k]=[t,0,230,0,0,nowMin(),1,0];touch(k);}ST.meta.dCon=(ST.meta.dCon||0)+1;s.learn.push({key:k,at:s.n+6+i*3,step:0});});touchMeta();
   const c0=items[0],A=cnA(c0),isH=c0.a[0]==="h",V=isH?cnV(c0):A;
   $("st-tag").textContent="Conexiones";$("st-tag").className="tag new";
