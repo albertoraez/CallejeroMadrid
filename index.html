@@ -11,6 +11,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
 <style>
+[hidden]{display:none!important}
 :root{
   /* Layout: app de una pantalla; mapa propio sin rótulos al centro, pregunta arriba como placa de calle, respuestas abajo al alcance del pulgar */
   --bg:#eef1f4; --surface:#ffffff; --ink:#17202a; --muted:#5b6978; --line:#d3dae2;
@@ -319,7 +320,8 @@ textarea{width:100%;min-height:90px;font:12px/1.3 ui-monospace,Menlo,monospace;b
 .tm-tab{width:100%;border-collapse:collapse;font-size:14px}.tm-tab th,.tm-tab td{padding:6px 4px;text-align:right;border-bottom:1px solid rgba(127,127,127,.2)}.tm-tab th:first-child,.tm-tab td:first-child{text-align:left}
 .exd-bad{color:var(--no);text-decoration:line-through;text-decoration-thickness:2px}.exd-ok{background:color-mix(in srgb,var(--go) 30%,transparent);color:inherit;border-radius:3px;padding:0 2px}.exd-why{margin:6px 0 2px;font-weight:600}
 .capas{display:flex;flex-wrap:wrap;gap:6px;width:100%;padding:6px 0 2px}.capas[hidden]{display:none}
-.set-tabs{margin:0 0 12px;flex-shrink:0;grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:1fr}.set-tabs button[hidden]{display:none}#tabs button:disabled,.chip:disabled,.set-tabs button:disabled{opacity:.35;pointer-events:none}.set-tabs button.on{background:var(--accent);color:#06121f}
+.set-tabs{grid-column:1/-1;margin:0 0 12px;flex-shrink:0;grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:1fr}.set-tabs button[hidden]{display:none}#tabs button:disabled,.chip:disabled,.set-tabs button:disabled{opacity:.35;pointer-events:none}.set-tabs button.on{background:var(--accent);color:#06121f}
+.pr-more{grid-column:1/-1}.pr-more[open]{display:grid;grid-template-columns:inherit;gap:inherit}.pr-more[open]>summary{grid-column:1/-1}
 .pr-more>summary{cursor:pointer;font-weight:600;padding:10px 2px;list-style:none}.pr-more>summary::before{content:'▸ ';}.pr-more[open]>summary::before{content:'▾ ';}
 .tab-off{display:none!important}
 </style>
@@ -329,7 +331,7 @@ textarea{width:100%;min-height:90px;font:12px/1.3 ui-monospace,Menlo,monospace;b
   <div class="sp-logo"><span class="sp-ring"></span><img src="icon-192.png" alt=""></div>
   <div class="sp-t">Callejero<b>Bomberos Madrid</b></div>
   <div class="sp-bar"><i></i></div>
-  <div class="sp-v" id="sp-v">v0.3.4</div>
+  <div class="sp-v" id="sp-v">v0.3.5</div>
 </div></div>
 <style>
 #splash{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:var(--bg);transition:opacity .45s cubic-bezier(.4,0,.2,1),visibility .45s}
@@ -1295,7 +1297,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.3.4";
+const APPVER="0.3.5";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -2095,7 +2097,7 @@ function renderCard(p){
       if(o.kind==="s"){mapS.hl=[{s:o,color:res===2?COL.ok:COL.target}];mapS.labels=contextLabels(o,5).concat([{s:o,force:true}]);}
       else{mapS.pins.push({x:o.x,y:o.y,color:COL.pin,label:o.n});mapS.labels=(o.street?hitoRef(mapS,o,4):refL).concat(contextLabels(o,5).filter(l=>l.s!==o.street));}
       const b=o.kind==="s"?o.b.slice():[o.x,o.y,o.x,o.y];b[0]=Math.min(b[0],pin[0]);b[1]=Math.min(b[1],pin[1]);b[2]=Math.max(b[2],pin[0]);b[3]=Math.max(b[3],pin[1]);
-      mapS.fit(b,900);
+      {const m=Math.max(120,0.15*Math.max(b[2]-b[0],b[3]-b[1]));mapS.fit([b[0]-m-(o.kind==='h'?160:0),b[1]-m,b[2]+m+(o.kind==='h'?160:0),b[3]+m],900);} /* margen: que no queden el punto ni el nombre del hito en el borde */
       grade(key,res,p.learn);
       const msg=res===2?(d<1?"Correcto.":"Correcto, a "+fmtD(d)+"."):res===1?"Casi: te has quedado a "+fmtD(d)+".":"Fallo: estaba a "+fmtD(d)+".";
       $("panel").innerHTML='<div class="fb '+(res===2?"ok":res===1?"warn":"bad")+'">'+msg+'</div><button class="btn primary block" id="b-next">Siguiente</button>';
@@ -2351,7 +2353,7 @@ function showUne(o,X,Y,key,p,q){
 function cardUne(o,key,p){
   const sc=x=>(+x.imp||0)+(/^(Plaza|Glorieta|Puerta)/.test(x.n)?3:0)+Math.random()*1.5;
   /* solo vías que se conectan en coche con o (hay un giro entre ellas), no que se tocan por escaleras o zonas peatonales */
-  if(!window._CNP&&CN.length){window._CNP=new Set();for(const c of CN){const A=cnA(c),B=cnB(c);if(A&&B){_CNP.add(A.key+"|"+B.key);_CNP.add(B.key+"|"+A.key);}}}
+  cnPairs();
   const T=touchList(o,90).filter(x=>linkSeen(o,x)&&(!window._CNP||_CNP.has(o.key+"|"+x.key))).map(x=>[sc(x),x]).sort((a,b)=>b[0]-a[0]).slice(0,7).map(t=>t[1]);
   for(let i=0;i<T.length;i++)for(let j=i+1;j<T.length;j++){const X=T[i],Y=T[j];
     if(touches(X,Y,30)||cdist(X,Y)<120)continue;
@@ -3491,15 +3493,22 @@ function dvPath(A,B,opt={}){const goal=new Set(B),D=new Map(),P=new Map(),pq=[];
     for(const [v,ct] of nb){const l=eLen(u,v);let w=l;const sid=ESID.get(u+","+v);const nm=ENM.get(u+","+v)||"";
       if(sid==null||sid<0)w*=nm?3:1.2;else if(opt.known&&!opt.known.has(sid))w*=5;if(opt.pen&&opt.pen.has(u+","+v))w*=opt.pen.get(u+","+v);if(ct)w*=opt.contra;
       const nc=c+w;if(nc<(D.has(v)?D.get(v):1e18)){D.set(v,nc);P.set(v,u);push(nc,v);}}}return null;}
+/* pares de vías conectadas en coche (hay un giro entre ellas) */
+function cnPairs(){if(!window._CNP&&CN.length){window._CNP=new Set();for(const c of CN){const A=cnA(c),B=cnB(c);if(A&&B){_CNP.add(A.key+"|"+B.key);_CNP.add(B.key+"|"+A.key);}}}return window._CNP;}
 function dvIds(p){const ids=[];for(let i=1;i<p.length;i++){const sid=ESID.get(p[i-1]+","+p[i]);if(sid==null||sid<0)continue;const l=eLen(p[i-1],p[i]);
     if(ids.length&&ids[ids.length-1][0]===sid){const r=ids[ids.length-1];r[1]+=l;r[3]=p[i-1];r[4]=p[i];}else ids.push([sid,l,p[i-1],p[i-1],p[i]]);}
   const hd=(a,b)=>{const P=NODE.get(a),Q=NODE.get(b);return P&&Q?Math.atan2(Q[0]-P[0],Q[1]-P[1]):0;};
+  const CP=cnPairs(),conn=(a,b)=>!CP||CP.has("s"+a+"|s"+b);
   const out=[];let drop=[];ids.forEach((x,i)=>{if(!(x[1]>=20||i===0||i===ids.length-1)){drop.push(x);return;}
     const last=out[out.length-1];
     if(last&&last.id===x[0]&&drop.length){/* misma vía antes y después: si es una vuelta, se nombra la plaza o glorieta por la que se da */
       let d=Math.abs(hd(last.a,last.b)-hd(x[2],x[4]||x[3]));if(d>Math.PI)d=2*Math.PI-d;const X=drop.filter(z=>z[0]!==x[0]).sort((a,b)=>b[1]-a[1])[0];
-      if(d>2.3&&X)out.push({id:X[0],ut:1});}
-    if(!last||out[out.length-1].id!==x[0])out.push({id:x[0],a:x[3],b:x[4]});else{const o=out[out.length-1];o.a=x[3];o.b=x[4];}drop=[];});
+      if(d>2.3&&X)out.push({id:X[0],ut:1,l:X[1]});}
+    /* un tramo corto que no se puede saltar: sin él, las dos vías no se tocan (p. ej. Travesía de los Señores de Luzón) */
+    else if(last&&last.id!==x[0]&&drop.length&&!conn(last.id,x[0])){const X=drop.filter(z=>z[0]!==x[0]&&z[0]!==last.id).sort((a,b)=>b[1]-a[1])[0];if(X&&conn(last.id,X[0]))out.push({id:X[0],l:X[1]});}
+    if(!last||out[out.length-1].id!==x[0])out.push({id:x[0],a:x[3],b:x[4],l:x[1]});else{const o=out[out.length-1];o.a=x[3];o.b=x[4];o.l=(o.l||0)+x[1];}drop=[];});
+  /* misma vía antes y después de un trozo corto de otra calle sin dar la vuelta (Alcalá – Gran Vía – Alcalá): se sigue recto, no se nombra */
+  for(let i=1;i<out.length-1;i++){const X=out[i],o=byKey["s"+X.id];if(out[i-1].id===out[i+1].id&&!X.ut&&(X.l||0)<80&&!(o&&isPlz(o))){out.splice(i,2);i--;}}
   const R_=out.map(o=>o.id),K=R_.join(",");out.forEach((o,i)=>{if(o.ut)utAdd(K+"@"+i);});return R_;}
 const dvLen=p=>{let l=0;for(let i=1;i<p.length;i++)l+=eLen(p[i-1],p[i]);return Math.round(l);};
 function dvQ(o){const q={a:DV.A.n,b:DV.B.n,at:DV.A.t,bt:DV.B.t};if(DV.A.a2)q.a2=DV.A.a2;if(DV.B.a2)q.b2=DV.B.a2;return q;}
