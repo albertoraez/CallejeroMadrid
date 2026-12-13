@@ -167,6 +167,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;displa
 .plus1{display:inline-block;color:var(--bad);font-weight:700;animation:p1 1.1s ease forwards}
 .rd-list{list-style:none;padding:0;margin:0 0 8px;display:flex;flex-direction:column;gap:6px}.rd-list li{display:flex;align-items:center;gap:6px;position:relative}.rd-list .n{width:22px;height:22px;border-radius:50%;color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0}.rd-list input{flex:1;min-width:0}.rd-list input.bad{border-color:var(--bad)}.rd-list .del{background:none;border:0;font-size:18px;color:var(--muted);cursor:pointer}.rd-list .sug{left:28px;right:30px;z-index:20}
 .wk-svg{display:block;margin:6px auto;color:var(--ink)}.wk-sum{margin-top:8px;font-size:14px}.wk-sum div{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid var(--line);padding:4px 0}
+.upd-bar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));z-index:9999;background:var(--accent,#2563eb);color:#fff;padding:10px 16px;border-radius:12px;font-weight:600;box-shadow:0 4px 16px rgba(0,0,0,.25);cursor:pointer;max-width:92vw;text-align:center}
 .dr-dots{display:flex;gap:4px;justify-content:center;margin:6px 0}.dr-dots span{width:8px;height:8px;border-radius:50%}
 .dr-ok,.dr-no{border-radius:10px;padding:10px;text-align:center;font-size:17px;margin-top:6px}.dr-ok{background:rgba(34,197,94,.18);color:var(--ok)}.dr-no{background:rgba(239,68,68,.18);color:var(--bad)}
 .svbtn{position:absolute;left:10px;bottom:10px;width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--surface);display:flex;align-items:center;justify-content:center}
@@ -334,7 +335,7 @@ textarea{width:100%;min-height:90px;font:12px/1.3 ui-monospace,Menlo,monospace;b
   <div class="sp-logo"><span class="sp-ring"></span><img src="icon-192.png" alt=""></div>
   <div class="sp-t">Callejero<b>Bomberos Madrid</b></div>
   <div class="sp-bar"><i></i></div>
-  <div class="sp-v" id="sp-v">v0.3.11</div>
+  <div class="sp-v" id="sp-v">v0.3.12</div>
 </div></div>
 <style>
 #splash{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:var(--bg);transition:opacity .45s cubic-bezier(.4,0,.2,1),visibility .45s}
@@ -1300,7 +1301,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.3.11";
+const APPVER="0.3.12";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -3991,6 +3992,13 @@ $("app-ver").textContent=APPVER;$("dev-open").onclick=()=>devStart();const sndT=
    const setTab=t=>{lsSet("setTab",t);document.querySelectorAll("#set-tabs button").forEach(b=>b.classList.toggle("on",b.dataset.t===t));cards.forEach(c=>c.classList.toggle("tab-off",c.dataset.tab!==t));};
    document.querySelectorAll("#set-tabs button").forEach(b=>b.onclick=()=>setTab(b.dataset.t));{let t0=lsGet("setTab")||"est";if((t0==="mej"||t0==="usr")&&!isDev())t0="est";setTab(t0);}window._setTab=setTab;}
   $("usr-reload").onclick=()=>loadUsers();$("rp-sim").onclick=()=>startSim(30,90,true);$("tm-open").onclick=()=>{tmMonth=null;tmSel=null;show("tm");};$("tm-back").onclick=()=>show("set");$("tm-prev").onclick=()=>{let [y,m]=tmMonth;m--;if(m<0){m=11;y--;}tmMonth=[y,m];renderTm();};$("tm-next").onclick=()=>{let [y,m]=tmMonth;m++;if(m>11){m=0;y++;}tmMonth=[y,m];renderTm();};loadLocal();loadCN();if(!ST.meta.dv){ST.meta.zone=-1;ST.meta.dv=1;}if(ST.meta.bq==null)ST.meta.bq=-1;refreshKnown();renderHome();renderSync();initCloud();initSupa();
+/* versión nueva publicada: si la app lleva días abierta (en segundo plano), se actualiza sola al volver y no estar a mitad de algo */
+let VCHK=0;async function checkVer(){if(Date.now()-VCHK<20*60e3||!/^https?:$/.test(location.protocol))return;VCHK=Date.now();
+  try{const r=await fetch("version.json?"+Date.now(),{cache:"no-store"});if(!r.ok)return;const j=await r.json();if(!j.v||j.v===APPVER)return;
+    const busy=(session&&!session.ended&&(session.done||0)>0&&$("v-study").classList.contains("on"))||!!SAVED;
+    if(!busy){persistAll&&persistAll();location.reload();return;}
+    if(!$("upd-bar")){const d=document.createElement("div");d.id="upd-bar";d.className="upd-bar";d.textContent="Hay una versión nueva ("+j.v+"). Toca aquí para actualizar.";d.onclick=()=>{try{persistAll();}catch(_){}location.reload();};document.body.appendChild(d);}}catch(_){}}
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")checkVer();});setInterval(checkVer,30*60e3);setTimeout(checkVer,15e3);
 try{if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol)&&!/claude/.test(location.hostname))navigator.serviceWorker.register("sw.js").catch(()=>{});}catch(e){}
 </script>
 </body>
