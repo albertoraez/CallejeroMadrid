@@ -2529,9 +2529,12 @@ function renderGRoute(r){rtMark(r);if(session)session.lastRt=session.done;
 let EX=[],EXload=null;
 /* recorridos generados en el móvil: se guardan con un número propio (a partir de GXB) para que sus repasos no se pierdan ni se mezclen */
 const GXB=100000;let GX=lsGet("gx")||{};
-function gxAdd(q){let n=0;for(const k in GX)n=Math.max(n,+k+1);GX[n]=q;lsSet("gx",GX);syncDirty=true;EX[GXB+n]=q;return GXB+n;}
+/* recorridos generados con versiones anteriores: «Alcalá – Gran Vía – Alcalá» al seguir recto se queda en «Alcalá» (las vueltas de verdad se respetan) */
+function pxpFix(q){if(!q||!q.o)return;q.o=q.o.map(o=>{const K=o.join(","),r=o.slice();const ut=new Set();for(let k=0;k<o.length;k++)if(utk().has(K+"@"+k))ut.add(k);
+  let off=0;for(let k=1;k<r.length-1;k++){const x=byKey["s"+r[k]];if(r[k-1]===r[k+1]&&r[k]!==r[k-1]&&!ut.has(k+off)&&!(x&&isPlz(x))){r.splice(k,2);off+=2;k--;}}return r;});}
+function gxAdd(q){pxpFix(q);let n=0;for(const k in GX)n=Math.max(n,+k+1);GX[n]=q;lsSet("gx",GX);syncDirty=true;EX[GXB+n]=q;return GXB+n;}
 function loadEX(){if(!EXload)EXload=fetch("ex.json").then(r=>r.json()).then(j=>{j.forEach(q=>{q.at=q.at||"h";q.bt=q.bt||"h";});EX=j;
-  for(const k in GX){const q=GX[k];q.at=q.at||"h";q.bt=q.bt||"h";EX[GXB+ +k]=q;}
+  for(const k in GX){const q=GX[k];q.at=q.at||"h";q.bt=q.bt||"h";pxpFix(q);EX[GXB+ +k]=q;}
   /* repasos de recorridos generados antes de guardarlos (números que ya no existen): fuera */
   {let n=0;for(const k in ST.cards){const m=/^e(\d+)e$/.exec(k);if(m&&+m[1]>=j.length&&!EX[+m[1]]){delete ST.cards[k];n++;}}if(n)persistAll();}if($("v-prac").classList.contains("on"))renderPrac();return EX;}).catch(()=>{EXload=null;return EX;});return EXload;}
 setTimeout(loadEX,2500);
