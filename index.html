@@ -335,7 +335,7 @@ textarea{width:100%;min-height:90px;font:12px/1.3 ui-monospace,Menlo,monospace;b
   <div class="sp-logo"><span class="sp-ring"></span><img src="icon-192.png" alt=""></div>
   <div class="sp-t">Callejero<b>Bomberos Madrid</b></div>
   <div class="sp-bar"><i></i></div>
-  <div class="sp-v" id="sp-v">v0.3.12</div>
+  <div class="sp-v" id="sp-v">v0.3.13</div>
 </div></div>
 <style>
 #splash{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:var(--bg);transition:opacity .45s cubic-bezier(.4,0,.2,1),visibility .45s}
@@ -1301,7 +1301,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.3.12";
+const APPVER="0.3.13";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -2539,7 +2539,8 @@ const GXB=100000;let GX=lsGet("gx")||{};
 /* recorridos generados con versiones anteriores: «Alcalá – Gran Vía – Alcalá» al seguir recto se queda en «Alcalá» (las vueltas de verdad se respetan) */
 function pxpFix(q){if(!q||!q.o)return;q.o=q.o.map(o=>{const K=o.join(","),r=o.slice();const ut=new Set();for(let k=0;k<o.length;k++)if(utk().has(K+"@"+k))ut.add(k);
   let off=0;for(let k=1;k<r.length-1;k++){const x=byKey["s"+r[k]];if(r[k-1]===r[k+1]&&r[k]!==r[k-1]&&!ut.has(k+off)&&!(x&&isPlz(x))){r.splice(k,2);off+=2;k--;}}return r;});}
-function gxAdd(q){pxpFix(q);let n=0;for(const k in GX)n=Math.max(n,+k+1);GX[n]=q;lsSet("gx",GX);syncDirty=true;EX[GXB+n]=q;return GXB+n;}
+const GXOK=new WeakSet();
+function gxAdd(q){pxpFix(q);GXOK.add(q);let n=0;for(const k in GX)n=Math.max(n,+k+1);GX[n]=q;lsSet("gx",GX);syncDirty=true;EX[GXB+n]=q;return GXB+n;}
 function loadEX(){if(!EXload)EXload=fetch("ex.json").then(r=>r.json()).then(j=>{j.forEach(q=>{q.at=q.at||"h";q.bt=q.bt||"h";});EX=j;
   for(const k in GX){const q=GX[k];q.at=q.at||"h";q.bt=q.bt||"h";pxpFix(q);EX[GXB+ +k]=q;}
   /* repasos de recorridos generados antes de guardarlos (números que ya no existen): fuera */
@@ -2598,8 +2599,14 @@ async function exLapse(q,j){try{const its=exItems(q,q.o[j]);await ensureTiles(it
     for(const c of CN){const A=cnA(c),B=cnB(c);if(A&&B&&A.n===a&&B.n===b&&softLapse("j"+c.i+"j"))n++;}
     for(const nm of [a,b]){const o=S.find(z=>z.n===nm);if(o&&(softLapse(o.key+"u")||softLapse(o.key+"n")))n++;}});
   if(n)touchMeta();}catch(e){}}
+/* recorridos generados en el móvil: antes de enseñarlos se comprueban con los datos de ahora (si un giro se ha corregido desde entonces, la pregunta ya no vale y se retira) */
+async function gxValidate(q){try{for(let j=0;j<q.o.length;j++){if(q.rd&&j!==q.c)continue;const R=await checkRoute(exItems(q,q.o[j]),false);const v=R.steps.every(x=>x.ok);
+    if(j===q.c&&!v)return false;if(j!==q.c&&v&&q.k!=="dist")return false;}return true;}catch(_){return true;}}
+function gxDrop(i,key){const n=i-GXB;delete GX[n];lsSet("gx",GX);syncDirty=true;delete EX[i];if(ST.cards[key]){delete ST.cards[key];persistAll();}}
 function renderExam(key){
   const i=+key.slice(1,-1),q=EX[i];if(!q){nextCard();return;}
+  if(i>=GXB&&!GXOK.has(q)){$("prompt").innerHTML='<p class="note">Comprobando la pregunta…</p>';$("panel").innerHTML="";const s0=session;
+    gxValidate(q).then(ok=>{if(session!==s0)return;if(ok){GXOK.add(q);renderExam(key);}else{gxDrop(i,key);nextCard();}});return;}
   if(q.rd&&!session.sim){renderDictado(key,q);return;}
   const hoy=session.cur&&session.cur.type==="exh",sim=session.sim;
   $("st-tag").textContent=hoy?"Recorrido tipo examen":sim?"Simulacro · "+(session.done+(sim.blank||0)+1)+"/"+session.total:"Examen · "+(session.done+1)+"/"+session.total;$("st-tag").className="tag";
@@ -3107,7 +3114,10 @@ const TMN=new Set();function routeSearch(items,opt){if(!TMN.size)for(const o of 
   if(it0.hito&&it0.o&&it0.o.x!=null){const hx=+it0.o.x,hy=+it0.o.y,nr=(n,r)=>{const p=NODE.get(n);return p&&Math.hypot(p[0]-hx,p[1]-hy)<=r;};
     /* su calle cerca del hito (la del Excel; las coordenadas a veces están algo desplazadas) y, además, cualquier calle a menos de 60 m */
     let own=[];for(const r of [80,160,400,900]){own=starts.filter(([a,b])=>nr(a,r)||nr(b,r));if(own.length)break;}
-    const f=[];const gi={pt:[hx,hy]};for(const [a,b] of candEdges(gi,ADJ))if(nr(a,60)||nr(b,60))f.push([a,b,0]);if(opt.ped)for(const [a,b] of candEdges(gi,PADJ))if(nr(a,60)||nr(b,60))f.push([a,b,"ped"]);
+    /* se sale desde el hito por la calzada que tiene al lado y en su sentido: solo los tramos más cercanos (no se puede «aparecer» 80 m más allá) */
+    {const sd=(a,b)=>{const P=NODE.get(a),Q=NODE.get(b);if(!P||!Q)return 1e9;const dx=Q[0]-P[0],dy=Q[1]-P[1],L=dx*dx+dy*dy,t=L?Math.max(0,Math.min(1,((hx-P[0])*dx+(hy-P[1])*dy)/L)):0;return Math.hypot(P[0]+t*dx-hx,P[1]+t*dy-hy);};
+      if(own.length){const dm=Math.min(...own.map(([a,b])=>sd(a,b)));own=own.filter(([a,b])=>sd(a,b)<=dm+12);}}
+    const f=[];const gi={pt:[hx,hy]};if(!own.length)for(const [a,b] of candEdges(gi,ADJ))if(nr(a,60)||nr(b,60))f.push([a,b,0]);if(opt.ped)for(const [a,b] of candEdges(gi,PADJ))if(nr(a,60)||nr(b,60))f.push([a,b,"ped"]);
     const all=own.concat(f);if(all.length){starts.length=0;starts.push(...all);}}
   for(const [a,b,f] of starts){let [st,c]=adv(0,a,b,0)||[0,0];const k=a+","+b+","+st+","+0;if(!best.has(k)){best.set(k,0);par.set(k,[null,[[a,b,f]]]);push(0,k,[a,b,st,0]);}}
   let it=0,goal=null;
