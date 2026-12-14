@@ -168,6 +168,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;displa
 .rd-list{list-style:none;padding:0;margin:0 0 8px;display:flex;flex-direction:column;gap:6px}.rd-list li{display:flex;align-items:center;gap:6px;position:relative}.rd-list .n{width:22px;height:22px;border-radius:50%;color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0}.rd-list input{flex:1;min-width:0}.rd-list input.bad{border-color:var(--bad)}.rd-list .del{background:none;border:0;font-size:18px;color:var(--muted);cursor:pointer}.rd-list .sug{left:28px;right:30px;z-index:20}
 .wk-svg{display:block;margin:6px auto;color:var(--ink)}.wk-sum{margin-top:8px;font-size:14px}.wk-sum div{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid var(--line);padding:4px 0}
 .upd-bar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));z-index:9999;background:var(--accent,#2563eb);color:#fff;padding:10px 16px;border-radius:12px;font-weight:600;box-shadow:0 4px 16px rgba(0,0,0,.25);cursor:pointer;max-width:92vw;text-align:center}
+.ls-ops{display:flex;flex-direction:column;gap:6px;margin-bottom:10px}.opt.ls.sel{outline:2px solid var(--accent,#2563eb);background:rgba(37,99,235,.12)}
 .dr-dots{display:flex;gap:4px;justify-content:center;margin:6px 0}.dr-dots span{width:8px;height:8px;border-radius:50%}
 .dr-ok,.dr-no{border-radius:10px;padding:10px;text-align:center;font-size:17px;margin-top:6px}.dr-ok{background:rgba(34,197,94,.18);color:var(--ok)}.dr-no{background:rgba(239,68,68,.18);color:var(--bad)}
 .svbtn{position:absolute;left:10px;bottom:10px;width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--surface);display:flex;align-items:center;justify-content:center}
@@ -335,7 +336,7 @@ textarea{width:100%;min-height:90px;font:12px/1.3 ui-monospace,Menlo,monospace;b
   <div class="sp-logo"><span class="sp-ring"></span><img src="icon-192.png" alt=""></div>
   <div class="sp-t">Callejero<b>Bomberos Madrid</b></div>
   <div class="sp-bar"><i></i></div>
-  <div class="sp-v" id="sp-v">v0.3.13</div>
+  <div class="sp-v" id="sp-v">v0.3.14</div>
 </div></div>
 <style>
 #splash{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:var(--bg);transition:opacity .45s cubic-bezier(.4,0,.2,1),visibility .45s}
@@ -1301,7 +1302,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.3.13";
+const APPVER="0.3.14";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -1437,7 +1438,7 @@ function goalDay(){const g=ST.meta.goal||GOALDEF,d=new Date(g+"T12:00:00");retur
 const daysLeft=()=>Math.max(1,goalDay()-dayNum());
 function itemsLeft(){let n=0;for(const g of BG)for(const o of g.items)if(!introduced(o))n++;return n;}
 /* giros que salen en Hoy: no los obvios (derecha o recto permitidos) ni las izquierdas de las calles que se recorren (ya las pregunta «Recorre la calle») */
-function hoyConn(c){if(Array.isArray(c.k)||c.rot)return true;if(c.s===0&&(c.k===2||c.k===0))return false;if(c.k===1&&c.a[0]==="s"&&walkStreet(+c.a.slice(1)))return false;return true;}
+function hoyConn(c){if(Array.isArray(c.k)||c.rot)return true;if(c.s===0&&(c.k===2||c.k===0))return false;if(c.a[0]==="s"&&lgStreet(+c.a.slice(1)))return false;return true;}
 function connsLeft(){if(!CN.length)return 0;let n=0;for(const c of CN)if(!ST.cards["j"+c.i+"j"]&&c.a[0]==="s"&&!hwConn(c)&&connWanted(c)&&hoyConn(c))n++;return n;}
 function newPerDay(){return Math.ceil(itemsLeft()/daysLeft());}
 function newBudget(){rollDay();if(ST.meta.npdT==null)ST.meta.npdT=newPerDay();return Math.max(0,ST.meta.npdT+ST.meta.extra-ST.meta.dNew);}
@@ -1466,12 +1467,14 @@ async function startSession(){
     /* cadenas obligadas o giros de calles que aún no has aprendido: quedan en pausa hasta que aprendas sus calles */
     if(k[0]==="q"){const ch=FC[+k.slice(1,-1)];if(!ch||fcStreets(ch).length!==ch.s.length||!fcStreets(ch).every(knows))continue;}
     if(k[0]==="w")continue;
+    if((k[0]==="l"||k[0]==="r")&&!lgCard(k))continue;
     const c=ST.cards[k];if(c[3]>0){if(c[0]<=t)rev.push(k);}else learn.push({key:k,at:0,step:0});}
   rev.sort((a,b)=>ST.cards[a][0]-ST.cards[b][0]||Math.random()-.5);
   shuffle(learn);learn.forEach((l,i)=>l.at=i*2);
   let exq=EXDAY;if(reviewPhase()){const due=EX?EX.filter(exDue).length:0;exq=12+due;
     /* refuerzo: 10 tarjetas del barrio con peor nivel medio */
     const g=worstGroup();if(g){const ks=shuffle(g.items.filter(introduced).flatMap(o=>cardTypes(o).map(t=>o.key+t)).filter(k=>ST.cards[k]&&!rev.includes(k))).slice(0,10);rev.push(...ks);}}
+  if(!reviewPhase())for(const k of lgNew(5))learn.push({key:k,at:learn.length*2,step:0});
   loadDR();session={rev,learn,news:nextNew(newBudget()),cnews:nextConn(connBudget()),cq:[],n:0,sinceNew:9,cur:null,answered:false,done:0,exq,exDone:0};
   setTimeout(()=>{genKick();setTimeout(genKick,8000);},3000);
   refreshKnown();show("study");nextCard();
@@ -1489,7 +1492,6 @@ function remaining(){const s=session;if(s.drive)return s.drive.max?Math.max(0,s.
   for(const o of s.news){let k=2;try{k=cardTypes(o.o||o).length||2;}catch(_){}n+=1+2*k;}
   /* recorridos tipo examen que aún van a salir hoy: uno nuevo hay que acertarlo dos veces */
   if(!s.practice&&!s.review&&s.exq)n+=Math.max(0,s.exq-(s.exDone||0))*2;
-  if(!s.practice&&!s.review&&!s.walkDone&&walkAvail())n+=1;
   return n+(s.cnews?s.cnews.length*2:0);}
 /* espaciado: la misma vía o hito no vuelve hasta pasadas al menos 4 tarjetas de otras cosas */
 const itemOfKey=k=>k[0]==="q"?k:k[0]==="j"?(()=>{const c=CNI.get(+k.slice(1,-1));return c?c.a:k;})():k.slice(0,-1);
@@ -1550,7 +1552,6 @@ function pick(){const s=session;s.n++;
   /* recorridos tipo examen intercalados: uno cada ~8 tarjetas (más seguidos hacia el final) */
   if(!s.practice&&!s.review&&s.exq&&s.exDone<s.exq&&s.done>=5){const left=s.rev.length+s.learn.length,gap=left<15?3:8;
     if(s.done-(s.lastEx||0)>=gap){s.lastEx=s.done;const i=exPick();if(i!=null){s.exDone++;s.n--;genKick();return{type:"exh",i};}}}
-  if(!s.practice&&!s.review&&!s.walkDone&&s.done>=6){s.walkDone=true;const w=walkPick();if(w){s.n--;return{type:"walk",w};}}
   if(s.rev.length){return{type:"card",key:s.rev.shift()};}
   if(s.learn.length){s.learn.sort((a,b)=>(isRecent(a.key)-isRecent(b.key))||a.at-b.at);const l=s.learn.shift();return{type:"card",key:l.key,learn:l};}
   /* para terminar el día: una ruta que mezcle lo ya visto del barrio en curso (lo más parecido al examen) */
@@ -1569,7 +1570,7 @@ function nextCard(){if(session)session.svOn=false;
   if(!p){s.ended=true;finish();return;}
   if(p.type==="walk")renderWalk(p.w);else if(p.type==="intro")renderIntro(p.o);else if(p.type==="cintro")renderCIntro(p.items);else if(p.type==="bintro")renderBIntro(p.g,p.items,p.part,p.parts,p.prev);else if(p.type==="groute")renderGRoute(p.r);else if(p.type==="fintro")renderFIntro(p.ch);else if(p.type==="exh")renderExam("e"+p.i+"e");else renderCard(p);
 }
-const PT=[["sn","Nombrar vía"],["su","Ubicar vía"],["sd","Sentido de la vía"],["hn","Nombrar hito"],["hu","Ubicar hito"],["hc","Calle del hito · con mapa"],["hC","Calle del hito · sin mapa"],["jc","Conexiones · con mapa"],["jC","Conexiones · sin mapa"],["vf","Verdadero o falso · giros"],["rp","Ruta paso a paso"],["rd","Recorrido dictado"],["rt","Recorrido de vías"]];
+const PT=[["sn","Nombrar vía"],["su","Ubicar vía"],["sd","Sentido de la vía"],["hn","Nombrar hito"],["hu","Ubicar hito"],["hc","Calle del hito · con mapa"],["hC","Calle del hito · sin mapa"],["jc","Conexiones · con mapa"],["jC","Conexiones · sin mapa"],["vf","Verdadero o falso · giros"],["rp","Ruta paso a paso"],["rd","Recorrido dictado"],["wk","Recorre la calle"],["rt","Recorrido de vías"]];
 const PRANS=[["auto","Según conocimiento"],["mix","Normal"]];
 const PR=Object.assign({types:["sn","su","hn","hu","hc"],zones:G.map((_,i)=>i),bars:[],zm:"b",ans:"auto",seen:true,fails:false,n:20,v:2,rlen:[3]},lsGet("prac")||{});if(!Array.isArray(PR.rlen)||!PR.rlen.length)PR.rlen=[3];if(PR.v!==2){PR.zones=G.map((_,i)=>i);PR.v=2;}if(PR.v<3){PR.v=3;PR.zm="b";PR.bars=BG.map((_,i)=>i);PR.ans="auto";if(![5,10,20].includes(PR.n))PR.n=10;}if(PR.ans!=="auto"&&PR.ans!=="mix")PR.ans="mix";
 PR.rlen=PR.rlen.flatMap(v=>v==="ex"?["ex1","ex2","ex3"]:[v]);
@@ -1584,6 +1585,7 @@ function prPool(){const out=[];for(const o of [...S,...H]){if(!prIn(o))continue;
     if(PR.fails){const cc=ST.cards["j"+c.i+"j"];if(!cc||(cc[4]<1&&cc[2]>=230))continue;}out.push("j"+c.i+(t==="jC"?"J":"j"));}}
   if(PR.types.includes("vf"))for(const c of CN){if(c.a[0]!=="s"||c.k===3)continue;const A=cnA(c);if(!A||!prIn(A))continue;if(PR.seen&&!connReady(c))continue;out.push("j"+c.i+"V");}
   if(PR.types.includes("rp"))EX.forEach((q,i)=>{if(q.del||q.o[q.c].length>10)return;const A=exEP(q,"a");if(A&&!prIn(A))return;out.push("p"+i+"p");});
+  if(PR.types.includes("wk"))for(const o of S){if(o.tun||!prIn(o))continue;if(PR.seen&&!knows(o))continue;const w=walkBuild(o.i);if(w)for(const g of w.segs)out.push("w"+g.key.slice(1));}
   if(PR.types.includes("rd"))EX.forEach((q,i)=>{if(q.del||q.k==="dist"||q.o[q.c].length>9||q.o[q.c].length<3)return;const A=exEP(q,"a");if(A&&!prIn(A))return;out.push("d"+i+"d");});
   if(PR.types.includes("rt")){const fails=lsGet("rtf")||{};TR.forEach((q,i)=>{if(!q||!PR.rlen.includes(q.s.length))return;const B=byKey["s"+q.s[Math.min(1,q.s.length-1)]];if(!B||!prIn(B))return;
     if(PR.seen&&!q.s.every(id=>introduced(byKey["s"+id])))return;if(PR.fails&&!fails[i])return;out.push("r"+i+"t");});}
@@ -2014,6 +2016,8 @@ function renderCard(p){
   if(p.key[0]==="q"){renderForced(p);return;}
   if(p.key[0]==="r"){renderRoute(p.key);return;}
   if(p.key[0]==="e"){renderExam(p.key);return;}
+  if(p.key[0]==="l"||p.key[0]==="r"){renderList(p);return;}
+  if(p.key[0]==="w"){const m=/^w(\d+)\.([fr])\.(\d+)w$/.exec(p.key);const w=m&&walkBuild(+m[1]);const g=w&&w.segs.find(x=>x.d===m[2]&&x.k===+m[3]);if(!g){nextCard();return;}renderWalk(g);return;}
   if(p.key[0]==="d"){const q=EX[+p.key.slice(1,-1)];if(!q){nextCard();return;}renderDictado(p.key,q);return;}
   const key=p.key,o=byKey[key.slice(0,-1)],nomap=key.slice(-1)==="C",type=key.slice(-1).toLowerCase();
   if(!o){nextCard();return;}
@@ -2766,7 +2770,7 @@ function renderWalk(g){const s=session,A=byKey["s"+g.sid],c0=ST.cards[g.key],wri
         const ops=shuffle([t.b].concat(pool)).map(b=>byKey["s"+b].n);
         wkOpts(ops,right.n,(ok)=>{if(!ok)errs++;log.push({b:t.b,name:ok});snd(ok?"ok":"bad");next(ok,(ok?"✓ ":"✗ Era ")+esc(right.n));});}}
     else{const ok0=t.left;wkOpts(["Sí","No"],ok0?"Sí":"No",(ok)=>{snd(ok?"ok":"bad");if(!ok)errs++;const L=log[log.length-1];if(L)L.left=ok;next(ok,(ok?"✓ ":"✗ ")+(ok0?"Sí se puede":"No se puede")+" girar a la izquierda");});}};
-  const end=()=>{const res=errs===0?2:errs<=1?1:0;walkGrade(g.key,res,g.sig);if(res===2)snd("ok");
+  const end=()=>{const res=errs===0?2:errs<=1?1:0;if(s.practice)grade(g.key,res,null);else{walkGrade(g.key,res,g.sig);if(res===2)snd("ok");}
     const pt=walkPattern(g);
     $("prompt").innerHTML='<div class="ctx"><b>'+esc(A.n)+'</b> hacia el <b>'+DIRN[g.h]+'</b></div>'+(pt?'<div class="dr-where" style="margin-top:6px">'+esc(pt)+'</div>':'')+
       '<div class="wk-sum">'+g.steps.map((t,j)=>{const L=log[j]||{};return '<div><span>'+(L.name===false?'<s style="color:var(--bad)">':'')+esc(byKey["s"+t.b].n)+(L.name===false?'</s>':'')+'</span><span>'+(t.left==null?'':(t.left?'↰ sí':'↰ no')+(L.left===false?' ✗':''))+'</span></div>';}).join("")+'</div>'+
@@ -2778,6 +2782,68 @@ function renderWalk(g){const s=session,A=byKey["s"+g.sid],c0=ST.cards[g.key],wri
     $("v-study").classList.remove("wkq");hideMap(false);if(mapS.resize)mapS.resize();mapS.hl=[{s:A,color:COL.accent||"#2563eb",w:2.4}];mapS.pins=g.steps.map(t=>({x:t.x,y:t.y,color:t.left==null?"#64748b":t.left?"#16a34a":"#dc2626"}));
     mapS.labels=g.steps.map(t=>({s:byKey["s"+t.b],force:true}));const xs=g.steps.map(t=>t.x),ys=g.steps.map(t=>t.y);mapS.fit([Math.min(...xs)-150,Math.min(...ys)-150,Math.max(...xs)+150,Math.max(...ys)+150],300);mapS.showNames=true;mapS.draw();};
   draw();}
+/* ---------- tarjetas de lista: «¿a qué calles puedes girar a la izquierda/derecha por X?» y «si sigues recto, ¿a qué cruce llegas?» ----------
+   Se montan en el momento con los datos de giros de cada cruce: si un cruce se corrige o se edita, cambian solas. */
+let LGX=null;
+function lgIndex(){if(LGX&&LGX.n===CN.length)return LGX;LGX={n:CN.length,M:new Map()};return LGX;}
+/* giros de una vía, separados por sentido de circulación (dos grupos como mucho) */
+function lgGroups(sid){const X=lgIndex();if(X.M.has(sid))return X.M.get(sid);let res=null;
+  try{const out=(walkIndex().A.get(sid)||[]).filter(c=>!Array.isArray(c.k)&&c.s!=null&&!c.rot&&!c.extra);
+    if(out.length>=2){let sx=0,sy=0;for(const c of out){const t=2*wAng(c.h);sx+=Math.cos(t);sy+=Math.sin(t);}const ax=Math.atan2(sy,sx)/2,ux=Math.sin(ax),uy=Math.cos(ax);
+      const G=[[],[]];for(const c of out){const d=Math.sin(wAng(c.h))*ux+Math.cos(wAng(c.h))*uy;G[d>=0?0:1].push(c);}
+      res=G.map((L,g)=>{if(!L.length)return null;let vx=0,vy=0;for(const c of L){vx+=Math.sin(wAng(c.h));vy+=Math.cos(wAng(c.h));}
+        const h=Math.round(((Math.atan2(vx,vy)*180/Math.PI+360)%360)/45)%8;return {g,h,cards:L};}).filter(Boolean);}
+  }catch(e){res=null;}X.M.set(sid,res);return res;}
+const lgName=b=>(byKey["s"+b]||{}).n;
+/* una tarjeta: qué se pregunta y qué es correcto */
+function lgCard(key){const m=/^([lr])(\d+)\.(\d)\.?(\d)?[lr]$/.exec(key);if(!m)return null;const sid=+m[2],G=lgGroups(sid);if(!G)return null;const g=G.find(x=>x.g===+m[3]);if(!g)return null;
+  const A=byKey["s"+sid];if(!A)return null;
+  if(m[1]==="l"){const k=+m[4];const L=g.cards.filter(c=>c.k===k);if(!L.length)return null;
+    const ok=[...new Set(L.filter(c=>c.s===0).map(c=>c.b))],no=[...new Set(L.filter(c=>c.s!==0).map(c=>c.b))].filter(b=>!ok.includes(b));
+    return {key,type:"l",A,g,k,ok,no,pts:L};}
+  /* seguir recto: la calle a la que llegas y la que cruzas en ese punto */
+  const st=g.cards.filter(c=>c.k===0&&c.s===0);if(st.length!==1)return null;const c=st[0];
+  const other=[...new Set(CN.filter(x=>x.a[0]==="s"&&Math.hypot(x.x-c.x,x.y-c.y)<35).flatMap(x=>[+x.a.slice(1),x.b]))].filter(b=>b!==sid&&b!==c.b&&byKey["s"+b]&&!byKey["s"+b].tun);
+  return {key,type:"r",A,g,ok:[c.b].concat(other.slice(0,2)),no:[],pts:[c],cross:other.length>0};}
+function lgKeys(sid){const G=lgGroups(sid);if(!G)return [];const out=[];for(const g of G){for(const k of [1,2])if(g.cards.some(c=>c.k===k))out.push("l"+sid+"."+g.g+"."+k+"l");
+    if(g.cards.filter(c=>c.k===0&&c.s===0).length===1)out.push("r"+sid+"."+g.g+"r");}return out;}
+/* vías con tarjetas de lista: sus giros sueltos ya no salen en Hoy */
+function lgStreet(sid){return CN.length?lgKeys(sid).length>0:false;}
+function lgReady(c){if(!knows(c.A))return false;const all=c.ok.concat(c.no);if(!all.length)return true;const k=all.filter(b=>{const o=byKey["s"+b];return o&&knows(o);}).length;if(k<all.length*.6)return false;
+  const p=c.pts[0];return zoneSet().has(ZK(p.x,p.y));}
+/* nuevas para hoy: de las vías que ya conoces y de tu zona */
+function lgNew(n){if(!CN.length||n<=0)return [];const out=[];for(const o of shuffle(S.filter(o=>!o.tun&&knows(o)))){for(const k of lgKeys(o.i)){if(ST.cards[k])continue;const c=lgCard(k);if(c&&lgReady(c))out.push(k);if(out.length>=n)return out;}}return out;}
+function renderList(p){const s=session,c=lgCard(p.key);if(!c){if(ST.cards[p.key]&&!ST.cards[p.key][3])delete ST.cards[p.key];nextCard();return;}
+  if(!ST.cards[p.key]){ST.cards[p.key]=[dayNum(),0,230,0,0,nowMin(),1,0];touch(p.key);}
+  hideMap(true);$("v-study").classList.remove("exmode","exq","exdone");$("v-study").classList.add("wkq");
+  $("st-tag").textContent=c.type==="r"?"Seguir recto":"Giros";$("st-tag").className="tag";
+  const dir=DIRN[c.g.h];
+  const q=c.type==="r"?(c.cross?'Por <b>'+esc(c.A.n)+'</b> hacia el <b>'+dir+'</b>, si sigues recto, ¿a qué <span class="k">cruce</span> llegas? <span class="note">(marca las calles)</span>':'Por <b>'+esc(c.A.n)+'</b> hacia el <b>'+dir+'</b>, si sigues recto, ¿a qué <span class="k">calle</span> llegas?')
+    :'Por <b>'+esc(c.A.n)+'</b> hacia el <b>'+dir+'</b>, ¿a qué calles se puede girar a la <span class="k">'+(c.k===1?"izquierda":"derecha")+'</span>? <span class="note">(marca todas)</span>';
+  $("prompt").innerHTML='<div class="q" style="font-size:17px">'+q+'</div>';
+  /* opciones: las buenas, las prohibidas y otras calles de la zona (cruces de esa vía) */
+  const near=[...new Set(((walkBuild(c.A.i)||{segs:[]}).segs.flatMap(x=>x.steps.map(t=>t.b))))];
+  const p0=c.pts[0];const around=CN.filter(x=>x.a[0]==="s"&&Math.hypot(x.x-p0.x,x.y-p0.y)<400).flatMap(x=>[+x.a.slice(1),x.b]);
+  let pool=c.no.concat(shuffle(near.concat(around))).filter(b=>!c.ok.includes(b)&&b!==c.A.i&&byKey["s"+b]&&!byKey["s"+b].tun);pool=[...new Set(pool)];
+  const nOpt=Math.min(8,Math.max(4,c.ok.length+3));const ops=shuffle([...new Set(c.ok.concat(pool.slice(0,Math.max(2,nOpt-c.ok.length))))]);
+  const none=c.type==="l";const pn=$("panel");
+  pn.innerHTML='<div class="ls-ops">'+ops.map(b=>'<button class="opt ls" data-b="'+b+'">'+esc(lgName(b))+'</button>').join("")+(none?'<button class="opt ls" data-b="0">Ninguna</button>':'')+'</div><button class="btn primary block" id="ls-go">Comprobar</button>';
+  const sel=new Set();pn.querySelectorAll(".ls").forEach(b=>b.onclick=()=>{if(s.answered)return;const v=+b.dataset.b;
+    if(v===0){sel.clear();pn.querySelectorAll(".ls").forEach(x=>x.classList.remove("sel"));sel.add(0);b.classList.add("sel");return;}
+    sel.delete(0);pn.querySelector('.ls[data-b="0"]')&&pn.querySelector('.ls[data-b="0"]').classList.remove("sel");
+    if(sel.has(v)){sel.delete(v);b.classList.remove("sel");}else{sel.add(v);b.classList.add("sel");}});
+  $("ls-go").onclick=()=>{if(s.answered)return;if(!sel.size){$("ls-go").textContent="Marca al menos una";return;}s.answered=true;
+    const want=new Set(c.ok.length?c.ok:[0]);let miss=0,extra=0;for(const b of want)if(!sel.has(b))miss++;for(const b of sel)if(!want.has(b))extra++;
+    const res=!miss&&!extra?2:(miss+extra===1&&want.size>1?1:0);
+    pn.querySelectorAll(".ls").forEach(x=>{const v=+x.dataset.b;x.disabled=true;if(want.has(v))x.classList.add("good");else if(sel.has(v))x.classList.add("wrong");});
+    const txt=c.type==="r"?("Llegas a "+c.ok.map(lgName).join(" con ")):(c.ok.length?"Se puede a: "+c.ok.map(lgName).join(", "):"No se puede girar a ninguna")+(c.no.length?". No se puede a: "+c.no.map(lgName).join(", "):"");
+    $("prompt").insertAdjacentHTML("beforeend",'<div class="fb '+(res===2?"ok":res===1?"warn":"bad")+'">'+(res===2?"✓ ":res===1?"Casi. ":"✗ ")+esc(txt)+'.</div>');
+    $("ls-go").remove();
+    /* el mapa con los cruces: verdes los que se puede, rojos los que no */
+    $("v-study").classList.remove("wkq");hideMap(false);if(mapS.resize)mapS.resize();mapS.hl=[{s:c.A,color:"#2563eb",w:2.2}].concat(c.ok.map(b=>({s:byKey["s"+b],color:"#16a34a",w:1.6,alpha:.8})));
+    mapS.pins=c.pts.map(x=>({x:x.x,y:x.y,color:x.s===0?"#16a34a":"#dc2626"}));mapS.labels=c.ok.concat(c.no).map(b=>({s:byKey["s"+b],force:true}));
+    const xs=c.pts.map(x=>x.x),ys=c.pts.map(x=>x.y);mapS.fit([Math.min(...xs)-200,Math.min(...ys)-200,Math.max(...xs)+200,Math.max(...ys)+200],350);mapS.showNames=true;mapS.draw();
+    grade(p.key,res,p.learn);};}
 /* ---------- recorrido dictado: escribes tú las calles; vale cualquier ruta válida ---------- */
 /* en Hoy sustituye a algunos recorridos tipo examen (no añade tiempo): como mucho 2 al día y solo si dominas las calles */
 function rdMaybe(q){if(!q||q.k==="dist"||session.practice)return;const t=dayNum(),D=lsGet("rdd")||{};if((D[t]||0)>=2)return;
