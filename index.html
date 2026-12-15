@@ -336,7 +336,7 @@ textarea{width:100%;min-height:90px;font:12px/1.3 ui-monospace,Menlo,monospace;b
   <div class="sp-logo"><span class="sp-ring"></span><img src="icon-192.png" alt=""></div>
   <div class="sp-t">Callejero<b>Bomberos Madrid</b></div>
   <div class="sp-bar"><i></i></div>
-  <div class="sp-v" id="sp-v">v0.3.15</div>
+  <div class="sp-v" id="sp-v">v0.3.16</div>
 </div></div>
 <style>
 #splash{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:var(--bg);transition:opacity .45s cubic-bezier(.4,0,.2,1),visibility .45s}
@@ -1302,7 +1302,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.3.15";
+const APPVER="0.3.16";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -2247,9 +2247,18 @@ function cnArrow(c,pts,col,w,dash,off){if(pts.length<2)return;let P=pts.map(p=>m
 function cnDot(c,x,y,col,txt){const q=mapS.toScreen(x,y);c.save();c.beginPath();if(txt&&String(txt).length>1){const w=String(txt).length*3.6+6;c.moveTo(q[0]-w,q[1]-9);c.arcTo(q[0]+w+9,q[1]-9,q[0]+w+9,q[1]+9,9);c.arcTo(q[0]+w+9,q[1]+9,q[0]-w-9,q[1]+9,9);c.arcTo(q[0]-w-9,q[1]+9,q[0]-w-9,q[1]-9,9);c.arcTo(q[0]-w-9,q[1]-9,q[0]+w,q[1]-9,9);c.closePath();}else c.arc(q[0],q[1],txt?9:6,0,7);c.fillStyle=col;c.fill();c.strokeStyle="#fff";c.lineWidth=2;c.stroke();
   if(txt){c.fillStyle="#fff";c.font="bold 11px system-ui,sans-serif";c.textAlign="center";c.textBaseline="middle";c.fillText(txt,q[0],q[1]+.5);}c.restore();}
 const cnCol=s=>s===0?(COL.ok||"#16a34a"):"#dc2626";
+/* ¿el giro prohibido lo pueden hacer los autobuses de la EMT / vehículos prioritarios? (lo dice la capa de circulación: salida «solo prioritarios») */
+const CEMT=new Map();
+function cardEMT(c){if(c.s===0||!c.a||c.a[0]!=="s")return false;if(CEMT.has(c.i))return CEMT.get(c.i);let r=false;
+  /* salida «solo prioritarios» hacia esa calle en algún punto del propio giro (dibujo de la tarjeta), también dentro de una glorieta */
+  try{const B=cnB(c),pp=(c.p&&c.p.length?c.p:[[c.x,c.y]]);if(B){for(const k of APP.keys()){const n=+k.split(",")[1],P=NODE.get(n);if(!P||Math.abs(P[0]-c.x)>160||Math.abs(P[1]-c.y)>160)continue;
+      if(!pp.some(q=>Math.hypot(q[0]-P[0],q[1]-P[1])<18)&&Math.hypot(P[0]-c.x,P[1]-c.y)>70)continue;const o=getApp(k);if(!o)continue;
+      for(const e of o.ex)if(e.st===5&&e.name===B.n){r=true;break;}if(r)break;}}}catch(_){}
+  CEMT.set(c.i,r);return r;}
 function cnWhy(c){const A=cnA(c),B0=cnB(c),al=cnAl(c.ba),B={n:B0.n+(al.length?" (en ese tramo también se llama "+al.join(" / ")+")":"")};
   if(c.a[0]==="h"){const V=cnV(c);return "Saliendo de "+A.n+" por "+V.n+" hacia el "+DIRN[c.h]+", la primera vía del temario es "+B.n+" (a "+fmtD(c.d)+"). Allí puedes "+c.k.map(k=>KTX[k]).join(" o ")+".";}
   const base="Por "+A.n+(c.cz?" ("+c.cz+")":"")+" hacia el "+DIRN[c.h]+", "+(c.e!=null?"ir a "+B.n+" dirección "+DIRN[c.e]+(c.k===1?" (a la izquierda)":c.k===2?" (a la derecha)":c.k===0?" (siguiendo de frente)":""):KTX[c.k]+(c.k===4?" hacia ":" a ")+B.n);
+  if(c.s!==0&&!c.sc&&cardEMT(c))return base+": giro prohibido, excepto EMT (solo autobuses y vehículos prioritarios).";
   if(c.e!=null)return c.s===0?base+": se puede.":base+(c.sc?": no se puede, "+B.n+" es de sentido único en la otra dirección (dirección prohibida).":": no se puede.");
   return c.s===0?base+": se puede.":c.s===2?base+": giro prohibido.":base+": no se puede, "+B.n+" va en sentido contrario (dirección prohibida).";}
 /* presentación de 1 a 3 conexiones de la misma vía o hito */
@@ -2836,7 +2845,8 @@ function renderList(p){const s=session,c=lgCard(p.key);if(!c){if(ST.cards[p.key]
     const want=new Set(c.ok.length?c.ok:[0]);let miss=0,extra=0;for(const b of want)if(!sel.has(b))miss++;for(const b of sel)if(!want.has(b))extra++;
     const res=!miss&&!extra?2:(miss+extra===1&&want.size>1?1:0);
     pn.querySelectorAll(".ls").forEach(x=>{const v=+x.dataset.b;x.disabled=true;if(want.has(v))x.classList.add("good");else if(sel.has(v))x.classList.add("wrong");});
-    const txt=c.type==="r"?("Llegas a "+c.ok.map(lgName).join(" con ")):(c.ok.length?"Se puede a: "+c.ok.map(lgName).join(", "):"No se puede girar a ninguna")+(c.no.length?". No se puede a: "+c.no.map(lgName).join(", "):"");
+    const emtB=new Set(c.pts.filter(x=>x.s!==0&&cardEMT(x)).map(x=>x.b));
+    const txt=c.type==="r"?("Llegas a "+c.ok.map(lgName).join(" con ")):(c.ok.length?"Se puede a: "+c.ok.map(lgName).join(", "):"No se puede girar a ninguna")+(c.no.length?". No se puede a: "+c.no.map(b=>lgName(b)+(emtB.has(b)?" (excepto EMT)":"")).join(", "):"");
     $("prompt").insertAdjacentHTML("beforeend",'<div class="fb '+(res===2?"ok":res===1?"warn":"bad")+'">'+(res===2?"✓ ":res===1?"Casi. ":"✗ ")+esc(txt)+'.</div>');
     $("ls-go").remove();
     /* el mapa con los cruces: verdes los que se puede, rojos los que no */
