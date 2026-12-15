@@ -336,7 +336,7 @@ textarea{width:100%;min-height:90px;font:12px/1.3 ui-monospace,Menlo,monospace;b
   <div class="sp-logo"><span class="sp-ring"></span><img src="icon-192.png" alt=""></div>
   <div class="sp-t">Callejero<b>Bomberos Madrid</b></div>
   <div class="sp-bar"><i></i></div>
-  <div class="sp-v" id="sp-v">v0.3.14</div>
+  <div class="sp-v" id="sp-v">v0.3.15</div>
 </div></div>
 <style>
 #splash{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:var(--bg);transition:opacity .45s cubic-bezier(.4,0,.2,1),visibility .45s}
@@ -1302,7 +1302,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.3.14";
+const APPVER="0.3.15";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -2843,7 +2843,10 @@ function renderList(p){const s=session,c=lgCard(p.key);if(!c){if(ST.cards[p.key]
     $("v-study").classList.remove("wkq");hideMap(false);if(mapS.resize)mapS.resize();mapS.hl=[{s:c.A,color:"#2563eb",w:2.2}].concat(c.ok.map(b=>({s:byKey["s"+b],color:"#16a34a",w:1.6,alpha:.8})));
     mapS.pins=c.pts.map(x=>({x:x.x,y:x.y,color:x.s===0?"#16a34a":"#dc2626"}));mapS.labels=c.ok.concat(c.no).map(b=>({s:byKey["s"+b],force:true}));
     const xs=c.pts.map(x=>x.x),ys=c.pts.map(x=>x.y);mapS.fit([Math.min(...xs)-200,Math.min(...ys)-200,Math.max(...xs)+200,Math.max(...ys)+200],350);mapS.showNames=true;mapS.draw();
-    grade(p.key,res,p.learn);};}
+    grade(p.key,res,p.learn);
+    if(!$("b-next")){const nb=document.createElement("button");nb.className="btn primary block";nb.id="b-next";nb.textContent="Siguiente";nb.onclick=nextCard;pn.appendChild(nb);}
+    addReportUI({app:(c.type==="r"?"Recto: ":"Se puede: ")+(c.ok.map(lgName).join(", ")||"ninguna"),user:[...sel].map(b=>b?lgName(b):"Ninguna").join(", ")});
+    $("st-left").textContent="Quedan "+leftTxt(remaining());setTimeout(()=>{const nb=$("b-next");if(nb)nb.scrollIntoView({block:"nearest",behavior:"smooth"});},60);};}
 /* ---------- recorrido dictado: escribes tú las calles; vale cualquier ruta válida ---------- */
 /* en Hoy sustituye a algunos recorridos tipo examen (no añade tiempo): como mucho 2 al día y solo si dominas las calles */
 function rdMaybe(q){if(!q||q.k==="dist"||session.practice)return;const t=dayNum(),D=lsGet("rdd")||{};if((D[t]||0)>=2)return;
