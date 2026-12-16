@@ -617,6 +617,11 @@ window.addEventListener("load",hide);setTimeout(hide,4000);})();</script>
         <p class="note" id="rep-msg" role="status"></p>
       </div>
       <div class="card">
+        <h2>Borrar un barrio</h2>
+        <p class="note">Si has empezado un barrio sin querer: borra lo que llevas de él (vías, hitos, giros y fichas de sus calles) y volverá cuando le toque en el orden.</p>
+        <div class="row"><select id="bz-sel" class="w-in" style="font-size:16px;padding:6px 8px;max-width:100%"></select><button class="btn small" id="bz-go" style="background:var(--no);color:#fff;border-color:var(--no)">Borrar este barrio</button></div><div id="bz-box" class="rep-box" hidden></div>
+      </div>
+      <div class="card">
         <h2>Empezar de cero</h2>
         <p class="note">Borra todo el progreso de este dispositivo y de tu cuenta.</p>
         <button class="btn small" id="b-reset" style="background:var(--no);color:#fff;border-color:var(--no)">Borrar progreso</button><div id="reset-box" class="rep-box" hidden></div>
@@ -1302,7 +1307,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.3.17";
+const APPVER="0.3.18";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -1336,7 +1341,7 @@ async function initCloud(){
     const remote={};let changed=false;
     for(const d of snap.docs){const b=d.data();if(!b)continue;
       if(d.id==="meta"){if(b.m&&(b.m.ts||0)>(ST.meta.ts||0)){Object.assign(ST.meta,b.m);lsSet("meta",ST.meta);changed=true;}else if(b.m&&(b.m.ts||0)<(ST.meta.ts||0))metaDirty=true;}
-      else if(b.c){remote[d.id]=b.c;for(const k in b.c){const r=b.c[k],l=ST.cards[k];if(!l||(r[5]||0)>(l[5]||0)){ST.cards[k]=r;changed=true;}}}}
+      else if(b.c){remote[d.id]=b.c;for(const k in b.c){const r=b.c[k],l=ST.cards[k];if((!l||(r[5]||0)>(l[5]||0))&&!clrSkip(k,r)){ST.cards[k]=r;changed=true;}}}}
     if(!snap.docs.some(d=>d.id==="meta")&&ST.meta.ts)metaDirty=true;
     for(const ch of allChunks()){const loc=chunkCards(ch),rem=remote[ch]||{};let need=false;for(const k in loc){const r=rem[k];if(!r||(r[5]||0)<(loc[k][5]||0)){need=true;break;}}if(need)dirty.add(ch);if(changed)lsSet(ch,loc);}
     cloud=col;cloudMsg="Tu progreso se guarda en tu cuenta de Claude y en este dispositivo.";
@@ -1367,7 +1372,9 @@ function renderSb(){const c=$("sb-card");if(inClaude()){c.style.display="none";r
 function loadScript(src){return new Promise((res,rej)=>{const e=document.createElement("script");e.src=src;e.onload=res;e.onerror=rej;document.head.appendChild(e);});}
 function persistAll(){for(const ch of allChunks()){lsSet(ch,chunkCards(ch));dirty.add(ch);}lsSet("meta",ST.meta);metaDirty=true;}
 function localNewer(o){if(!o||!o.cards)return true;for(const k in GX)if(!o.gx||!o.gx[k])return true;if(tmNewer(o.tm))return true;{const rv=o.rev||{};for(const k in REV)if(!rv[k]||rv[k].t<REV[k].t)return true;}{const rr=o.rep||{list:[],del:[]},ids=new Set(rr.list.map(r=>r.id)),dd=new Set(rr.del);if(REP.list.some(r=>!ids.has(r.id))||REP.del.some(x=>!dd.has(x)))return true;}for(const k in ST.cards){const r=o.cards[k];if(!r||(r[5]||0)<(ST.cards[k][5]||0))return true;}return(ST.meta.ts||0)>((o.meta&&o.meta.ts)||0);}
-function mergeBlob(o){let ch=false;if(!o||!o.cards)return false;if(o.gx){for(const k in o.gx)if(!GX[k]){GX[k]=o.gx[k];if(EX&&EX.length)EX[GXB+ +k]=GX[k];ch=true;}lsSet("gx",GX);}if(o.tm&&tmMerge(o.tm))ch=true;if(o.rev){for(const k in o.rev)if(!SGDONE.has(String(k))&&(!REV[k]||REV[k].t<o.rev[k].t)){REV[k]=o.rev[k];ch=true;}lsSet("rev",REV);}if(o.rep){const ids=new Set(REP.list.map(r=>r.id));for(const r of o.rep.list||[])if(!ids.has(r.id)){r.sent=r.sent||1;REP.list.push(r);ch=true;}const dd=new Set(REP.del);for(const x of o.rep.del||[])if(!dd.has(x)){REP.del.push(x);ch=true;}lsSet("reports",REP);if(ch)try{cxRefresh();}catch(_){}}for(const k in o.cards){const r=o.cards[k],l=ST.cards[k];if(Array.isArray(r)&&(!l||(r[5]||0)>(l[5]||0))){ST.cards[k]=r;ch=true;}}
+function mergeBlob(o){let ch=false;if(!o||!o.cards)return false;if(o.gx){for(const k in o.gx)if(!GX[k]){GX[k]=o.gx[k];if(EX&&EX.length)EX[GXB+ +k]=GX[k];ch=true;}lsSet("gx",GX);}if(o.tm&&tmMerge(o.tm))ch=true;if(o.rev){for(const k in o.rev)if(!SGDONE.has(String(k))&&(!REV[k]||REV[k].t<o.rev[k].t)){REV[k]=o.rev[k];ch=true;}lsSet("rev",REV);}if(o.rep){const ids=new Set(REP.list.map(r=>r.id));for(const r of o.rep.list||[])if(!ids.has(r.id)){r.sent=r.sent||1;REP.list.push(r);ch=true;}const dd=new Set(REP.del);for(const x of o.rep.del||[])if(!dd.has(x)){REP.del.push(x);ch=true;}lsSet("reports",REP);if(ch)try{cxRefresh();}catch(_){}}if(o.meta&&o.meta.clr){const C=ST.meta.clr=ST.meta.clr||{};let nw=false;for(const g in o.meta.clr)if(!C[g]||C[g]<o.meta.clr[g]){C[g]=o.meta.clr[g];nw=true;}
+    if(nw){for(const k of Object.keys(ST.cards))if(clrSkip(k,ST.cards[k])){delete ST.cards[k];ch=true;}lsSet("meta",ST.meta);}}
+  for(const k in o.cards){const r=o.cards[k],l=ST.cards[k];if(Array.isArray(r)&&(!l||(r[5]||0)>(l[5]||0))&&!clrSkip(k,r)){ST.cards[k]=r;ch=true;}}
   if(o.meta&&(o.meta.ts||0)>(ST.meta.ts||0)){Object.assign(ST.meta,o.meta);ch=true;}return ch;}
 /* acceso obligatorio: sin sesión no se usa la app (salvo en el enlace de Claude). Si ya se entró en este dispositivo, funciona sin conexión. */
 const gateOn=()=>!inClaude()&&!!(SUPA.url&&SUPA.key);
@@ -3453,7 +3460,7 @@ function show(v){if(!authOK()&&(v==="home"||v==="prac"))v="map";for(const s of d
   $("tabs").style.display=v==="study"?"none":"";for(const b of document.querySelectorAll("#tabs button"))b.classList.toggle("on",b.dataset.v===v);
   if(v==="map"){mapE.resize();if(!mapE.inited){mapE.inited=true;mapE.fit(CITY,0);}}
   if(v==="study")mapS.resize();if(v==="chk"&&!$("chk-res").hidden)mapC.resize();
-  if(v==="home")renderHome();if(v==="prac")renderPrac();if(v==="tm")renderTm();if(v==="set"){applyAuth();if(isDev())loadUsers();$("dev-card").hidden=!isDev();renderTmMini();renderHome();renderSync();renderSb();renderRep();renderRevSum();}}
+  if(v==="home")renderHome();if(v==="prac")renderPrac();if(v==="tm")renderTm();if(v==="set"){applyAuth();if(isDev())loadUsers();$("dev-card").hidden=!isDev();renderTmMini();renderHome();renderSync();renderSb();renderRep();renderRevSum();renderBz();}}
 for(const b of document.querySelectorAll("#tabs button"))b.onclick=()=>show(b.dataset.v);
 for(const b of document.querySelectorAll(".zoom button"))b.onclick=()=>{(b.closest("#v-study")?mapS:b.closest("#v-chk")?mapC:mapE).zoom(parseFloat(b.dataset.z));};
 $("b-study").onclick=startSession;$("b-exit").onclick=exitStudy;
@@ -3569,6 +3576,25 @@ $("sb-out").onclick=async()=>{if(sbUser&&syncDirty){try{await sbSync();}catch(e)
 $("gate-in").onclick=async()=>{if(!sb){location.reload();return;}$("gate-msg").textContent="Abriendo Google…";const r=await sb.auth.signInWithOAuth({provider:"google",options:{redirectTo:location.origin+location.pathname}});if(r.error)$("gate-msg").textContent="No se ha podido abrir el inicio de sesión de Google. Inténtalo de nuevo.";};
 $("gate-retry").onclick=()=>location.reload();
 let resetArm=0;
+/* borrar el progreso de un barrio: sus vías e hitos y los giros, fichas y recorridos de sus calles */
+function keyBarrio(k){const t=k[0];
+  if(t==="s"||t==="h"){const o=byKey[k.slice(0,-1)];return o?o.bg:null;}
+  if(t==="j"||t==="J"){const c=CNI.get(parseInt(k.slice(1)));if(!c)return null;const A=cnA(c),B=cnB(c);return [A&&A.bg,B&&B.bg].filter(x=>x>0);}
+  if((t==="l"||t==="r"||t==="w")&&k.includes(".")){const o=byKey["s"+parseInt(k.slice(1))];return o?o.bg:null;}
+  return null;}
+function clrSkip(k,r){const C=ST.meta.clr;if(!C)return false;let g=keyBarrio(k);if(g==null)return false;if(!Array.isArray(g))g=[g];return g.some(x=>C[x]&&C[x]>(r[5]||0));}
+async function clearBarrio(gi){try{await loadCN();}catch(_){}
+  let n=0;for(const k of Object.keys(ST.cards)){let g=keyBarrio(k);if(g==null)continue;if(!Array.isArray(g))g=[g];if(g.includes(gi)){delete ST.cards[k];n++;}}
+  ST.meta.clr=ST.meta.clr||{};ST.meta.clr[gi]=nowMin();if(ST.meta.bq===gi)delete ST.meta.bq;
+  SAVED=null;persistAll();touchMeta();flush();refreshKnown();renderHome();renderBz();
+  if(sbUser){sbBusy=true;sbPush().catch(()=>{}).then(()=>{sbBusy=false;syncDirty=false;});}return n;}
+function renderBz(){const sel=$("bz-sel");if(!sel)return;sel.innerHTML="";
+  BG.forEach((g,gi)=>{if(gi<1)return;const n=g.items.filter(introduced).length;if(!n)return;const o=document.createElement("option");o.value=gi;o.textContent=g.name+(g.dist?" ("+g.dist.replace(/^\d+ /,"")+")":"")+" · "+n+" / "+g.items.length;sel.appendChild(o);});
+  const none=!sel.options.length;if(none){const o=document.createElement("option");o.textContent="Ningún barrio empezado";sel.appendChild(o);}sel.disabled=none;$("bz-go").disabled=none;}
+$("bz-go").onclick=()=>{const gi=+$("bz-sel").value,g=BG[gi];if(!g)return;const bx=$("bz-box");bx.hidden=false;
+  bx.innerHTML='<p style="margin:0">¿Borrar lo que llevas de <b>'+esc(g.name)+'</b>? Sus tarjetas volverán como nuevas cuando le toque el barrio.</p><div class="row"><button class="btn small" id="bz-ok" style="background:var(--no);color:#fff;border-color:var(--no)">Sí, borrar</button><button class="btn small" id="bz-no">Cancelar</button></div>';
+  $("bz-no").onclick=()=>{bx.hidden=true;};
+  $("bz-ok").onclick=async()=>{const n=await clearBarrio(gi);bx.innerHTML='<div class="fb ok">'+esc(g.name)+': '+n+' tarjetas borradas.</div>';setTimeout(()=>{bx.hidden=true;},3500);};};
 function doReset(){ST.cards={};Object.assign(ST.meta,{zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0});
   for(const ch of allChunks()){lsSet(ch,{});dirty.add(ch);}touchMeta();flush();refreshKnown();renderHome();
   if(sbUser){sbBusy=true;sbPush().catch(()=>{}).then(()=>{sbBusy=false;syncDirty=false;});}}
