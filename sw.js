@@ -1,6 +1,6 @@
-const CACHE = "callejero-v245";
+const CACHE = "callejero-v246";
 const FILES = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./ex.json", "./cn.json", "./fc.json", "./dr.json"];
-const DATAFILES = ["./data/mapa.ba4138105f.js", "./data/areas.a275c11354.js", "./data/giros.505e0abbff.js", "./data/senales.958b1088af.js"];
+const DATAFILES = ["./data/mapa.1513ccdaea.js", "./data/areas.a275c11354.js", "./data/giros.505e0abbff.js", "./data/senales.958b1088af.js"];
 const KEEP = ["cdn.jsdelivr.net", "fonts.googleapis.com", "fonts.gstatic.com"];
 self.addEventListener("install", e => { e.waitUntil(Promise.all([caches.open(CACHE).then(c => c.addAll(FILES)),
   caches.open("callejero-datos").then(c => Promise.all(DATAFILES.map(f => c.match(f).then(r => r || c.add(f)))))]).then(() => self.skipWaiting())); });

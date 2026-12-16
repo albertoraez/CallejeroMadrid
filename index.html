@@ -651,7 +651,7 @@ window.addEventListener("load",hide);setTimeout(hide,4000);})();</script>
   </nav>
 </div>
 
-<script src="data/mapa.ba4138105f.js"></script>
+<script src="data/mapa.1513ccdaea.js"></script>
 <script src="data/areas.a275c11354.js"></script>
 <script src="data/giros.505e0abbff.js"></script>
 <script src="data/senales.958b1088af.js"></script>
@@ -789,7 +789,9 @@ const CUR=window.__CUR;/* esqueleto en orden lógico: primero la M-30, luego los
 const skRank=o=>{const i=SKORD.indexOf(o.n);return i<0?100:i;};
 const BG=[{name:G[0].name,items:G[0].items.slice().sort((a,b)=>(a.kind==="h")-(b.kind==="h")||skRank(a)-skRank(b)),b:-1}];
 {/* hitos (parques) intercalados de nuevo tras ordenar */const it=BG[0].items,ss=it.filter(o=>o.kind==="s"),hh=it.filter(o=>o.kind==="h"),out=[];let j=0;const ev=Math.max(2,Math.round(ss.length/Math.max(1,hh.length)));ss.forEach((o,i)=>{out.push(o);if((i+1)%ev===0&&j<hh.length)out.push(hh[j++]);});while(j<hh.length)out.push(hh[j++]);BG[0].items=out;}
-{const per=ADMB.map(()=>({s:[],h:[]}));S.forEach((o,i)=>{if(!o.sk)per[CUR.s[i]].s.push(o);});H.forEach((o,i)=>{if(!o.sk)per[CUR.h[i]].h.push(o);});
+/* vías largas: van al primer barrio (en el orden de estudio) por el que pasan con un tramo apreciable, no al de más tramo */
+{const CM=window.__CURM||{},po=new Map(CUR.o.map((b,i)=>[b,i]));S.forEach((o,i)=>{const c=CM[i];o.bz=c?c.slice().sort((a,b)=>po.get(a)-po.get(b))[0]:CUR.s[i];});}
+{const per=ADMB.map(()=>({s:[],h:[]}));S.forEach((o,i)=>{if(!o.sk)per[o.bz].s.push(o);});H.forEach((o,i)=>{if(!o.sk)per[CUR.h[i]].h.push(o);});
  for(const bi of CUR.o){const ss=clusterOrder(per[bi].s),hh=per[bi].h;if(!ss.length&&!hh.length)continue;const it=[];let j=0;const every=Math.max(2,Math.round(ss.length/Math.max(1,hh.length)));
   ss.forEach((o,i)=>{it.push(o);if((i+1)%every===0&&j<hh.length)it.push(hh[j++]);});while(j<hh.length)it.push(hh[j++]);
   BG.push({name:ADMB[bi].n,dist:ADMD[ADMB[bi].d]?ADMD[ADMB[bi].d].n:"",items:it,b:bi});}
@@ -1307,7 +1309,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.3.18";
+const APPVER="0.3.19";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
