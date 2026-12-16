@@ -1316,7 +1316,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.3.21";
+const APPVER="0.3.22";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -2033,7 +2033,7 @@ function renderCard(p){
   if(p.key[0]==="p"){renderStep(p);return;}
   if(p.key[0]==="j"){renderConn(p);return;}
   if(p.key[0]==="q"){renderForced(p);return;}
-  if(p.key[0]==="r"){renderRoute(p.key);return;}
+  if(p.key[0]==="r"&&p.key.endsWith("t")){renderRoute(p.key);return;}
   if(p.key[0]==="e"){renderExam(p.key);return;}
   if(p.key[0]==="l"||p.key[0]==="r"){renderList(p);return;}
   if(p.key[0]==="w"){const m=/^w(\d+)\.([fr])\.(\d+)w$/.exec(p.key);const w=m&&walkBuild(+m[1]);const g=w&&w.segs.find(x=>x.d===m[2]&&x.k===+m[3]);if(!g){nextCard();return;}renderWalk(g);return;}
