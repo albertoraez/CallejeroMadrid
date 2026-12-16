@@ -410,7 +410,7 @@ window.addEventListener("load",hide);setTimeout(hide,4000);})();</script>
       </div>
       <div class="card" style="gap:0">
         <h2 style="margin-bottom:6px">Tu mapa de barrios</h2>
-        <p class="note" style="margin-bottom:8px">Primero un esqueleto corto (grandes ejes y parques de bomberos) y enseguida barrio a barrio, desde Sol hacia fuera. Cada vía va al barrio por el que pasa más tramo. Toca un barrio para estudiarlo a continuación.</p>
+        <p class="note" style="margin-bottom:8px">Primero un esqueleto corto (grandes ejes y parques de bomberos) y enseguida distrito a distrito por su número (Centro, Arganzuela, Retiro…) y, dentro de cada uno, barrio a barrio desde el centro hacia fuera. Cada vía va al barrio por el que pasa más tramo. Toca un barrio para estudiarlo a continuación.</p>
         <div class="bmap"><canvas id="c-bmap"></canvas><button class="chip" id="bm-all" style="position:absolute;right:8px;top:8px;background:var(--surface)">Toda la ciudad</button></div>
         <div class="mk-legend"><span><i style="background:#16a34a"></i>Dominado</span><span><i style="background:#84cc16"></i>Bien</span><span><i style="background:#f59e0b"></i>Empezado</span><span><i style="background:#f97316"></i>Recién visto</span><span><i class="e"></i>Sin ver</span></div>
         <div id="zones"></div>
@@ -790,12 +790,19 @@ const skRank=o=>{const i=SKORD.indexOf(o.n);return i<0?100:i;};
 const BG=[{name:G[0].name,items:G[0].items.slice().sort((a,b)=>(a.kind==="h")-(b.kind==="h")||skRank(a)-skRank(b)),b:-1}];
 {/* hitos (parques) intercalados de nuevo tras ordenar */const it=BG[0].items,ss=it.filter(o=>o.kind==="s"),hh=it.filter(o=>o.kind==="h"),out=[];let j=0;const ev=Math.max(2,Math.round(ss.length/Math.max(1,hh.length)));ss.forEach((o,i)=>{out.push(o);if((i+1)%ev===0&&j<hh.length)out.push(hh[j++]);});while(j<hh.length)out.push(hh[j++]);BG[0].items=out;}
 /* vías largas: van al primer barrio (en el orden de estudio) por el que pasan con un tramo apreciable, no al de más tramo */
-{const CM=window.__CURM||{},po=new Map(CUR.o.map((b,i)=>[b,i]));S.forEach((o,i)=>{const c=CM[i];o.bz=c?c.slice().sort((a,b)=>po.get(a)-po.get(b))[0]:CUR.s[i];});}
+/* orden de barrios: por número de distrito (01 Centro, 02 Arganzuela…); dentro de cada distrito, del más cercano al centro al más lejano */
+const BORD=CUR.o.map((b,i)=>[b,i,parseInt((ADMD[ADMB[b].d]||{}).n)||99]).sort((x,y)=>x[2]-y[2]||x[1]-y[1]).map(x=>x[0]);
+{const CM=window.__CURM||{},po=new Map(BORD.map((b,i)=>[b,i]));S.forEach((o,i)=>{const c=CM[i];o.bz=c?c.slice().sort((a,b)=>po.get(a)-po.get(b))[0]:CUR.s[i];});}
 {const per=ADMB.map(()=>({s:[],h:[]}));S.forEach((o,i)=>{if(!o.sk)per[o.bz].s.push(o);});H.forEach((o,i)=>{if(!o.sk)per[CUR.h[i]].h.push(o);});
- for(const bi of CUR.o){const ss=clusterOrder(per[bi].s),hh=per[bi].h;if(!ss.length&&!hh.length)continue;const it=[];let j=0;const every=Math.max(2,Math.round(ss.length/Math.max(1,hh.length)));
+ for(const bi of BORD){const ss=clusterOrder(per[bi].s),hh=per[bi].h;if(!ss.length&&!hh.length)continue;const it=[];let j=0;const every=Math.max(2,Math.round(ss.length/Math.max(1,hh.length)));
   ss.forEach((o,i)=>{it.push(o);if((i+1)%every===0&&j<hh.length)it.push(hh[j++]);});while(j<hh.length)it.push(hh[j++]);
   BG.push({name:ADMB[bi].n,dist:ADMD[ADMB[bi].d]?ADMD[ADMB[bi].d].n:"",items:it,b:bi});}
  BG.forEach((g,gi)=>g.items.forEach(o=>o.bg=gi));}
+/* antes (≤0.3.19) el barrio elegido y los barrios borrados se guardaban por su posición en el orden antiguo: se pasan al orden nuevo */
+const OLDGI=(()=>{const has=new Set();S.forEach((o,i)=>{if(!o.sk&&CUR.s[i]!=null)has.add(CUR.s[i]);});H.forEach((o,i)=>{if(!o.sk)has.add(CUR.h[i]);});return [-1].concat(CUR.o.filter(b=>has.has(b)));})();
+function migrateMeta(){const m=ST.meta;if(m.ordV===2)return;const nw=gi=>{const b=OLDGI[gi];const k=BG.findIndex(g=>g.b===b);return k>0?k:null;};
+  if(m.bq>0){const k=nw(m.bq);if(k)m.bq=k;else delete m.bq;}
+  if(m.clr){const c={};for(const g in m.clr){const k=nw(+g);if(k)c[k]=m.clr[g];}m.clr=c;}m.ordV=2;}
 const cardTypes=o=>o.kind==="s"?["n","u"]:(o.hasSt?["n","u","c"]:["n","u"]);
 const byKey={};for(const o of S)byKey[o.key]=o;for(const o of H)byKey[o.key]=o;for(const o of TUNS){o.kind="s";o.key="s"+o.i;o.tun=true;o.R=[];o.P=new Path2D();o.OL=[];o.nn=norm(o.n);byKey[o.key]=o;/* geometría del túnel: sin ella el mapa no se dibuja al resaltarlo */
   for(const fl of o.r||[]){const a=new Float32Array(fl.length);let x=0,y=0;for(let i=0;i<fl.length;i+=2){x+=fl[i];y+=fl[i+1];a[i]=x;a[i+1]=y;if(i)o.P.lineTo(x,-y);else o.P.moveTo(x,-y);}o.P.closePath();o.R.push(a);}delete o.r;}
@@ -1309,7 +1316,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.3.19";
+const APPVER="0.3.20";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -1374,7 +1381,7 @@ function renderSb(){const c=$("sb-card");if(inClaude()){c.style.display="none";r
 function loadScript(src){return new Promise((res,rej)=>{const e=document.createElement("script");e.src=src;e.onload=res;e.onerror=rej;document.head.appendChild(e);});}
 function persistAll(){for(const ch of allChunks()){lsSet(ch,chunkCards(ch));dirty.add(ch);}lsSet("meta",ST.meta);metaDirty=true;}
 function localNewer(o){if(!o||!o.cards)return true;for(const k in GX)if(!o.gx||!o.gx[k])return true;if(tmNewer(o.tm))return true;{const rv=o.rev||{};for(const k in REV)if(!rv[k]||rv[k].t<REV[k].t)return true;}{const rr=o.rep||{list:[],del:[]},ids=new Set(rr.list.map(r=>r.id)),dd=new Set(rr.del);if(REP.list.some(r=>!ids.has(r.id))||REP.del.some(x=>!dd.has(x)))return true;}for(const k in ST.cards){const r=o.cards[k];if(!r||(r[5]||0)<(ST.cards[k][5]||0))return true;}return(ST.meta.ts||0)>((o.meta&&o.meta.ts)||0);}
-function mergeBlob(o){let ch=false;if(!o||!o.cards)return false;if(o.gx){for(const k in o.gx)if(!GX[k]){GX[k]=o.gx[k];if(EX&&EX.length)EX[GXB+ +k]=GX[k];ch=true;}lsSet("gx",GX);}if(o.tm&&tmMerge(o.tm))ch=true;if(o.rev){for(const k in o.rev)if(!SGDONE.has(String(k))&&(!REV[k]||REV[k].t<o.rev[k].t)){REV[k]=o.rev[k];ch=true;}lsSet("rev",REV);}if(o.rep){const ids=new Set(REP.list.map(r=>r.id));for(const r of o.rep.list||[])if(!ids.has(r.id)){r.sent=r.sent||1;REP.list.push(r);ch=true;}const dd=new Set(REP.del);for(const x of o.rep.del||[])if(!dd.has(x)){REP.del.push(x);ch=true;}lsSet("reports",REP);if(ch)try{cxRefresh();}catch(_){}}if(o.meta&&o.meta.clr){const C=ST.meta.clr=ST.meta.clr||{};let nw=false;for(const g in o.meta.clr)if(!C[g]||C[g]<o.meta.clr[g]){C[g]=o.meta.clr[g];nw=true;}
+function mergeBlob(o){let ch=false;if(!o||!o.cards)return false;if(o.gx){for(const k in o.gx)if(!GX[k]){GX[k]=o.gx[k];if(EX&&EX.length)EX[GXB+ +k]=GX[k];ch=true;}lsSet("gx",GX);}if(o.tm&&tmMerge(o.tm))ch=true;if(o.rev){for(const k in o.rev)if(!SGDONE.has(String(k))&&(!REV[k]||REV[k].t<o.rev[k].t)){REV[k]=o.rev[k];ch=true;}lsSet("rev",REV);}if(o.rep){const ids=new Set(REP.list.map(r=>r.id));for(const r of o.rep.list||[])if(!ids.has(r.id)){r.sent=r.sent||1;REP.list.push(r);ch=true;}const dd=new Set(REP.del);for(const x of o.rep.del||[])if(!dd.has(x)){REP.del.push(x);ch=true;}lsSet("reports",REP);if(ch)try{cxRefresh();}catch(_){}}if(o.meta&&o.meta.clr&&o.meta.ordV===2){const C=ST.meta.clr=ST.meta.clr||{};let nw=false;for(const g in o.meta.clr)if(!C[g]||C[g]<o.meta.clr[g]){C[g]=o.meta.clr[g];nw=true;}
     if(nw){for(const k of Object.keys(ST.cards))if(clrSkip(k,ST.cards[k])){delete ST.cards[k];ch=true;}lsSet("meta",ST.meta);}}
   for(const k in o.cards){const r=o.cards[k],l=ST.cards[k];if(Array.isArray(r)&&(!l||(r[5]||0)>(l[5]||0))&&!clrSkip(k,r)){ST.cards[k]=r;ch=true;}}
   if(o.meta&&(o.meta.ts||0)>(ST.meta.ts||0)){Object.assign(ST.meta,o.meta);ch=true;}return ch;}
@@ -1437,7 +1444,7 @@ document.addEventListener("visibilitychange",()=>{if(!sbUser)return;if(document.
 const introduced=o=>!!ST.cards[o.key+"n"];
 const learned=o=>cardTypes(o).every(t=>{const c=ST.cards[o.key+t];return c&&c[3]>0;});
 function countDue(){const t=dayNum();let n=0;for(const k in ST.cards){const c=ST.cards[k];if(c[3]>0&&c[0]<=t){if(k[0]==="j"&&CNI.size){const cc=CNI.get(+k.slice(1,-1));if(!cc||hwConn(cc))continue;}n++;}}return n;}
-function groupOrder(){const z=ST.meta.bq,o=[0];if(z>0&&z<BG.length)o.push(z);for(let i=1;i<BG.length;i++)if(i!==z)o.push(i);return o;}
+function groupOrder(){migrateMeta();const z=ST.meta.bq,o=[0];if(z>0&&z<BG.length)o.push(z);for(let i=1;i<BG.length;i++)if(i!==z)o.push(i);return o;}
 function nextNew(n){const out=[];for(const gi of groupOrder()){for(const o of BG[gi].items){if(out.length>=n)return out;if(!introduced(o))out.push(o);}}return out;}
 /* ritmo: lo decide la app según los minutos al día y los repasos pendientes (con 20 min, unas 8 nuevas al día:
    todo el callejero en algo más de un año, con margen de repaso antes del examen) */
@@ -3584,7 +3591,7 @@ function keyBarrio(k){const t=k[0];
   if(t==="j"||t==="J"){const c=CNI.get(parseInt(k.slice(1)));if(!c)return null;const A=cnA(c),B=cnB(c);return [A&&A.bg,B&&B.bg].filter(x=>x>0);}
   if((t==="l"||t==="r"||t==="w")&&k.includes(".")){const o=byKey["s"+parseInt(k.slice(1))];return o?o.bg:null;}
   return null;}
-function clrSkip(k,r){const C=ST.meta.clr;if(!C)return false;let g=keyBarrio(k);if(g==null)return false;if(!Array.isArray(g))g=[g];return g.some(x=>C[x]&&C[x]>(r[5]||0));}
+function clrSkip(k,r){migrateMeta();const C=ST.meta.clr;if(!C)return false;let g=keyBarrio(k);if(g==null)return false;if(!Array.isArray(g))g=[g];return g.some(x=>C[x]&&C[x]>(r[5]||0));}
 async function clearBarrio(gi){try{await loadCN();}catch(_){}
   let n=0;for(const k of Object.keys(ST.cards)){let g=keyBarrio(k);if(g==null)continue;if(!Array.isArray(g))g=[g];if(g.includes(gi)){delete ST.cards[k];n++;}}
   ST.meta.clr=ST.meta.clr||{};ST.meta.clr[gi]=nowMin();if(ST.meta.bq===gi)delete ST.meta.bq;
