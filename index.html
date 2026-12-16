@@ -1316,7 +1316,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.3.20";
+const APPVER="0.3.21";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -1486,11 +1486,14 @@ async function startSession(){
     if((k[0]==="l"||k[0]==="r")&&!lgCard(k))continue;
     const c=ST.cards[k];if(c[3]>0){if(c[0]<=t)rev.push(k);}else learn.push({key:k,at:0,step:0});}
   rev.sort((a,b)=>ST.cards[a][0]-ST.cards[b][0]||Math.random()-.5);
+  /* fichas de giros de una vía: como mucho una al día por vía (la más atrasada); las demás esperan */
+  const lgBusy=new Set();{const keep=[];for(const k of rev){const sid=lgSid(k);if(sid!=null){if(lgBusy.has(sid))continue;lgBusy.add(sid);}keep.push(k);}rev.length=0;rev.push(...keep);}
+  for(const l of learn){const sid=lgSid(l.key);if(sid!=null)lgBusy.add(sid);}
   shuffle(learn);learn.forEach((l,i)=>l.at=i*2);
   let exq=EXDAY;if(reviewPhase()){const due=EX?EX.filter(exDue).length:0;exq=12+due;
     /* refuerzo: 10 tarjetas del barrio con peor nivel medio */
     const g=worstGroup();if(g){const ks=shuffle(g.items.filter(introduced).flatMap(o=>cardTypes(o).map(t=>o.key+t)).filter(k=>ST.cards[k]&&!rev.includes(k))).slice(0,10);rev.push(...ks);}}
-  if(!reviewPhase())for(const k of lgNew(5))learn.push({key:k,at:learn.length*2,step:0});
+  if(!reviewPhase())for(const k of lgNew(5,lgBusy))learn.push({key:k,at:learn.length*2,step:0});
   loadDR();session={rev,learn,news:nextNew(newBudget()),cnews:nextConn(connBudget()),cq:[],n:0,sinceNew:9,cur:null,answered:false,done:0,exq,exDone:0};
   setTimeout(()=>{genKick();setTimeout(genKick,8000);},3000);
   refreshKnown();show("study");nextCard();
@@ -1510,7 +1513,7 @@ function remaining(){const s=session;if(s.drive)return s.drive.max?Math.max(0,s.
   if(!s.practice&&!s.review&&s.exq)n+=Math.max(0,s.exq-(s.exDone||0))*2;
   return n+(s.cnews?s.cnews.length*2:0);}
 /* espaciado: la misma vía o hito no vuelve hasta pasadas al menos 4 tarjetas de otras cosas */
-const itemOfKey=k=>k[0]==="q"?k:k[0]==="j"?(()=>{const c=CNI.get(+k.slice(1,-1));return c?c.a:k;})():k.slice(0,-1);
+const itemOfKey=k=>lgSid(k)!=null?"s"+lgSid(k):k[0]==="q"?k:k[0]==="j"?(()=>{const c=CNI.get(+k.slice(1,-1));return c?c.a:k;})():k.slice(0,-1);
 const isRecent=k=>(session.recent||[]).includes(itemOfKey(k));
 /* mientras una tarjeta fallada «reposa», algo distinto: un repaso u otra pendiente que ya toque */
 function filler(){const s=session;
@@ -2837,7 +2840,9 @@ function lgStreet(sid){return CN.length?lgKeys(sid).length>0:false;}
 function lgReady(c){if(!knows(c.A))return false;const all=c.ok.concat(c.no);if(!all.length)return true;const k=all.filter(b=>{const o=byKey["s"+b];return o&&knows(o);}).length;if(k<all.length*.6)return false;
   const p=c.pts[0];return zoneSet().has(ZK(p.x,p.y));}
 /* nuevas para hoy: de las vías que ya conoces y de tu zona */
-function lgNew(n){if(!CN.length||n<=0)return [];const out=[];for(const o of shuffle(S.filter(o=>!o.tun&&knows(o)))){for(const k of lgKeys(o.i)){if(ST.cards[k])continue;const c=lgCard(k);if(c&&lgReady(c))out.push(k);if(out.length>=n)return out;}}return out;}
+function lgNew(n,busy){if(!CN.length||n<=0)return [];const out=[];busy=busy||new Set();
+  for(const o of shuffle(S.filter(o=>!o.tun&&knows(o)&&!busy.has(o.i)))){for(const k of lgKeys(o.i)){if(ST.cards[k])continue;const c=lgCard(k);if(c&&lgReady(c)){out.push(k);break;}}if(out.length>=n)return out;}return out;}
+const lgSid=k=>(k[0]==="l"||k[0]==="r"||k[0]==="w")&&k.includes(".")?parseInt(k.slice(1)):null;
 function renderList(p){const s=session,c=lgCard(p.key);if(!c){if(ST.cards[p.key]&&!ST.cards[p.key][3])delete ST.cards[p.key];nextCard();return;}
   if(!ST.cards[p.key]){ST.cards[p.key]=[dayNum(),0,230,0,0,nowMin(),1,0];touch(p.key);}
   hideMap(true);$("v-study").classList.remove("exmode","exq","exdone");$("v-study").classList.add("wkq");
