@@ -116,6 +116,7 @@ h2{font-family:var(--f-display);font-weight:600;font-size:20px;margin:0;letter-s
 .chips-l span.cc{border:2px solid var(--cc);background:color-mix(in srgb,var(--cc) 14%,var(--surface));font-weight:600}
 .exo{display:block;width:100%;text-align:left;font:inherit;font-size:16px;line-height:1.4;padding:11px 13px;border:1.5px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);cursor:pointer}
 .exo b{color:var(--accent);margin-right:2px}.exo.ok{border-color:var(--ok);background:var(--ok-soft)}.exo.bad{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 10%,var(--surface))}.exo.dim{opacity:.65}
+.exo.sel{border-color:var(--accent);border-width:2.5px;padding:10px 12px;background:color-mix(in srgb,var(--accent) 16%,var(--surface))}#ex-chk{margin-top:4px}
 .exo.cmp{padding:6px 10px;cursor:default}.exo.cmp .ext{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:14px}
 .exw{display:block;margin-top:4px;font-size:14.5px;font-weight:700;color:var(--muted)}.exo.ok .exw{color:var(--ok)}.exo.bad .exw{color:var(--bad)}
 .exsteps details summary{cursor:pointer;color:var(--accent);font-weight:600;margin-top:4px}
@@ -336,7 +337,7 @@ textarea{width:100%;min-height:90px;font:12px/1.3 ui-monospace,Menlo,monospace;b
   <div class="sp-logo"><span class="sp-ring"></span><img src="icon-192.png" alt=""></div>
   <div class="sp-t">Callejero<b>Bomberos Madrid</b></div>
   <div class="sp-bar"><i></i></div>
-  <div class="sp-v" id="sp-v">v0.3.24</div>
+  <div class="sp-v" id="sp-v">v0.3.25</div>
 </div></div>
 <style>
 #splash{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:var(--bg);transition:opacity .45s cubic-bezier(.4,0,.2,1),visibility .45s}
@@ -1316,7 +1317,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.3.24";
+const APPVER="0.3.25";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -2652,13 +2653,18 @@ function renderExam(key){
     mapS.fit([bb[0]-500,bb[1]-500,bb[2]+500,bb[3]+500],0);mapS.draw();});
   $("v-study").classList.add("exq");
   const pn=$("panel");pn.innerHTML=q.o.map((o,k)=>'<button class="exo" data-k="'+k+'"><b>'+"ABC"[k]+')</b> <span class="ext">'+esc(exText(q,o))+'</span></button>').join("");
+  /* primero se elige la opción y luego se comprueba: así un toque mientras carga la pregunta no responde sin querer */
+  const chk=document.createElement("button");chk.className="btn primary block";chk.id="ex-chk";chk.textContent="Comprobar";chk.disabled=true;pn.appendChild(chk);let selK=-1;
+  pn.querySelectorAll(".exo").forEach(bt=>bt.onclick=()=>{if(session.answered)return;selK=+bt.dataset.k;pn.querySelectorAll(".exo").forEach(b2=>b2.classList.toggle("sel",b2===bt));chk.disabled=false;});
   if(sim){const bl=document.createElement("button");bl.className="btn block";bl.textContent="Dejar en blanco";bl.onclick=()=>{if(session.answered)return;session.answered=true;sim.blank=(sim.blank||0)+1;nextCard();};pn.appendChild(bl);}
   /* comprobar las tres opciones con el comprobador actual mientras se lee la pregunta */
-  const PRE=q.o.map(o=>{const its=exItems(q,o);return ensureTiles(itemsBox(its)).then(()=>checkRoute(its,false)).catch(()=>null);});
-  pn.querySelectorAll(".exo").forEach(bt=>bt.onclick=async()=>{
-    if(session.answered)return;session.answered=true;const k=+bt.dataset.k;
-    {const RR=await Promise.all(PRE);q.w=q.w.slice();RR.forEach((R,j)=>{if(!R)return;const bd=R.steps.find(x=>!x.ok);if(bd&&(q.w[j]==="ok"||q.w[j]==="largo"))q.w[j]=bd.why==="giro"?"giro":bd.why==="cont"||bd.why==="peatonal"?"cont":"sentido";});
+  /* (empieza un poco después, para que la pregunta se pinte antes de este cálculo, que en tablet tarda) */
+  const PRE=new Promise(r=>setTimeout(r,600)).then(()=>Promise.all(q.o.map(o=>{const its=exItems(q,o);return ensureTiles(itemsBox(its)).then(()=>checkRoute(its,false)).catch(()=>null);})));
+  chk.onclick=async()=>{
+    if(session.answered||selK<0)return;session.answered=true;const k=selK;chk.disabled=true;chk.textContent="Comprobando…";
+    {const RR=await PRE;q.w=q.w.slice();RR.forEach((R,j)=>{if(!R)return;const bd=R.steps.find(x=>!x.ok);if(bd&&(q.w[j]==="ok"||q.w[j]==="largo"))q.w[j]=bd.why==="giro"?"giro":bd.why==="cont"||bd.why==="peatonal"?"cont":"sentido";});
       if(q.w[q.c]!=="ok"){const v=q.w.map((w,j)=>w==="ok"||w==="largo"?j:-1).filter(j=>j>=0).sort((x,y)=>(q.l[x]||9e9)-(q.l[y]||9e9));if(v.length){q.w=q.w.map((w,j)=>j===v[0]?"ok":w==="ok"?"largo":w);q.c=v[0];}}}
+    chk.remove();{const bl=pn.querySelector(".btn.block:not(.primary)");if(bl&&bl.textContent==="Dejar en blanco")bl.remove();}
     const ok=k===q.c;if(hoy)snd(ok?"ok":"bad");
     if(sim){if(ok)sim.ok++;else{sim.bad++;sim.wrong.push(i);}}
     {const h=lsGet("exh")||{};h[i]=dayNum();lsSet("exh",h);}
@@ -2679,7 +2685,7 @@ function renderExam(key){
       const bad=R.steps.filter(x=>!x.ok);
       const line=(x,t)=>(x.ok?"✓ ":"✗ ")+esc(R.names[t])+" → "+esc(R.names[t+1])+(x.ok?"":" ("+esc(WHYTXT[x.why]||x.txt||"")+")");
       res.querySelector(".exsteps").innerHTML='<b>Opción '+"ABC"[j]+':</b> '+esc(EXWHY[q.w[j]])+(bad.length?'<br>'+R.steps.map((x,t)=>x.ok?"":line(x,t)).filter(Boolean).join("<br>"):"")+'<details><summary>Ver todos los pasos</summary>'+R.steps.map(line).join("<br>")+'</details>';};
-    const curP=session.cur;res.querySelectorAll(".exv button").forEach(b=>b.onclick=()=>view(+b.dataset.j));view(ok?q.c:k);});
+    const curP=session.cur;res.querySelectorAll(".exv button").forEach(b=>b.onclick=()=>view(+b.dataset.j));view(ok?q.c:k);};
 }
 /* ---------- «Recorre la calle»: los cruces de una vía en orden y, en cada uno, si se puede girar a la izquierda ----------
    Se monta en el momento con los datos de giros de cada cruce (los mismos de las tarjetas, el comprobador y el mapa):
@@ -3519,7 +3525,7 @@ $("bm-all").onclick=()=>{BMALL=!BMALL;$("bm-all").textContent=BMALL?"Barrio actu
 function toast(t){let e=$("toast");if(!e){e=document.createElement("div");e.id="toast";document.body.appendChild(e);}e.textContent=t;e.classList.add("on");clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove("on"),2200);}
 
 document.addEventListener("keydown",e=>{if(!session||e.target.tagName==="INPUT"||e.target.tagName==="TEXTAREA")return;
-  if(e.key>="1"&&e.key<="4"){const o=document.querySelectorAll("#panel .opt")[+e.key-1];if(o&&!o.disabled){o.click();e.preventDefault();}}
+  if(e.key>="1"&&e.key<="4"){const o=document.querySelectorAll("#panel .opt")[+e.key-1]||document.querySelectorAll("#panel .exo")[+e.key-1];if(o&&!o.disabled){o.click();e.preventDefault();}}
   else if(e.key==="Enter"||e.key===" "){const b=document.querySelector("#panel .btn.primary");if(b&&!b.disabled){b.click();e.preventDefault();}}});
 
 /* ---------- explore ---------- */
