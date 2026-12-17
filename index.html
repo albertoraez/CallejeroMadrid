@@ -337,7 +337,7 @@ textarea{width:100%;min-height:90px;font:12px/1.3 ui-monospace,Menlo,monospace;b
   <div class="sp-logo"><span class="sp-ring"></span><img src="icon-192.png" alt=""></div>
   <div class="sp-t">Callejero<b>Bomberos Madrid</b></div>
   <div class="sp-bar"><i></i></div>
-  <div class="sp-v" id="sp-v">v0.3.26</div>
+  <div class="sp-v" id="sp-v">v0.3.27</div>
 </div></div>
 <style>
 #splash{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:var(--bg);transition:opacity .45s cubic-bezier(.4,0,.2,1),visibility .45s}
@@ -1317,7 +1317,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.3.26";
+const APPVER="0.3.27";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -2581,7 +2581,7 @@ function loadEX(){if(!EXload)EXload=fetch("ex.json").then(r=>r.json()).then(j=>{
   {let n=0;for(const k in ST.cards){const m=/^e(\d+)e$/.exec(k);if(m&&+m[1]>=j.length&&!EX[+m[1]]){delete ST.cards[k];n++;}}if(n)persistAll();}if($("v-prac").classList.contains("on"))renderPrac();return EX;}).catch(()=>{EXload=null;return EX;});return EXload;}
 setTimeout(loadEX,2500);
 const exBand=q=>{if(q.del)return "x";const n=q.o[q.c].length;return n<10?"ex1":n<15?"ex2":"ex3";};
-const EXWHY={ok:"Correcto",sentido:"Incorrecto: dirección prohibida",giro:"Incorrecto: giro prohibido",cont:"Incorrecto: sin continuidad",largo:"Válido, pero más largo"};
+const EXWHY={emt:"Incorrecto: solo EMT y prioritarios",ok:"Correcto",sentido:"Incorrecto: dirección prohibida",giro:"Incorrecto: giro prohibido",cont:"Incorrecto: sin continuidad",largo:"Válido, pero más largo"};
 /* los extremos pueden ser hitos o calles; entre medias, solo calles */
 /* extremo de una pregunta de examen: hito, vía o cruce de dos vías («c»: q.a2/q.b2 con los dos ids y q.axy/q.bxy) */
 function exEP(q,e){const t=q[e+"t"],nm=q[e];if(t==="h")return H.find(h=>h.n===nm);if(t==="c")return byKey["s"+q[e+"2"][0]];return S.find(z=>z.n===nm);}
@@ -2663,7 +2663,7 @@ function renderExam(key){
   const PRE=new Promise(r=>setTimeout(r,600)).then(()=>Promise.all(q.o.map(o=>{const its=exItems(q,o);return ensureTiles(itemsBox(its)).then(()=>checkRoute(its,false)).catch(()=>null);})));
   chk.onclick=async()=>{
     if(session.answered||selK<0)return;session.answered=true;const k=selK;chk.disabled=true;chk.textContent="Comprobando…";
-    {const RR=await PRE;q.w=q.w.slice();RR.forEach((R,j)=>{if(!R)return;const bd=R.steps.find(x=>!x.ok);if(bd&&(q.w[j]==="ok"||q.w[j]==="largo"))q.w[j]=bd.why==="giro"?"giro":bd.why==="cont"||bd.why==="peatonal"?"cont":"sentido";});
+    {const RR=await PRE;q.w=q.w.slice();RR.forEach((R,j)=>{if(!R)return;const bd=R.steps.find(x=>!x.ok);if(bd&&(q.w[j]==="ok"||q.w[j]==="largo"))q.w[j]=bd.why==="giro"||bd.why==="emt"?bd.why:bd.why==="cont"||bd.why==="peatonal"?"cont":"sentido";});
       if(q.w[q.c]!=="ok"){const v=q.w.map((w,j)=>w==="ok"||w==="largo"?j:-1).filter(j=>j>=0).sort((x,y)=>(q.l[x]||9e9)-(q.l[y]||9e9));if(v.length){q.w=q.w.map((w,j)=>j===v[0]?"ok":w==="ok"?"largo":w);q.c=v[0];}}}
     chk.remove();{const bl=pn.querySelector(".btn.block:not(.primary)");if(bl&&bl.textContent==="Dejar en blanco")bl.remove();}
     const ok=k===q.c;if(hoy)snd(ok?"ok":"bad");
@@ -3266,7 +3266,7 @@ async function checkRoute(items,prio){
   const steps=[],segs=[];let start=0;const xy=n=>{const z=NODE.get(n);return [z[0],z[1]];};
   let firstN=null,lastN=null;
   const addPath=(path,si0)=>{let cur=null;if(path&&path.length){if(firstN===null)firstN=path[0][0];lastN=path[path.length-1][1];}for(const [a,b,f] of path){let si=-1;for(let i=0;i<items.length;i++)if(member(items[i],a,b)){si=i;break;}
-      const st=(f===2||f===3||f==="rev"||f===1)?"bad":"ok";const key=st+"|"+si;if(cur&&cur.key===key){cur.pts.push(xy(b));}else{cur={key,st,si,pts:[xy(a),xy(b)]};segs.push(cur);}}};
+      const st=(f===2||f===3||f==="rev"||f===1||(f===5&&!prio))?"bad":"ok";const key=st+"|"+si;if(cur&&cur.key===key){cur.pts.push(xy(b));}else{cur={key,st,si,pts:[xy(a),xy(b)]};segs.push(cur);}}};
   let warn=false;
   while(start<items.length-1){const sub=items.slice(start);let lastOk=null,fail=null;
     /* no vale dar la vuelta por calles que no se nombran (bajar y volver a subir por la misma calle) */
@@ -3276,8 +3276,11 @@ async function checkRoute(items,prio){
     if(fail===null){addPath(lastOk);if(lastOk.some(m=>m[2]===4))warn=true;for(let i=0;i<sub.length-1;i++)steps.push({ok:true});break;}
     for(let i=0;i<fail-2;i++)steps.push({ok:true});
     const pre=sub.slice(0,fail);
-    const g=routeSearch(pre,{st:new Set([...base,2,3]),ped:prio,pen:{2:3000,3:3000}});
-    if(g){const bad=g.find(m=>m[2]===2||m[2]===3);addPath(g);steps.push({ok:false,why:"giro",at:bad?xy(bad[0]):null,txt:"Giro prohibido"});}
+    /* ¿solo se puede por un paso o giro reservado a la EMT y a los prioritarios? se dice así, en el sitio de ese paso */
+    const em=!prio?routeSearch(pre,{st:new Set([...base,5]),ped:false}):null,emB=em&&!hasRev(em,pre)?em.find(m=>m[2]===5):null;
+    const g=emB?null:routeSearch(pre,{st:new Set([...base,2,3]),ped:prio,pen:{2:3000,3:3000}});
+    if(emB){addPath(em);steps.push({ok:false,why:"emt",at:xy(emB[0]),txt:"Solo EMT y vehículos prioritarios"});}
+    else if(g){const bad=g.find(m=>m[2]===2||m[2]===3);addPath(g);steps.push({ok:false,why:"giro",at:bad?xy(bad[0]):null,txt:"Giro prohibido"});}
     else{const r=routeSearch(pre,{st:new Set([...base,1,2,3]),ped:prio,rev:true,pen:{1:2000,2:3000,3:3000,rev:400}});
       if(r){const bad=r.find(m=>m[2]==="rev"||m[2]===1);const giro=!bad&&r.find(m=>m[2]===2||m[2]===3);addPath(r);
         steps.push(bad?{ok:false,why:"sentido",at:xy(bad[0]),txt:"Dirección prohibida"}:{ok:false,why:"giro",at:giro?xy(giro[0]):null,txt:"Giro prohibido"});}
@@ -3381,7 +3384,7 @@ $("chk-add").onclick=()=>{const L=$("chk-list");const li=chkRow(L.children.lengt
 $("chk-clear").onclick=()=>chkInit([]);
 for(const b of $("chk-veh").children)b.onclick=()=>{CHK.veh=b.dataset.v;for(const x of $("chk-veh").children)x.classList.toggle("on",x===b);};
 $("chk-edit").onclick=()=>{$("chk-res").hidden=true;$("chk-form").hidden=false;mapC.chk=null;};
-const WHYTXT={giro:"Giro prohibido",sentido:"Dirección prohibida",cont:"Sin continuidad",peatonal:"Calle peatonal"};
+const WHYTXT={emt:"Solo EMT y vehículos prioritarios",giro:"Giro prohibido",sentido:"Dirección prohibida",cont:"Sin continuidad",peatonal:"Calle peatonal"};
 function showCheck(R){
   $("chk-form").hidden=true;$("chk-res").hidden=false;mapC.resize();
   drawChk(mapC,R);
