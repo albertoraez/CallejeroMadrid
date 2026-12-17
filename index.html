@@ -337,7 +337,7 @@ textarea{width:100%;min-height:90px;font:12px/1.3 ui-monospace,Menlo,monospace;b
   <div class="sp-logo"><span class="sp-ring"></span><img src="icon-192.png" alt=""></div>
   <div class="sp-t">Callejero<b>Bomberos Madrid</b></div>
   <div class="sp-bar"><i></i></div>
-  <div class="sp-v" id="sp-v">v0.3.25</div>
+  <div class="sp-v" id="sp-v">v0.3.26</div>
 </div></div>
 <style>
 #splash{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:var(--bg);transition:opacity .45s cubic-bezier(.4,0,.2,1),visibility .45s}
@@ -1317,7 +1317,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.3.25";
+const APPVER="0.3.26";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -1949,7 +1949,8 @@ function grade(key,res,lr){snd(res===2?"ok":res===1?"half":"bad");
   if(c[3]===0){ // primera vez
     const l=lr||{key,at:0,step:0};
     /* lo nuevo: primer acierto a unas 6 tarjetas; hay que volver a acertarla 15-20 tarjetas después para darla por aprendida */
-    if(res===2&&!l.step&&!s.review){l.step=1;l.f=0;l.at=s.n+15+Math.floor(Math.random()*6);s.learn.push(l);}
+    /* fichas de giros de una vía («¿a qué calles se puede girar?», «si sigues recto…»): si la aciertas a la primera, no vuelve en la sesión */
+    if(res===2&&!l.step&&!s.review&&lgSid(key)==null){l.step=1;l.f=0;l.at=s.n+15+Math.floor(Math.random()*6);s.learn.push(l);}
     else if(res===2){c[3]=1;c[8]=1;c[9]=t;if(wrote)c[10]=1;sched(1);}
     else{l.step=0;l.f=(l.f||0)+1;l.at=s.n+(res===1?6:5);if(l.f<3)s.learn.push(l);} /* tras 3 fallos seguidos, mejor otro día */
   }else if(lr&&lr.re){ // reaprendizaje dentro de la sesión: hasta acertarla una vez
