@@ -337,7 +337,7 @@ textarea{width:100%;min-height:90px;font:12px/1.3 ui-monospace,Menlo,monospace;b
   <div class="sp-logo"><span class="sp-ring"></span><img src="icon-192.png" alt=""></div>
   <div class="sp-t">Callejero<b>Bomberos Madrid</b></div>
   <div class="sp-bar"><i></i></div>
-  <div class="sp-v" id="sp-v">v0.3.30</div>
+  <div class="sp-v" id="sp-v">v0.3.31</div>
 </div></div>
 <style>
 #splash{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:var(--bg);transition:opacity .45s cubic-bezier(.4,0,.2,1),visibility .45s}
@@ -1324,7 +1324,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.3.30";
+const APPVER="0.3.31";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -1671,7 +1671,7 @@ function nextCard(){if(session)session.svOn=false;
   const s=session;if(s.deadline&&Date.now()>s.deadline){s.rev=[];s.learn=[];}
   /* estudio diario: pasado el tiempo elegido no entra nada nuevo; se cierran las que están a medias y los repasos quedan para mañana */
   /* «Quedan» incluye la tarjeta que se va a enseñar: se cuenta antes de sacarla de la cola (así no sube y baja) */
-  const r0=remaining();const p=pick();s.cur=p;s.answered=false;s.wrote=false;
+  const r0=remaining();const p=pick();s.cur=p;s.answered=false;s.wrote=false;s.layersOn=false;
   if(p){const it=p.key?itemOfKey(p.key):p.o?p.o.key:p.items&&p.items[0]?(p.items[0].key||p.items[0].a):null;if(it){s.recent=(s.recent||[]).concat([it]).slice(-8);}}
   {const ib=document.getElementById("info2");if(ib)ib.style.display="none";}mapS.focus=null;mapS.focusRun=null;
   mapS.hl=[];mapS.pins=[];mapS.labels=[];mapS.onTap=null;mapS.showNames=false;mapS.showDir=false;mapS.route=null;mapS.extraDraw=null;mapS.chk=null;hideMap(false);s.hint=false;$("v-study").classList.remove("exdone","exq","exmode","wkq");
@@ -3014,7 +3014,7 @@ function renderDictado(key,q){const s=session,hoy=s.cur&&s.cur.type==="exh",prac
   let first=true,R0=null;
   const good=q.o[q.c],goodIts=exItems(q,good);
   const show=async(mine)=>{const its=mine;await ensureTiles(itemsBox(its));const R=await checkRoute(its,false);R.items=its;hideMap(false);if(mapS.resize)mapS.resize();drawChk(mapS,R);setTimeout(()=>{if(mapS.resize)mapS.resize();drawChk(mapS,R);},150);return R;};
-  const finish=(ok,why,R)=>{
+  const finish=(ok,why,R)=>{s.layersOn=true;studyLayers();
     if(first){first=false;if(hoy)snd(ok?"ok":"bad");
       if(prac)grade(key,ok?(s.hint?1:2):0,null);
       else{{const h=lsGet("exh")||{};h[i]=dayNum();lsSet("exh",h);}exSR(q,ok);const f=lsGet("exf3")||{};if(ok)delete f[i];else f[i]=1;lsSet("exf3",f);
@@ -3026,7 +3026,7 @@ function renderDictado(key,q){const s=session,hoy=s.cur&&s.cur.type==="exh",prac
     $("rd-good").textContent="Una ruta buena: "+exText(q,good);
     res.querySelectorAll(".exv button").forEach(b=>b.onclick=async()=>{res.querySelectorAll(".exv button").forEach(x=>x.classList.toggle("on",x===b));if(b.dataset.v==="g")await show(goodIts);else if(R0)await show(R0.items);});
     setTimeout(()=>res.scrollIntoView({block:"nearest",behavior:"smooth"}),50);
-    $("rd-next").onclick=nextCard;if($("rd-again"))$("rd-again").onclick=()=>{res.innerHTML="";L.querySelectorAll("input").forEach(x=>x.disabled=false);$("rd-go").disabled=false;$("rd-no").disabled=false;hideMap(true);};
+    $("rd-next").onclick=nextCard;if($("rd-again"))$("rd-again").onclick=()=>{s.layersOn=false;s.vLane=false;s.vSat=false;studyLayers();mapS.draw();res.innerHTML="";L.querySelectorAll("input").forEach(x=>x.disabled=false);$("rd-go").disabled=false;$("rd-no").disabled=false;hideMap(true);};
     if(!s.sim)addReportUI({app:"Ruta buena: "+exText(q,good),user:"Mi ruta: "+[...L.querySelectorAll("input")].map(x=>x.value.trim()).filter(Boolean).join(" – ")});};
   $("rd-no").onclick=async()=>{if(!first&&!$("rd-again"))return;L.querySelectorAll("input").forEach(x=>x.disabled=true);$("rd-go").disabled=true;$("rd-no").disabled=true;R0=null;finish(false,"No lo sabías",null);
     res=null;await show(goodIts);};
@@ -4226,7 +4226,8 @@ function laneTap(x,y,M,box0){M=M||mapE;if(!M.showLanes||M.k<0.45||!M.laneTiles)r
 /* en Hoy: tras responder (o en las presentaciones) se pueden ver las líneas de circulación y la foto aérea */
 const STUDYVIS=["intro","bintro","cintro","groute"];
 function studyLayers(){const bar=document.getElementById("sbar");if(!bar||!session)return;
-  const p=session.cur,vis=session.review||!session.practice&&!mapS.rvLines&&(session.answered||(p&&STUDYVIS.includes(p.type)));
+  /* también en Práctica y en los recorridos escritos, una vez corregidos (en el simulacro no: allí no se corrige hasta el final) */
+  const p=session.cur,vis=session.review||!session.sim&&!mapS.rvLines&&(session.answered||session.layersOn||(p&&STUDYVIS.includes(p.type)));
   bar.style.display=vis?"flex":"none";
   const wantL=vis&&!!session.vLane,wantS=vis&&!!session.vSat;
   if(session.review){mapS.showLanes=!!session.vLane;}else if(!mapS.rvLines)mapS.showLanes=wantL;mapS.sat=wantS;
@@ -4234,7 +4235,7 @@ function studyLayers(){const bar=document.getElementById("sbar");if(!bar||!sessi
   $("sb-lane").classList.toggle("on",!!session.vLane);$("sb-sat").classList.toggle("on",!!session.vSat);}
 mapS.tapFallback=(x,y)=>{if(mapS.showLanes&&!mapS.rvLines&&session&&session.vLane)laneTap(x,y,mapS,$("info2"));};
 $("sb-lane").onclick=()=>{if(!session)return;session.vLane=!session.vLane;
-  if(session.vLane&&mapS.k<0.6){const h=mapS.hl[0];if(h&&h.s.c){mapS.cx=h.s.c[0];mapS.cy=h.s.c[1];}mapS.k=0.7;}
+  if(session.vLane&&mapS.k<0.6){const h=mapS.hl[0],bad=mapS.chk&&mapS.chk.marks&&mapS.chk.marks[0];if(bad){mapS.cx=bad.x;mapS.cy=bad.y;}else if(h&&h.s.c){mapS.cx=h.s.c[0];mapS.cy=h.s.c[1];}mapS.k=0.7;}
   if(!session.vLane)$("info2").style.display="none";mapS.draw();};
 $("sb-sat").onclick=()=>{if(!session)return;session.vSat=!session.vSat;mapS.draw();};
 
