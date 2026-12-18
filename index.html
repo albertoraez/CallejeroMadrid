@@ -337,7 +337,7 @@ textarea{width:100%;min-height:90px;font:12px/1.3 ui-monospace,Menlo,monospace;b
   <div class="sp-logo"><span class="sp-ring"></span><img src="icon-192.png" alt=""></div>
   <div class="sp-t">Callejero<b>Bomberos Madrid</b></div>
   <div class="sp-bar"><i></i></div>
-  <div class="sp-v" id="sp-v">v0.3.27</div>
+  <div class="sp-v" id="sp-v">v0.3.28</div>
 </div></div>
 <style>
 #splash{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:var(--bg);transition:opacity .45s cubic-bezier(.4,0,.2,1),visibility .45s}
@@ -1317,7 +1317,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.3.27";
+const APPVER="0.3.28";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -2979,7 +2979,10 @@ const tolOf=L=>L<=4?0:L<=8?1:L<=14?2:3;
 let CORES=null;function cores(){if(CORES)return CORES;CORES=new Map();for(const o of S){const p=parseNm(o.n);let L=CORES.get(p.core);if(!L)CORES.set(p.core,L=[]);L.push(o);}return CORES;}
 const TYNAME={calle:"Calle",avenida:"Avenida",plaza:"Plaza",paseo:"Paseo",ronda:"Ronda",glorieta:"Glorieta",camino:"Camino",carretera:"Carretera",carrera:"Carrera",travesia:"Travesía",costanilla:"Costanilla",cuesta:"Cuesta",autovia:"Autovía",autopista:"Autopista",puente:"Puente",bulevar:"Bulevar",pasaje:"Pasaje",canada:"Cañada",acceso:"Acceso"};
 /* compara lo escrito con el nombre de una vía: {r:2 bien,1 casi,0 mal, why, other} */
-function matchStreet(inp,name){const u=parseNm(inp),e=parseNm(name);if(!u.core)return{r:0};
+function matchStreet(inp,name){let u=parseNm(inp);const e=parseNm(name);if(!u.core)return{r:0};
+  /* tipo de vía mal escrito o cambiado por el corrector del móvil («plena de Puerta de Moros»): vale si el resto del nombre está bien */
+  if(!u.ty&&e.ty&&u.w.length>1){const rest=u.w.slice(1).join(" "),tw=Object.keys(TYW).filter(k=>TYW[k]===e.ty&&k.length>=4);
+    if(tw.some(k=>k[0]===u.w[0][0]&&lev(k,u.w[0])<=2)&&lev(rest,e.core)<=tolOf(e.core.length))u={ty:e.ty,core:rest,w:u.w.slice(1)};}
   let ok=u.core===e.core||lev(u.core,e.core)<=tolOf(e.core.length),typo=ok&&u.core!==e.core;
   if(!ok){const hit=u.w.filter(x=>e.w.some(y=>lev(x,y)<=tolOf(y.length)));if(hit.length===u.w.length&&hit.join("").length>=.5*e.core.replace(/ /g,"").length&&e.w.length>u.w.length)return{r:1,why:"incompleto"};return{r:0};}
   const same=(cores().get(e.core)||[]).filter(o=>parseNm(o.n).ty!==e.ty);
@@ -2994,6 +2997,8 @@ function matchHito(inp,name,strict){const u=parseNm(inp,false),e=parseNm(name,fa
     if((okNum&&(okDis||!/[a-z]{4,}/.test(raw.replace(/parque|bomberos?|de|del|n[uú]mero|num|no/g,"")))) || (okDis&&(num==null||+num===+pm[1])))return{r:2};
     if(num!=null&&+num!==+pm[1])return{r:0};}
   const L=Math.max(u.core.length,e.core.length),rat=1-lev(u.core,e.core)/L;if(rat>=.85)return{r:2,typo:rat<1};
+  /* palabras juntas o separadas: «Caixa Forum» es «CaixaForum» */
+  {const uj=u.w.join("");if(uj.length>=6&&u.w.length>1&&e.w.some(y=>y.length>=6&&lev(uj,y)<=tolOf(y.length)))return{r:2,part:true};}
   const hit=e.w.filter(y=>u.w.some(x=>lev(x,y)<=tolOf(y.length))).length/e.w.length,extra=u.w.filter(x=>!e.w.some(y=>lev(x,y)<=tolOf(y.length))).length;
   if(hit>=.99&&!extra)return{r:2,typo:true};
   if(strict)return{r:0};
@@ -3867,7 +3872,12 @@ function dvIds(p){const ids=[];for(let i=1;i<p.length;i++){const sid=ESID.get(p[
     if(!last||out[out.length-1].id!==x[0])out.push({id:x[0],a:x[3],b:x[4],l:x[1]});else{const o=out[out.length-1];o.a=x[3];o.b=x[4];o.l=(o.l||0)+x[1];}drop=[];});
   /* misma vía antes y después de un trozo corto de otra calle sin dar la vuelta (Alcalá – Gran Vía – Alcalá): se sigue recto, no se nombra */
   for(let i=1;i<out.length-1;i++){const X=out[i],o=byKey["s"+X.id];if(out[i-1].id===out[i+1].id&&!X.ut&&(X.l||0)<80&&!(o&&isPlz(o))){out.splice(i,2);i--;}}
-  const R_=out.map(o=>o.id),K=R_.join(",");out.forEach((o,i)=>{if(o.ut)utAdd(K+"@"+i);});return R_;}
+  const R_=out.map(o=>o.id),K=R_.join(",");out.forEach((o,i)=>{if(o.ut)utAdd(K+"@"+i);});DVL={len:new Map(out.map(o=>[o.id,o.l||0])),ut:out.some(o=>o.ut)};return R_;}
+/* un trozo de menos de 40 m de una calle (no plaza) en medio: si el comprobador lo da por bueno sin nombrarla, no se nombra
+   (como hace el tribunal: Cuesta de Santo Domingo – Calle de Fomento, sin los 20 m de Campomanes) */
+let DVL=null;
+async function dvTrim(ids){const D=DVL;if(!D||D.ut)return ids;let o=ids;
+  for(let i=o.length-2;i>=1;i--){const x=byKey["s"+o[i]];const nb=j=>{const y=byKey["s"+o[j]];return y&&isPlz(y);};if(!x||isPlz(x)||nb(i-1)||nb(i+1)||(D.len.get(o[i])??99)>=40||o[i-1]===o[i+1])continue;const t=o.slice(0,i).concat(o.slice(i+1));if(await dvCheck(t)==="ok")o=t;}return o;}
 const dvLen=p=>{let l=0;for(let i=1;i<p.length;i++)l+=eLen(p[i-1],p[i]);return Math.round(l);};
 function dvQ(o){const q={a:DV.A.n,b:DV.B.n,at:DV.A.t,bt:DV.B.t};if(DV.A.a2)q.a2=DV.A.a2;if(DV.B.a2)q.b2=DV.B.a2;return q;}
 function dvFix(ids){const o=ids.slice();if(DV.A.t==="h"&&o[0]!==DV.A.sids[0])o.unshift(DV.A.sids[0]);if(DV.B.t==="h"&&o[o.length-1]!==DV.B.sids[0])o.push(DV.B.sids[0]);
@@ -3875,16 +3885,16 @@ function dvFix(ids){const o=ids.slice();if(DV.A.t==="h"&&o[0]!==DV.A.sids[0])o.u
 async function dvCheck(ids){const q=dvQ();const its=exItems(q,ids);await ensureTiles(itemsBox(its));const R=await checkRoute(its,false);const bad=R.steps.find(x=>!x.ok);return bad?bad.why||"mal":"ok";}
 async function dvBuild(){const A=DV.A,B=DV.B;const bx=[Math.min(A.xy[0],B.xy[0])-600,Math.min(A.xy[1],B.xy[1])-600,Math.max(A.xy[0],B.xy[0])+600,Math.max(A.xy[1],B.xy[1])+600];await ensureTiles(bx);
   const NA=dvNodes(A,A.t==="h"?150:80),NB=dvNodes(B,B.t==="h"?150:80,1);if(!NA.length||!NB.length)return "Sin nodos cerca de los puntos";
-  const KN=DV.known?{known:DV.known}:{};const p0=dvPath(NA,NB,KN);if(!p0)return "No hay ruta";const o0=dvFix(dvIds(p0));if(await dvCheck(o0)!=="ok")return "La ruta más corta no pasa el comprobador";
+  const KN=DV.known?{known:DV.known}:{};const p0=dvPath(NA,NB,KN);if(!p0)return "No hay ruta";const o0=await dvTrim(dvFix(dvIds(p0)));if(await dvCheck(o0)!=="ok")return "La ruta más corta no pasa el comprobador";
   const opts=[{ids:o0,p:p0,l:dvLen(p0),w:"ok"}];const key=o=>o.join(",");const seen=new Set([key(o0)]);
   /* válidas con rodeo: penalizar la ruta anterior */
   for(let k=0;k<4&&opts.filter(o=>o.w==="ok").length<3;k++){const pen=new Map();for(const o of opts)for(let i=1;i<o.p.length;i++){pen.set(o.p[i-1]+","+o.p[i],2.5+k);pen.set(o.p[i]+","+o.p[i-1],2.5+k);}
-    const p=dvPath(NA,NB,{...KN,pen});if(!p)break;const ids=dvFix(dvIds(p)),l=dvLen(p);if(seen.has(key(ids))||l>opts[0].l*1.8)continue;seen.add(key(ids));if(await dvCheck(ids)==="ok")opts.push({ids,p,l,w:"ok"});}
+    const p=dvPath(NA,NB,{...KN,pen});if(!p)break;const ids=await dvTrim(dvFix(dvIds(p))),l=dvLen(p);if(seen.has(key(ids))||l>opts[0].l*1.8)continue;seen.add(key(ids));if(await dvCheck(ids)==="ok")opts.push({ids,p,l,w:"ok"});}
   /* rodeos válidos «feos»: pasar por un cruce intermedio a un lado de la ruta (más calles, menos directo) */
   if(DV.k!=="dist"){const mx=(A.xy[0]+B.xy[0])/2,my=(A.xy[1]+B.xy[1])/2,dd=Math.hypot(A.xy[0]-B.xy[0],A.xy[1]-B.xy[1]);
     const mids=shuffle(gridNodes(mx-dd*.45,my-dd*.45,mx+dd*.45,my+dd*.45).filter(n=>ADJ.has(n))).slice(0,14);
     for(const m of mids){if(opts.length>=7)break;const q1=dvPath(NA,[m],KN);if(!q1)continue;const q2=dvPath([m],NB,KN);if(!q2)continue;const p=q1.concat(q2.slice(1));
-      if(new Set(p).size<p.length-1)continue;const l=dvLen(p);if(l>opts[0].l*1.7)continue;const ids=dvFix(dvIds(p));if(seen.has(key(ids))||new Set(ids).size<ids.length-1)continue;seen.add(key(ids));if(await dvCheck(ids)==="ok")opts.push({ids,p,l,w:"ok"});}}
+      if(new Set(p).size<p.length-1)continue;const l=dvLen(p);if(l>opts[0].l*1.7)continue;const ids=await dvTrim(dvFix(dvIds(p)));if(seen.has(key(ids))||new Set(ids).size<ids.length-1)continue;seen.add(key(ids));if(await dvCheck(ids)==="ok")opts.push({ids,p,l,w:"ok"});}}
   /* incorrectas: en contra de dirección y sin continuidad */
   const bad=[];for(const f of [0.3,0.5]){const p=dvPath(NA,NB,{...KN,contra:f});if(!p)continue;const ids=dvFix(dvIds(p));if(seen.has(key(ids)))continue;seen.add(key(ids));const w=await dvCheck(ids);if(w!=="ok")bad.push({ids,p,l:dvLen(p),w:w==="giro"?"giro":"sentido"});}
   /* giros prohibidos de verdad (por señal, hacia una calle en su sentido): la ruta parece buena y solo falla en ese giro */
