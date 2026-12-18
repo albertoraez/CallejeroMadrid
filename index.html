@@ -337,7 +337,7 @@ textarea{width:100%;min-height:90px;font:12px/1.3 ui-monospace,Menlo,monospace;b
   <div class="sp-logo"><span class="sp-ring"></span><img src="icon-192.png" alt=""></div>
   <div class="sp-t">Callejero<b>Bomberos Madrid</b></div>
   <div class="sp-bar"><i></i></div>
-  <div class="sp-v" id="sp-v">v0.3.28</div>
+  <div class="sp-v" id="sp-v">v0.3.29</div>
 </div></div>
 <style>
 #splash{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:var(--bg);transition:opacity .45s cubic-bezier(.4,0,.2,1),visibility .45s}
@@ -1317,7 +1317,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.3.28";
+const APPVER="0.3.29";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -3907,8 +3907,8 @@ async function dvBuild(){const A=DV.A,B=DV.B;const bx=[Math.min(A.xy[0],B.xy[0])
   for(const o of opts.slice()){if(o.ids.length<4)continue;const LS=new Map();for(let i=1;i<o.p.length;i++){const sid=ESID.get(o.p[i-1]+","+o.p[i]);if(sid!=null)LS.set(sid,(LS.get(sid)||0)+eLen(o.p[i-1],o.p[i]));}
     const order=o.ids.map((id,i)=>[i,LS.get(id)||0]).filter(x=>x[0]>0&&x[0]<o.ids.length-1).sort((x,y)=>x[1]-y[1]).map(x=>x[0]);
     for(const i of order.slice(0,4)){const ids=o.ids.slice(0,i).concat(o.ids.slice(i+1));if(seen.has(key(ids)))continue;const w=await dvCheck(ids);if(w!=="ok"){seen.add(key(ids));bad.push({ids,p:o.p,l:null,w:"cont",skip:o.ids[i]});break;}}if(bad.length>=4)break;}
-  DV.pool={ok:opts,bad};return dvCompose();}
-function dvCompose(){const {ok,bad}=DV.pool,sh=a=>a.sort(()=>Math.random()-.5);let O=[];
+  DV.pool={ok:opts,bad};return await dvCompose();}
+async function dvCompose(){const {ok,bad}=DV.pool,sh=a=>a.sort(()=>Math.random()-.5);let O=[];
   const g_=bad.filter(b=>b.w==="giro"),r_=bad.filter(b=>b.w!=="giro");const badPick=n=>{const L=[];if(g_.length&&Math.random()<.7)L.push(g_[0]);for(const b of sh(r_.slice()))if(L.length<n)L.push(b);for(const b of g_)if(L.length<n&&!L.includes(b))L.push(b);return L;};
   /* incorrectas que se parecen a la buena (mismo largo, mismas calles): que la buena no se vea a simple vista */
   const simPick=(c,n)=>{const Jc=b=>{const A=new Set(c.ids),B=new Set(b.ids);let k=0;for(const x of A)if(B.has(x))k++;return k/(new Set([...c.ids,...b.ids]).size||1);};
@@ -3929,7 +3929,17 @@ function dvCompose(){const {ok,bad}=DV.pool,sh=a=>a.sort(()=>Math.random()-.5);l
   {const J=(a,b)=>{const A=new Set(a),B=new Set(b);let n=0;for(const x of A)if(B.has(x))n++;return n/(new Set([...a,...b]).size||1);};
    for(let i=0;i<O.length;i++)for(let j=i+1;j<O.length;j++)if(J(O[i].ids,O[j].ids)>0.92&&O[i].w!=="cont"&&O[j].w!=="cont")return "Opciones demasiado parecidas";}
   if(DV.known){const unk=o=>o.ids.filter(id=>!DV.known.has(id)).length;const c=O.find(o=>o.w==="ok");if(unk(c)>0)return "La buena usa calles no vistas";if(O.some(o=>unk(o)>1))return "Opciones con calles no vistas";}
-  O=sh(O.map(o=>({...o})));DV.opts=O;DV.c=O.findIndex(o=>o.w==="ok");return null;}
+  O=sh(O.map(o=>({...o})));
+  /* en algunas preguntas (4 de cada 10) se nombran también las plazas y glorietas por las que se pasa, en todas las opciones */
+  if(DV.gen&&Math.random()<.4)for(const o of O){if(!o.p)continue;const n=dvPlz(o.ids,o.p);if(n.length===o.ids.length)continue;const w=await dvCheck(n);
+    if((o.w==="ok"||o.w==="largo")?w==="ok":w!=="ok")o.ids=n;}
+  DV.opts=O;DV.c=O.findIndex(o=>o.w==="ok");return null;}
+/* plazas o glorietas que el recorrido pisa y no se nombran: se meten en su sitio, entre las vías de antes y de después */
+function dvPlz(ids,p){const seq=[];for(let i=1;i<p.length;i++){const s=ESID.get(p[i-1]+","+p[i]);if(s==null||s<0)continue;if(seq[seq.length-1]!==s)seq.push(s);}
+  const out=[];let t=0;for(let k=0;k<ids.length;k++){const at=seq.indexOf(ids[k],t);if(at<0){out.push(ids[k]);continue;}
+    if(k>0)for(let u=t;u<at;u++){const z=seq[u],o=byKey["s"+z];if(o&&isPlz(o)&&!ids.includes(z)&&out[out.length-1]!==z)out.push(z);}
+    out.push(ids[k]);t=at+1;}
+  return out;}
 function dvDraw(c){if(!DV||!DV.opts)return;const M=mapE;DV.opts.forEach((o,i)=>{const P=o.p.map(q=>NODE.get(q)).filter(Boolean).map(p=>M.toScreen(p[0],p[1]));if(P.length<2)return;
     c.save();c.lineCap="round";c.lineJoin="round";c.strokeStyle=DVCOL[i];c.globalAlpha=DV.sel==null||DV.sel===i?.9:.15;c.lineWidth=DV.sel===i?7:5;c.setLineDash(i===0?[]:i===1?[12,6]:[3,6]);
     c.beginPath();P.forEach((p,j)=>j?c.lineTo(p[0]+(i-1)*3,p[1]+(i-1)*3):c.moveTo(p[0]+(i-1)*3,p[1]+(i-1)*3));c.stroke();c.restore();});
@@ -3947,10 +3957,10 @@ function dvUI(msg){const bar=$("devbar");if(!DV){bar.style.display="none";return
    '<div class="cx-row" style="flex-wrap:wrap"><button class="btn small" id="dv-new">Otros puntos</button>'+(DV.pool?'<button class="btn small" id="dv-mix">Otras opciones</button><button class="btn small primary" id="dv-save">Guardar pregunta</button>':'')+'<button class="btn small" id="dv-exit">Salir</button><span class="note">Guardadas: '+(DV.saved||0)+'</span></div>';
   bar.querySelectorAll("[data-ta]").forEach(b=>b.onclick=ev=>{ev.stopPropagation();DV.ta=b.dataset.ta;dvNew();});
   bar.querySelectorAll("[data-tb]").forEach(b=>b.onclick=ev=>{ev.stopPropagation();DV.tb=b.dataset.tb;dvNew();});
-  bar.querySelectorAll("[data-k]").forEach(b=>b.onclick=ev=>{ev.stopPropagation();DV.k=b.dataset.k;if(DV.pool){const m=dvCompose();mapE.draw();dvUI(m);}else dvUI();});
+  bar.querySelectorAll("[data-k]").forEach(b=>b.onclick=ev=>{ev.stopPropagation();DV.k=b.dataset.k;if(DV.pool){dvCompose().then(m=>{mapE.draw();dvUI(m);});}else dvUI();});
   bar.querySelectorAll("[data-o]").forEach(b=>b.onclick=ev=>{ev.stopPropagation();DV.sel=DV.sel===+b.dataset.o?null:+b.dataset.o;mapE.draw();dvUI();});
   $("dv-new").onclick=ev=>{ev.stopPropagation();dvNew();};$("dv-exit").onclick=ev=>{ev.stopPropagation();DV=null;mapE.draw();dvUI();};
-  if($("dv-mix"))$("dv-mix").onclick=ev=>{ev.stopPropagation();const m=dvCompose();mapE.draw();dvUI(m);};
+  if($("dv-mix"))$("dv-mix").onclick=ev=>{ev.stopPropagation();dvCompose().then(m=>{mapE.draw();dvUI(m);});};
   if($("dv-save"))$("dv-save").onclick=async ev=>{ev.stopPropagation();if(!DV.opts)return;const q=dvQ();q.o=DV.opts.map(o=>o.ids);q.w=DV.opts.map(o=>o.w);q.l=DV.opts.map(o=>o.w==="ok"||o.w==="largo"?o.l:null);q.c=DV.c;if(DV.k==="dist")q.k="dist";
     q.axy=DV.A.xy.map(Math.round);q.bxy=DV.B.xy.map(Math.round);const bt=$("dv-save");bt.disabled=true;bt.textContent="Guardando…";
     try{const w=await sb.from("callejero_preguntas").insert({email:sbUser.email,q,app_ver:APPVER});if(w.error)throw w.error;DV.saved=(DV.saved||0)+1;dvNew("Guardada. Aquí tienes otra.");}catch(e){dvUI("No se pudo guardar. Inténtalo más tarde.");}};}
