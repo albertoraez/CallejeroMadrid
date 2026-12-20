@@ -166,6 +166,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;displa
 .dr-where{background:var(--warn-soft);border-radius:10px;padding:8px 10px;margin-bottom:8px;font-size:.92em}
 @keyframes p1{0%{opacity:0;transform:translateY(6px) scale(.8)}25%{opacity:1;transform:translateY(0) scale(1.25)}70%{opacity:1}100%{opacity:0;transform:translateY(-8px)}}
 .plus1{display:inline-block;color:var(--bad);font-weight:700;animation:p1 1.1s ease forwards}
+.short-row{display:flex;align-items:center;gap:8px;margin-top:8px}.short-row span{flex:1;color:var(--muted);font-size:14px}
 .rd-list{list-style:none;padding:0;margin:0 0 8px;display:flex;flex-direction:column;gap:6px}.rd-list li{display:flex;align-items:center;gap:6px;position:relative}.rd-list .n{width:22px;height:22px;border-radius:50%;color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0}.rd-list input{flex:1;min-width:0}.rd-list input.bad{border-color:var(--bad)}.rd-list .del{background:none;border:0;font-size:18px;color:var(--muted);cursor:pointer}.rd-list .sug{left:28px;right:30px;z-index:20}
 .wk-svg{display:block;margin:6px auto;color:var(--ink)}.wk-sum{margin-top:8px;font-size:14px}.wk-sum div{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid var(--line);padding:4px 0}
 .upd-bar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));z-index:9999;background:var(--accent,#2563eb);color:#fff;padding:10px 16px;border-radius:12px;font-weight:600;box-shadow:0 4px 16px rgba(0,0,0,.25);cursor:pointer;max-width:92vw;text-align:center}
@@ -338,7 +339,7 @@ textarea{width:100%;min-height:90px;font:12px/1.3 ui-monospace,Menlo,monospace;b
   <div class="sp-logo"><span class="sp-ring"></span><img src="icon-192.png" alt=""></div>
   <div class="sp-t">Callejero<b>Bomberos Madrid</b></div>
   <div class="sp-bar"><i></i></div>
-  <div class="sp-v" id="sp-v">v0.3.33</div>
+  <div class="sp-v" id="sp-v">v0.3.34</div>
 </div></div>
 <style>
 #splash{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:var(--bg);transition:opacity .45s cubic-bezier(.4,0,.2,1),visibility .45s}
@@ -394,6 +395,8 @@ window.addEventListener("load",hide);setTimeout(hide,4000);})();</script>
         </div>
         <p class="today-b" id="today-b"></p>
         <button class="btn primary block" id="b-study">Estudiar ahora</button>
+        <div class="short-row" id="short-row"><span>Día corto</span><button class="chip" data-short="10">10 min</button><button class="chip" data-short="15">15 min</button><button class="chip" data-short="20">20 min</button></div>
+        <p class="note" id="short-note" hidden></p>
         <div class="npd-row"><span>Todo visto para</span><b id="npd2"></b></div>
         <button class="btn block small" id="b-more" style="display:none">Añadir 5 nuevas más hoy</button>
       </div>
@@ -1327,7 +1330,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.3.33";
+const APPVER="0.3.34";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -1579,8 +1582,8 @@ function renderDq(){const el=$("dq-box");if(!el)return;const GQ=ST.meta.gq||{},g
     (tt>0?'<br><br><b>Opciones malas que eliges</b>: sin continuidad '+Math.round(100*(e.cont||0)/tt)+' % · dirección prohibida '+Math.round(100*(e.sentido||0)/tt)+' % · giro prohibido '+Math.round(100*(e.giro||0)/tt)+' %. Lo nuevo de cada día sale más de lo que más fallas.':'');}
 /* ---------- session ---------- */
 let session=null,mapS=null,mapE=null,mapC=null;
-async function startSession(){
-  if(SAVED&&SAVED.day===dayNum()){session=SAVED.s;SAVED=null;refreshKnown();show("study");const p=session.cur;
+async function startSession(opt){const short=opt&&opt.short;
+  if(SAVED&&SAVED.day===dayNum()&&!short){session=SAVED.s;SAVED=null;refreshKnown();show("study");const p=session.cur;
     if(p&&!session.answered&&p.key){session.n--;const L=p.learn;renderCard(p);}else nextCard();return;}
   SAVED=null;
   await loadCN();await loadEX().catch(()=>{});rollDay();const t=dayNum(),rev=[],learn=[];
@@ -1599,8 +1602,15 @@ async function startSession(){
   let exq=EXDAY;{const fg=focusGroup();if(gateInfo())exq+=6;else if(fg>0&&!gMastered(fg))exq+=4;}if(reviewPhase()){const due=EX?EX.filter(exDue).length:0;exq=12+due;
     /* refuerzo: 10 tarjetas del barrio con peor nivel medio */
     const g=worstGroup();if(g){const ks=shuffle(g.items.filter(introduced).flatMap(o=>cardTypes(o).map(t=>o.key+t)).filter(k=>ST.cards[k]&&!rev.includes(k))).slice(0,10);rev.push(...ks);}}
-  if(!reviewPhase())for(const k of dkNewAll(lgBusy))learn.push({key:k,at:learn.length*2,step:0});
-  loadDR();session={rev,learn,news:nextNew(newBudget()),cnews:[],cq:[],n:0,sinceNew:9,cur:null,answered:false,done:0,exq,exDone:0};
+  if(!reviewPhase()&&!short)for(const k of dkNewAll(lgBusy))learn.push({key:k,at:learn.length*2,step:0});
+  let news=nextNew(newBudget());
+  /* día corto: lo más frágil primero (intervalo corto, fallos recientes), sin nuevas, 2-3 recorridos; el resto se reparte en los próximos 4 días */
+  if(short){const N=Math.max(10,short*4-learn.length),fr=k=>{const c=ST.cards[k];return (c[1]||1)-3*(c[4]||0)-(c[11]?5:0)-Math.min(10,(t-c[0]))*.5;};
+    const L=rev.filter(k=>!/^[lr]/.test(k)||rev.length<N).sort((a,b)=>fr(a)-fr(b)),keep=L.slice(0,N),ks=new Set(keep),rest=rev.filter(k=>!ks.has(k)).sort((a,b)=>(ST.cards[a][1]||1)-(ST.cards[b][1]||1));
+    rest.forEach((k,i)=>{const c=ST.cards[k];c[0]=t+1+Math.floor(4*i/Math.max(1,rest.length));touch(k);});
+    rev.length=0;rev.push(...shuffle(keep));news=[];for(let i=learn.length-1;i>=0;i--)if(/^s\d+[dk]$/.test(learn[i].key)&&!ST.cards[learn[i].key])learn.splice(i,1);
+    exq=short>=15?3:2;const m=ST.meta;m.sd=(m.sd||[]).filter(d=>d>t-14&&d!==t).concat([t]);touchMeta();}
+  loadDR();session={rev,learn,news,cnews:[],cq:[],n:0,sinceNew:9,cur:null,answered:false,done:0,exq,exDone:0,short:short||0};
   setTimeout(()=>{genKick();setTimeout(genKick,8000);},3000);
   refreshKnown();show("study");nextCard();
 }
@@ -1650,9 +1660,9 @@ function pick(){const s=session;s.n++;
   /* cadenas obligadas: cuando ya conoces todas sus calles (primero las del grupo recién aprendido) */
   if(FC.length&&s.chunk&&s.ccDone&&!s.fcDone&&!(s.cq&&s.cq.length)){s.fcDone=true;
     const ch=FC.find(c=>c.s.some(i=>s.chunk.has("s"+i))&&fcReady(c));if(ch){s.n--;return{type:"fintro",ch};}}
-  if(FC.length&&!s.practice&&!s.review&&!s.fcBack&&s.done>=6&&!s.timeUp){s.fcBack=true;const ch=FC.find(fcReady);if(ch){s.n--;return{type:"fintro",ch};}}
+  if(FC.length&&!s.practice&&!s.review&&!s.fcBack&&s.done>=6&&!s.timeUp&&!s.short){s.fcBack=true;const ch=FC.find(fcReady);if(ch){s.n--;return{type:"fintro",ch};}}
   /* cada ~10 tarjetas, una ruta corta del barrio (a veces una larga que solo se puede hacer de una forma) */
-  if(!s.practice&&!s.review&&!s.timeUp&&s.done-(s.lastRt||0)>=16&&s.done>=6){s.lastRt=s.done;const ks=rtKeys(6);
+  if(!s.practice&&!s.review&&!s.timeUp&&!s.short&&s.done-(s.lastRt||0)>=16&&s.done>=6){s.lastRt=s.done;const ks=rtKeys(6);
     if(ks.size>=3){const long=Math.random()<.25;const r=(long&&groupRoute(ks,2,true))||groupRoute(ks,2);if(r){s.n--;return{type:"groute",r};}}}
   /* grupo cerrado con sus cruces: una ruta corta que pase por sus vías */
   if(s.chunk&&s.ccDone&&!s.grDone&&!(s.cq&&s.cq.length)){
@@ -2028,6 +2038,7 @@ function finish(){
   const due=countDue(),nb=newBudget();
   const doneDay=due===0&&nextNew(nb).length===0&&(reviewPhase()||dkNewAll(new Set()).length===0);
   const tu=session.timeUp&&!doneDay;
+  if(session.short){$("panel").innerHTML='<div class="fb ok">Día corto hecho: '+session.done+' tarjetas.</div><p class="note">Has repasado lo que antes se te iba a olvidar. El resto de repasos de hoy se ha repartido en los próximos 4 días, y hoy no ha habido nuevas.</p><button class="btn primary block" id="b-fin">Volver</button>';mapS.fit(CITY,0);$("b-fin").onclick=exitStudy;return;}
   $("panel").innerHTML='<div class="fb ok">'+(doneDay?"¡Hecho por hoy! ":tu?"Tiempo de hoy cumplido ("+(ST.meta.min||20)+" min). ":"Sesión terminada. ")+"Has contestado "+session.done+' tarjetas.</div>'+(tu?'<p class="note">Lo que queda se reparte en los próximos días. Si te apetece, puedes seguir un rato más.</p>':'')+(session.lvUp?'<p class="note">'+session.lvUp+(session.lvUp===1?" hito pasa":" hitos pasan")+' al nivel 2 (sin mapa).</p>':'')+'<button class="btn primary block" id="b-fin">Volver al inicio</button>'+(tu?'<button class="btn block" id="b-more10">Seguir 10 minutos más</button>':'');
   mapS.fit(CITY,0);$("b-fin").onclick=exitStudy;if(tu)$("b-more10").onclick=async()=>{session=null;await startSession();session.studyEnd=Date.now()+6e5;};
   if(doneDay&&ST.meta.cel!==dayNum()&&session.done>0){ST.meta.cel=dayNum();touchMeta();celebrate();}
@@ -3595,7 +3606,7 @@ function renderHome(){try{renderReview();}catch(e){}
   rollDay();const due=countDue(),nb=Math.min(newBudget(),nextNew(999).length);
   let lrn=0;for(const k in ST.cards)if(ST.cards[k][3]===0)lrn++;
   $("s-due").textContent=due;$("s-new").textContent=nb;$("s-streak").textContent=(ST.meta.lastDay>=dayNum()-1)?ST.meta.streak:0;
-  const nc=reviewPhase()?0:dkNewAll(new Set()).length;const any=due+nb+lrn+nc>0;$("b-study").disabled=!any;$("b-study").textContent=any?(ST.meta.dRev?"Seguir estudiando":"Estudiar ahora"):"Hecho por hoy";
+  const nc=reviewPhase()?0:dkNewAll(new Set()).length;const any=due+nb+lrn+nc>0;$("b-study").disabled=!any;$("short-row").style.display=due>15?"flex":"none";{const sd=(ST.meta.sd||[]).filter(d=>d>dayNum()-5).length,el=$("short-note");el.hidden=sd<3;if(sd>=3)el.textContent="Llevas "+sd+" días cortos en los últimos 5: los repasos se van acumulando. Cuando puedas, haz un día completo.";}$("b-study").textContent=any?(ST.meta.dRev?"Seguir estudiando":"Estudiar ahora"):"Hecho por hoy";
   let intro=0,lr=0,si=0,hi=0;for(const o of S){if(introduced(o)){intro++;si++;if(learned(o))lr++;}}for(const o of H){if(introduced(o)){intro++;hi++;if(learned(o))lr++;}}
   $("b-more").style.display=(!nb&&intro<TOTAL)?"":"none";
   $("p-txt").textContent=intro.toLocaleString("es-ES")+" de "+TOTAL.toLocaleString("es-ES")+" vistas";
@@ -3625,7 +3636,7 @@ function show(v){if(!authOK()&&(v==="home"||v==="prac"))v="map";for(const s of d
   if(v==="home")renderHome();if(v==="prac")renderPrac();if(v==="tm")renderTm();if(v==="set"){applyAuth();try{renderDq();}catch(_){}if(isDev())loadUsers();$("dev-card").hidden=!isDev();renderTmMini();renderHome();renderSync();renderSb();renderRep();renderRevSum();renderBz();}}
 for(const b of document.querySelectorAll("#tabs button"))b.onclick=()=>show(b.dataset.v);
 for(const b of document.querySelectorAll(".zoom button"))b.onclick=()=>{(b.closest("#v-study")?mapS:b.closest("#v-chk")?mapC:mapE).zoom(parseFloat(b.dataset.z));};
-$("b-study").onclick=startSession;$("b-exit").onclick=exitStudy;
+$("b-study").onclick=()=>startSession();document.querySelectorAll("[data-short]").forEach(b=>b.onclick=()=>startSession({short:+b.dataset.short}));$("b-exit").onclick=exitStudy;
 $("b-more").onclick=()=>{rollDay();ST.meta.extra+=5;touchMeta();renderHome();};
 $("goal").onchange=()=>{const v=$("goal").value;if(!/^\d{4}-\d{2}-\d{2}$/.test(v))return;ST.meta.goal=v;ST.meta.npdT=null;ST.meta.cpdT=null;touchMeta();renderHome();};
 document.querySelector(".zall").addEventListener("toggle",e=>{if(e.target.open&&$("zones-all")._lazy){$("zones-all")._lazy=false;renderHome();}});
