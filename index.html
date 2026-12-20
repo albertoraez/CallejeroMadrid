@@ -338,7 +338,7 @@ textarea{width:100%;min-height:90px;font:12px/1.3 ui-monospace,Menlo,monospace;b
   <div class="sp-logo"><span class="sp-ring"></span><img src="icon-192.png" alt=""></div>
   <div class="sp-t">Callejero<b>Bomberos Madrid</b></div>
   <div class="sp-bar"><i></i></div>
-  <div class="sp-v" id="sp-v">v0.3.32</div>
+  <div class="sp-v" id="sp-v">v0.3.33</div>
 </div></div>
 <style>
 #splash{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:var(--bg);transition:opacity .45s cubic-bezier(.4,0,.2,1),visibility .45s}
@@ -568,6 +568,8 @@ window.addEventListener("load",hide);setTimeout(hide,4000);})();</script>
         <h2>Cómo estudias</h2>
         <div class="npd-row"><span>Escribir los nombres</span><button class="chip" id="wr-t"></button></div>
         <p class="note">Desactivado (recomendado): los nombres se eligen entre calles vecinas o de nombre parecido, como en el examen. Se piden escritos solo si fallas uno (hasta que lo aciertes escrito), una vez de cada cinco repasos y la mitad de las veces en los distritos donde bajes del 70 % de aciertos en los recorridos tipo examen.</p>
+        <div class="npd-row"><span>Dominar un barrio antes de empezar el siguiente</span><button class="chip" id="gate-t"></button></div>
+        <p class="note">Activado: el barrio siguiente no empieza hasta que aciertas un 80 % de los recorridos tipo examen del actual (de los últimos 15, con un mínimo de 10). Mientras tanto salen más recorridos de esa zona.</p>
         <p class="note" id="dq-box"></p>
       </div>
       <div class="card">
@@ -1325,7 +1327,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.3.32";
+const APPVER="0.3.33";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -1454,7 +1456,7 @@ const introduced=o=>!!(ST.cards[o.key+"n"]||ST.cards[o.key+"u"]);
 const learned=o=>cardTypes(o).every(t=>{const c=ST.cards[o.key+t];return c&&c[3]>0;});
 function countDue(){const t=dayNum();let n=0;for(const k in ST.cards){const c=ST.cards[k];if(c[3]>0&&c[0]<=t){if(k[0]==="j"||k[0]==="J"||k[0]==="w"||/^h\d+n$/.test(k))continue;n++;}}return n;}
 function groupOrder(){migrateMeta();const z=ST.meta.bq,o=[0];if(z>0&&z<BG.length)o.push(z);for(let i=1;i<BG.length;i++)if(i!==z)o.push(i);return o;}
-function nextNew(n){const out=[];for(const gi of groupOrder()){for(const o of BG[gi].items){if(out.length>=n)return out;if(!introduced(o))out.push(o);}}return out;}
+function nextNew(n,nogate){const gt=nogate?null:gateInfo(),out=[];for(const gi of groupOrder()){if(gt&&gi===gt.next)return out;for(const o of BG[gi].items){if(out.length>=n)return out;if(!introduced(o))out.push(o);}}return out;}
 /* ritmo: lo decide la app según los minutos al día y los repasos pendientes (con 20 min, unas 8 nuevas al día:
    todo el callejero en algo más de un año, con margen de repaso antes del examen) */
 /* ritmo: lo que queda por ver repartido entre los días que faltan hasta la meta (todo visto); los repasos salen siempre todos */
@@ -1556,11 +1558,24 @@ function renderConex(o,key,p){const V=[["tocan",.35],["une",.2],["cruce",.2],["s
 function qDist(q){const C=new Map();for(const id of (q.o&&q.o[q.c])||[]){const o=byKey["s"+id];if(!o||!(o.bg>0)||!BG[o.bg])continue;const d=BG[o.bg].dist;C.set(d,(C.get(d)||0)+1);}let b=null,bn=0;for(const [d,n] of C)if(n>bn){bn=n;b=d;}return b;}
 function exTrack(q,k,ok){const m=ST.meta;if(!ok){const w=q.w[k],ty=w==="cont"||w==="peatonal"?"cont":w==="sentido"||w==="emt"?"sentido":w==="giro"?"giro":null;
     if(ty){const e=m.ew||(m.ew={});for(const x in e)e[x]*=.97;e[ty]=(e[ty]||0)+1;}}
-  const d=qDist(q);if(d){const D_=m.dq||(m.dq={});D_[d]=((D_[d]||"")+(ok?"1":"0")).slice(-12);}touchMeta();}
+  const d=qDist(q);if(d){const D_=m.dq||(m.dq={});D_[d]=((D_[d]||"")+(ok?"1":"0")).slice(-12);}
+  const g=qGroup(q);if(g){const G_=m.gq||(m.gq={});G_[g]=((G_[g]||"")+(ok?"1":"0")).slice(-15);}touchMeta();}
+/* barrio de un recorrido: el que tiene más calles en la opción buena */
+function qGroup(q){const C=new Map();for(const id of (q.o&&q.o[q.c])||[]){const o=byKey["s"+id];if(!o)continue;const g=o.bz!=null?o.bz:o.bg;if(!(g>0))continue;C.set(g,(C.get(g)||0)+1);}let b=null,bn=0;for(const [g,n] of C)if(n>bn){bn=n;b=g;}return b;}
+const GATEN=10,GATEP=.8;
+function gqAcc(gi){const s=(ST.meta.gq||{})[gi]||"";return {n:s.length,ok:[...s].filter(x=>x==="1").length};}
+function gMastered(gi){const a=gqAcc(gi);return a.n>=GATEN&&a.ok/a.n>=GATEP;}
+/* no se empieza un barrio nuevo hasta dominar el anterior en los recorridos (Ajustes › Cómo estudias) */
+function gateInfo(){if(ST.meta.gate===false)return null;let prev=null;
+  /* (un barrio con menos de la mitad vista cuenta como no empezado: las calles largas o hitos sueltos no lo abren) */
+  for(const gi of groupOrder()){if(!(gi>0))continue;const its=BG[gi].items,ni=its.filter(introduced).length;
+    if(ni<its.length*.5)return prev!=null&&!gMastered(prev)?{prev,next:gi}:null;if(ni<its.length)return null;prev=gi;}return null;}
+/* barrio en el que te estás centrando: el que aprendes ahora o, si esperas a dominarlo, el anterior */
+function focusGroup(){const g=gateInfo();if(g)return g.prev;const cg=currentGroup();if(cg>0&&BG[cg].items.filter(introduced).length<5){const o=groupOrder().filter(x=>x>0&&BG[x].items.some(introduced));if(o.length)return o[o.length-1];}return cg;}
 function hardDist(d){const s=(ST.meta.dq||{})[d];if(!s||s.length<8)return false;return [...s].filter(x=>x==="1").length/s.length<.7;}
-function renderDq(){const el=$("dq-box");if(!el)return;const D_=ST.meta.dq||{},e=ST.meta.ew||{};const L=Object.keys(D_).filter(d=>D_[d].length>=3).sort();
+function renderDq(){const el=$("dq-box");if(!el)return;const GQ=ST.meta.gq||{},gl=Object.keys(GQ).filter(g=>BG[g]&&GQ[g].length>=3).sort((a,b)=>a-b);const D_=ST.meta.dq||{},e=ST.meta.ew||{};const L=Object.keys(D_).filter(d=>D_[d].length>=3).sort();
   const tt=(e.cont||0)+(e.sentido||0)+(e.giro||0);
-  el.innerHTML=(L.length?'<b>Recorridos tipo examen por distrito</b> (últimos 12):<br>'+L.map(d=>{const s=D_[d],ok=[...s].filter(x=>x==="1").length;return esc(d.replace(/^\d+\s*/,""))+": "+ok+" de "+s.length+" ("+Math.round(100*ok/s.length)+" %)"+(hardDist(d)?' · <b style="color:var(--bad)">reforzando</b>':"");}).join("<br>"):"Todavía no hay recorridos tipo examen suficientes para ver cómo vas por distrito.")+
+  el.innerHTML=(gl.length?'<b>Recorridos por barrio</b> (últimos 15):<br>'+gl.map(g=>{const a=gqAcc(g);return esc(BG[g].name)+": "+a.ok+" de "+a.n+(gMastered(g)?" · dominado":"");}).join("<br>")+"<br><br>":"")+(L.length?'<b>Recorridos tipo examen por distrito</b> (últimos 12):<br>'+L.map(d=>{const s=D_[d],ok=[...s].filter(x=>x==="1").length;return esc(d.replace(/^\d+\s*/,""))+": "+ok+" de "+s.length+" ("+Math.round(100*ok/s.length)+" %)"+(hardDist(d)?' · <b style="color:var(--bad)">reforzando</b>':"");}).join("<br>"):"Todavía no hay recorridos tipo examen suficientes para ver cómo vas por distrito.")+
     (tt>0?'<br><br><b>Opciones malas que eliges</b>: sin continuidad '+Math.round(100*(e.cont||0)/tt)+' % · dirección prohibida '+Math.round(100*(e.sentido||0)/tt)+' % · giro prohibido '+Math.round(100*(e.giro||0)/tt)+' %. Lo nuevo de cada día sale más de lo que más fallas.':'');}
 /* ---------- session ---------- */
 let session=null,mapS=null,mapE=null,mapC=null;
@@ -1581,7 +1596,7 @@ async function startSession(){
   const lgBusy=new Set();{const keep=[];for(const k of rev){const sid=lgSid(k);if(sid!=null){if(lgBusy.has(sid))continue;lgBusy.add(sid);}keep.push(k);}rev.length=0;rev.push(...keep);}
   for(const l of learn){const sid=lgSid(l.key);if(sid!=null)lgBusy.add(sid);}
   shuffle(learn);learn.forEach((l,i)=>l.at=i*2);
-  let exq=EXDAY;if(reviewPhase()){const due=EX?EX.filter(exDue).length:0;exq=12+due;
+  let exq=EXDAY;{const fg=focusGroup();if(gateInfo())exq+=6;else if(fg>0&&!gMastered(fg))exq+=4;}if(reviewPhase()){const due=EX?EX.filter(exDue).length:0;exq=12+due;
     /* refuerzo: 10 tarjetas del barrio con peor nivel medio */
     const g=worstGroup();if(g){const ks=shuffle(g.items.filter(introduced).flatMap(o=>cardTypes(o).map(t=>o.key+t)).filter(k=>ST.cards[k]&&!rev.includes(k))).slice(0,10);rev.push(...ks);}}
   if(!reviewPhase())for(const k of dkNewAll(lgBusy))learn.push({key:k,at:learn.length*2,step:0});
@@ -2035,7 +2050,9 @@ function grade(key,res,lr){snd(res===2?"ok":res===1?"half":"bad");
   /* reaprendizaje sucesivo: basta acertar una vez hoy; lo que cuenta es volver a acertarla en días distintos,
      con huecos cada vez mayores (1, 3, 7, 14, 30, 60… días). Un fallo baja un escalón, no a cero. */
   const wrote=!!s.wrote;
-  const sched=st=>{const base=LAD[Math.min(st,LAD.length-1)]||1,iv=base<=3?base:Math.round(base*(0.9+Math.random()*0.2));c[1]=iv;c[0]=t+iv;};
+  const zf=(()=>{if(!/^[sh]\d+[nuc]$/.test(key))return 1;const o=byKey[key.slice(0,-1)];if(!o)return 1;const g=o.bz!=null?o.bz:o.bg;return g>0&&g!==focusGroup()&&gMastered(g)?1.5:1;})();
+  /* en barrios que ya dominas en los recorridos, las tarjetas sueltas se espacian más: los recorridos las mantienen */
+  const sched=st=>{const base=LAD[Math.min(st,LAD.length-1)]||1,iv=base<=3?base:Math.round(base*zf*(0.9+Math.random()*0.2));c[1]=iv;c[0]=t+iv;};
   if(c[3]===0){ // primera vez
     const l=lr||{key,at:0,step:0};
     /* lo nuevo: primer acierto a unas 6 tarjetas; hay que volver a acertarla 15-20 tarjetas después para darla por aprendida */
@@ -2450,7 +2467,8 @@ function linkSeen(a,b){
   const st=x=>cardTypes(x).some(t=>(ST.cards[x.key+t]||[])[3]>0);return st(a)&&st(b);}
 function touchList(o,n){const ov=new Set((OVL[o.i]||[]).concat(ALI[o.i]||[]));return nearest(o,S,n||30).filter(x=>x!==o&&x.n!==o.n&&!ov.has(x.i)&&touches(o,x));}
 const cdist=(a,b)=>Math.hypot(a.c[0]-b.c[0],a.c[1]-b.c[1]);
-function uneOpts(o,X,Y){const both=x=>touches(x,X)&&touches(x,Y);
+function uneOpts(o,X,Y){cnPairs();const P=window._CNP,lk=(x,Z)=>touches(x,Z,60)||(P&&P.has(x.key+"|"+Z.key)),
+    same=x=>S.filter(z=>z.n===x.n),both=x=>same(x).some(z=>lk(z,X))&&same(x).some(z=>lk(z,Y));
   const pool=touchList(X,24).concat(touchList(Y,24)).filter(x=>x!==o&&x!==X&&x!==Y&&x.n!==o.n&&!both(x));
   const ds=[...new Map(shuffle(pool).map(x=>[x.n,x])).values()].slice(0,3);
   if(ds.length<3)for(const x of nearest(o,S,16))if(ds.length<3&&x!==o&&x!==X&&x!==Y&&x.n!==o.n&&!ds.includes(x)&&!both(x))ds.push(x);
@@ -2699,11 +2717,11 @@ function exReady(q){if(q.del)return false;if(q._r!=null&&q._rd===ST.meta.dNew+"|
   if(ok)q.o.forEach((o,j)=>{for(const id of o){const x=byKey["s"+id];if(x&&(x.tun?knows(x):introduced(x)))continue;if(j===q.c||!x)ok=false;else unk++;}});
   if(unk>1)ok=false;
   q._rd=ST.meta.dNew+"|"+dayNum();return q._r=ok;}
-function exPick(){if(!EX||!EX.length)return null;const h=lsGet("exh")||{},t=dayNum(),cg=currentGroup(),g=BG[cg>=0?cg:0],cur=new Set((g?g.items:[]).map(o=>o.i));
-  /* 3 de cada 10: de un distrito que no es el que estudias ahora (para ver si lo de hace tiempo sigue ahí) */
-  const cd=g&&g.dist,oldP=cd&&Math.random()<.3;
+function exPick(){if(!EX||!EX.length)return null;const h=lsGet("exh")||{},t=dayNum(),cg=focusGroup(),g=BG[cg>=0?cg:0],cur=new Set((g?g.items:[]).map(o=>o.i)),mst=cg>0&&gMastered(cg);
+  /* de un distrito que no es el que estudias ahora (para ver si lo de hace tiempo sigue ahí): 1 de cada 10 mientras aprendes la zona, 4 de cada 10 cuando ya la dominas */
+  const cd=g&&g.dist,oldP=cd&&Math.random()<(mst?.4:.1);
   const L=[];EX.forEach((q,i)=>{if(q.del)return;if(session&&session.exSeen&&session.exSeen.has(i))return;const due=exDue(q);if(!due&&h[i]!=null&&t-h[i]<21)return;if(!due&&!exReady(q))return;
-    const near=oldP?(qDist(q)&&qDist(q)!==cd?8:0):q.o[q.c].filter(id=>cur.has(id)).length;L.push([(due?1000:0)+near+Math.random()*2,i]);});
+    const near=oldP?(qDist(q)&&qDist(q)!==cd?8:0):q.o[q.c].filter(id=>cur.has(id)).length+(cg>0&&qGroup(q)===cg?6:0);L.push([(due?1000:0)+near+Math.random()*2,i]);});
   if(!L.length||(L[0][0]<1000&&!(oldP&&L.some(x=>x[0]>=8))&&GENQ.length&&Math.random()<.6)){if(GENQ.length){const q=GENQ.shift();rdMaybe(q);const i=gxAdd(q);(session.exSeen=session.exSeen||new Set()).add(i);genKick();return i;}if(!L.length)return null;}
   L.sort((a,b)=>b[0]-a[0]);const i=L[0][1];(session.exSeen=session.exSeen||new Set()).add(i);return i;}
 /* diferencias entre opciones: tachar lo que sobra y resaltar lo que faltaba, y explicar la trampa */
@@ -2928,7 +2946,7 @@ function lgGroups(sid){const X=lgIndex();if(X.M.has(sid))return X.M.get(sid);let
   }catch(e){res=null;}X.M.set(sid,res);return res;}
 const lgName=b=>(byKey["s"+b]||{}).n;
 /* una tarjeta: qué se pregunta y qué es correcto */
-function lgCard(key){const m=/^([lr])(\d+)\.(\d)\.?(\d)?[lr]$/.exec(key);if(!m)return null;const sid=+m[2],G=lgGroups(sid);if(!G)return null;const g=G.find(x=>x.g===+m[3]);if(!g)return null;
+function lgCard(key){const m=/^([lr])(\d+)\.(\d)\.?(\d)?[lr]$/.exec(key);if(!m)return null;const sid=+m[2],G=lgGroups(sid);if(!G)return null;const g=G.find(x=>x.g===+m[3]);if(!g||g.cards.length<2)return null;
   const A=byKey["s"+sid];if(!A)return null;
   if(m[1]==="l"){const k=+m[4];const L=g.cards.filter(c=>c.k===k);if(!L.length)return null;
     const ok=[...new Set(L.filter(c=>c.s===0).map(c=>c.b))],no=[...new Set(L.filter(c=>c.s!==0).map(c=>c.b))].filter(b=>!ok.includes(b));
@@ -2937,7 +2955,7 @@ function lgCard(key){const m=/^([lr])(\d+)\.(\d)\.?(\d)?[lr]$/.exec(key);if(!m)r
   const st=g.cards.filter(c=>c.k===0&&c.s===0);if(st.length!==1)return null;const c=st[0];
   const other=[...new Set(CN.filter(x=>x.a[0]==="s"&&Math.hypot(x.x-c.x,x.y-c.y)<35).flatMap(x=>[+x.a.slice(1),x.b]))].filter(b=>b!==sid&&b!==c.b&&byKey["s"+b]&&!byKey["s"+b].tun);
   return {key,type:"r",A,g,ok:[c.b].concat(other.slice(0,2)),no:[],pts:[c],cross:other.length>0};}
-function lgKeys(sid){const G=lgGroups(sid);if(!G)return [];const out=[];for(const g of G){for(const k of [1,2])if(g.cards.some(c=>c.k===k)&&(k===1||g.cards.some(c=>c.k===2&&c.s!==0)))out.push("l"+sid+"."+g.g+"."+k+"l");
+function lgKeys(sid){const G=lgGroups(sid);if(!G)return [];const out=[];for(const g of G){if(g.cards.length<2)continue;for(const k of [1,2])if(g.cards.some(c=>c.k===k)&&(k===1||g.cards.some(c=>c.k===2&&c.s!==0)))out.push("l"+sid+"."+g.g+"."+k+"l");
     if(g.cards.filter(c=>c.k===0&&c.s===0).length===1)out.push("r"+sid+"."+g.g+"r");}return out;}
 /* vías con tarjetas de lista: sus giros sueltos ya no salen en Hoy */
 function lgStreet(sid){return CN.length?lgKeys(sid).length>0:false;}
@@ -2947,7 +2965,7 @@ function lgReady(c){if(!knows(c.A))return false;const all=c.ok.concat(c.no);if(!
 function lgNew(n,busy){if(!CN.length||n<=0)return [];const out=[];busy=busy||new Set();
   for(const o of shuffle(S.filter(o=>!o.tun&&knows(o)&&!busy.has(o.i)))){for(const k of lgKeys(o.i)){if(ST.cards[k])continue;const c=lgCard(k);if(c&&lgReady(c)){out.push(k);break;}}if(out.length>=n)return out;}return out;}
 const lgSid=k=>(k[0]==="l"||k[0]==="r"||k[0]==="w")&&k.includes(".")?parseInt(k.slice(1)):null;
-function renderList(p){const s=session,c=lgCard(p.key);if(!c){if(ST.cards[p.key]&&!ST.cards[p.key][3])delete ST.cards[p.key];nextCard();return;}
+function renderList(p){const s=session,c=lgCard(p.key);if(!c){if(ST.cards[p.key]){delete ST.cards[p.key];touch(p.key);}nextCard();return;}
   if(!ST.cards[p.key]){ST.cards[p.key]=[dayNum(),0,230,0,0,nowMin(),1,0];touch(p.key);}
   hideMap(true);$("v-study").classList.remove("exmode","exq","exdone");$("v-study").classList.add("wkq");
   $("st-tag").textContent=c.type==="r"?"Seguir recto":"Giros";$("st-tag").className="tag";
@@ -3559,7 +3577,7 @@ function snd(k){if(!sndOn())return;try{ACX=ACX||new (window.AudioContext||window
   else if(k==="bad"){tone(220,0.28,0,"sawtooth",0.06,150);if(navigator.vibrate)navigator.vibrate(80);}
   else if(k==="lvl"){[523,659,784,1047].forEach((f,i)=>tone(f,0.16,i*0.08,"triangle",0.11));}
   else if(k==="fin"){[523,659,784].forEach(f=>tone(f,0.7,0,"sine",0.07));tone(1047,0.8,0.15,"sine",0.06);}}catch(e){}}
-function reviewPhase(){try{return nextNew(1).length===0;}catch(e){return false;}}
+function reviewPhase(){try{return nextNew(1,true).length===0;}catch(e){return false;}}
 function worstGroup(){let best=null,bv=2;for(const g of BG){if(!g.items.length)continue;const m=bgMastery(g);if(m.seen<g.items.length)continue;if(m.v<bv){bv=m.v;best=g;}}return best;}
 function seenPct(){let n=0,v=0;for(const o of [...S,...H]){n++;if(introduced(o))v++;}return n?Math.round(100*v/n):0;}
 function renderReview(){const rp=reviewPhase(),M=ST.meta,sims=M.sims||[],t=dayNum();
@@ -3592,7 +3610,7 @@ function renderHome(){try{renderReview();}catch(e){}
   /* en la portada: el barrio en curso y los dos siguientes */
   {const ord=groupOrder().filter(gi=>BG[gi].items.some(o=>!introduced(o)));for(const gi of ord.slice(0,3))z.appendChild(row(BG[gi],gi));}
   if(za.closest("details").open)BG.forEach((g,gi)=>za.appendChild(row(g,gi)));else za._lazy=true;
-  {const g=cg>=0?BG[cg]:null,nn=Math.min(newBudget(),nextNew(999).length);$("today-b").innerHTML=(g?(nn?"Nuevas de hoy: <b>"+esc(g.name)+"</b>"+(g.dist?" ("+esc(g.dist)+")":""):"Hoy ya has visto las nuevas. Quedan los repasos."):"Has visto todo el callejero.")+(nc?"<br>Conexiones nuevas: <b>"+nc+"</b>":"");}
+  {const g=cg>=0?BG[cg]:null,nn=Math.min(newBudget(),nextNew(999).length),gt=gateInfo();$("today-b").innerHTML=(gt?(()=>{const a=gqAcc(gt.prev);return "Para empezar <b>"+esc(BG[gt.next].name)+"</b>, antes domina <b>"+esc(BG[gt.prev].name)+"</b>: un 80 % en sus recorridos tipo examen (llevas "+a.ok+" de "+a.n+(a.n<GATEN?", mínimo "+GATEN:"")+"). Hoy salen más recorridos de esa zona.";})():g?(nn?"Nuevas de hoy: <b>"+esc(g.name)+"</b>"+(g.dist?" ("+esc(g.dist)+")":""):"Hoy ya has visto las nuevas. Quedan los repasos."):"Has visto todo el callejero.")+(nc?"<br>Conexiones nuevas: <b>"+nc+"</b>":"");}
   const gd=new Date((ST.meta.goal||GOALDEF)+"T12:00:00");$("npd2").textContent=gd.toLocaleDateString("es-ES",{day:"numeric",month:"short",year:"numeric"});drawBmap();
   $("goal").value=ST.meta.goal||GOALDEF;
   $("npd-eta").innerHTML=left?"Te quedan <b>"+left.toLocaleString("es-ES")+"</b> vías e hitos en "+days+" días: unas <b>"+Math.ceil(left/days)+"</b> nuevas al día"+(CN.length?" y, de las calles que ya sabes, hasta <b>"+dkMax()+"</b> tarjetas de sentido, conexiones y giros":"")+".":"Ya lo has visto todo: ahora toca repasar y hacer simulacros.";
@@ -3974,7 +3992,7 @@ function dvIds(p){const ids=[];for(let i=1;i<p.length;i++){const sid=ESID.get(p[
       let d=Math.abs(hd(last.a,last.b)-hd(x[2],x[4]||x[3]));if(d>Math.PI)d=2*Math.PI-d;const X=drop.filter(z=>z[0]!==x[0]).sort((a,b)=>b[1]-a[1])[0];
       if(d>2.3&&X)out.push({id:X[0],ut:1,l:X[1]});}
     /* un tramo corto que no se puede saltar: sin él, las dos vías no se tocan (p. ej. Travesía de los Señores de Luzón) */
-    else if(last&&last.id!==x[0]&&drop.length&&!conn(last.id,x[0])){const X=drop.filter(z=>z[0]!==x[0]&&z[0]!==last.id).sort((a,b)=>b[1]-a[1])[0];if(X&&conn(last.id,X[0]))out.push({id:X[0],l:X[1]});}
+    else if(last&&last.id!==x[0]&&drop.length&&!conn(last.id,x[0])){const X=drop.filter(z=>z[0]!==x[0]&&z[0]!==last.id).sort((a,b)=>b[1]-a[1])[0];if(X&&(conn(last.id,X[0])||X[1]>=5))out.push({id:X[0],l:X[1]});}
     if(!last||out[out.length-1].id!==x[0])out.push({id:x[0],a:x[3],b:x[4],l:x[1]});else{const o=out[out.length-1];o.a=x[3];o.b=x[4];o.l=(o.l||0)+x[1];}drop=[];});
   /* misma vía antes y después de un trozo corto de otra calle sin dar la vuelta (Alcalá – Gran Vía – Alcalá): se sigue recto, no se nombra */
   for(let i=1;i<out.length-1;i++){const X=out[i],o=byKey["s"+X.id];if(out[i-1].id===out[i+1].id&&!X.ut&&(X.l||0)<80&&!(o&&isPlz(o))){out.splice(i,2);i--;}}
@@ -4040,7 +4058,17 @@ async function dvCompose(){const {ok,bad}=DV.pool,sh=a=>a.sort(()=>Math.random()
   /* en algunas preguntas (4 de cada 10) se nombran también las plazas y glorietas por las que se pasa, en todas las opciones */
   if(DV.gen&&Math.random()<.4)for(const o of O){if(!o.p)continue;const n=dvPlz(o.ids,o.p);if(n.length===o.ids.length)continue;const w=await dvCheck(n);
     if((o.w==="ok"||o.w==="largo")?w==="ok":w!=="ok")o.ids=n;}
+  await dvSame(O);
   DV.opts=O;DV.c=O.findIndex(o=>o.w==="ok");return null;}
+/* si una opción nombra una calle corta entre a y c (Flor Baja – Isabel la Católica – Gran Vía) y otra hace ese mismo paso sin nombrarla,
+   se nombra en las dos (o en ninguna), para que la diferencia no parezca la trampa */
+async function dvSame(O){const segLen=(o,id)=>{let l=0;if(!o.p)return 1e9;for(let i=1;i<o.p.length;i++)if(ESID.get(o.p[i-1]+","+o.p[i])===id)l+=eLen(o.p[i-1],o.p[i]);return l;};
+  const cls=w=>w==="ok"||w==="largo"?"ok":"bad";
+  for(const X of O)for(let i=1;i<X.ids.length-1;i++){const a=X.ids[i-1],b=X.ids[i],c=X.ids[i+1];
+    for(const Y of O){if(Y===X||Y.ids.includes(b)||!(segLen(Y,b)>0))continue; /* Y pasa por b sin nombrarla */const j=Y.ids.findIndex((v,k)=>v===a&&Y.ids[k+1]===c);if(j<0)continue;
+      const yb=Y.ids.slice(0,j+1).concat([b],Y.ids.slice(j+1));const wy=await dvCheck(yb);
+      if(cls(wy)===cls(Y.w)&&(cls(Y.w)==="ok"||wy===Y.w||Y.w==="cont")){Y.ids=yb;continue;}
+      const xb=X.ids.slice(0,i).concat(X.ids.slice(i+1));const wx=await dvCheck(xb);if(cls(wx)===cls(X.w)&&(cls(X.w)==="ok"||wx===X.w)){X.ids=xb;i--;break;}}}}
 /* plazas o glorietas que el recorrido pisa y no se nombran: se meten en su sitio, entre las vías de antes y de después */
 function dvPlz(ids,p){const seq=[];for(let i=1;i<p.length;i++){const s=ESID.get(p[i-1]+","+p[i]);if(s==null||s<0)continue;if(seq[seq.length-1]!==s)seq.push(s);}
   const out=[];let t=0;for(let k=0;k<ids.length;k++){const at=seq.indexOf(ids[k],t);if(at<0){out.push(ids[k]);continue;}
@@ -4079,7 +4107,7 @@ async function dvNew(msg){if(!DV)return;DV.opts=null;DV.pool=null;DV.sel=null;aw
   mapE.draw();dvUI("No he encontrado una buena pregunta ("+why+"). Pulsa «Otros puntos».");}
 /* ---- recorridos tipo examen generados en el momento con lo ya visto (Hoy) ---- */
 let GENQ=[],GENBUSY=false;
-function genPools(){const ord=groupOrder(),cg=currentGroup(),curBg=cg,known=new Set(TUNS.filter(t=>knows(t)).map(t=>+t.i)),cur={h:[],s:[]},old={h:[],s:[]};
+function genPools(){const ord=groupOrder(),cg=focusGroup(),curBg=cg,known=new Set(TUNS.filter(t=>knows(t)).map(t=>+t.i)),cur={h:[],s:[]},old={h:[],s:[]};
   for(const g of BG)for(const o of g.items){if(!introduced(o))continue;const P=g===BG[curBg]?cur:old;if(o.t==="h"||o.key[0]==="h"){const h=H.find(x=>x.n===o.n);if(h&&h.st>=0)P.h.push(h);}else{known.add(o.i);P.s.push(o);}}
   return {known,cur,old};}
 function genEnd(P,known){const r=Math.random();
@@ -4088,7 +4116,8 @@ function genEnd(P,known){const r=Math.random();
       if(!P.s.some(o=>o.i===A||o.i===c.b))continue;return {t:"c",n:byKey["s"+A].n+" con "+byKey["s"+c.b].n,xy:[c.x,c.y],sids:[A,c.b],a2:[A,c.b]};}}
   const o=dvRand(P.s);return o&&o.c?{t:"s",n:o.n,xy:o.c,sids:[o.i]}:null;}
 async function genOne(){if(GENBUSY||DV||GENQ.length>=3)return;GENBUSY=true;try{await loadCN();const {known,cur,old}=genPools();if(known.size<6)return;
-  for(let t=0;t<6;t++){const useCur=Math.random()<.3&&cur.s.length>=2;const PA=useCur?cur:(old.s.length?old:cur),PB=Math.random()<.5?PA:(old.s.length?old:cur);
+  const fg=focusGroup(),pc=fg>0&&!gMastered(fg)?.75:.3;
+  for(let t=0;t<6;t++){const useCur=Math.random()<pc&&cur.s.length>=2;const PA=useCur?cur:(old.s.length?old:cur),PB=Math.random()<.5?PA:(old.s.length?old:cur);
     const A=genEnd(PA,known);if(!A)continue;let B=null;for(let u=0;u<60;u++){const b=genEnd(PB,known);if(!b)continue;const d=Math.hypot(A.xy[0]-b.xy[0],A.xy[1]-b.xy[1]);if(d>=400&&d<=2200&&b.n!==A.n){B=b;break;}}if(!B)continue;
     DV={k:Math.random()<.25?"dist":"ok",A,B,known,gen:true};let err;try{err=await dvBuild();}catch(e){err="x";}
     if(!err&&DV.opts){const q=dvQ();q.o=DV.opts.map(o=>o.ids);q.w=DV.opts.map(o=>o.w);q.l=DV.opts.map(o=>o.w==="ok"||o.w==="largo"?o.l:null);q.c=DV.c;if(DV.k==="dist")q.k="dist";q.axy=A.xy.map(Math.round);q.bxy=B.xy.map(Math.round);q.gen=1;DV=null;GENQ.push(q);break;}
@@ -4262,7 +4291,7 @@ mapE.dirArrows=false;mapE.showNames=true;chip("ch-names","showNames");mapE.showL
 const mq=window.matchMedia("(prefers-color-scheme: dark)");const recolor=()=>{readColors();if(mapS.tc)mapS.tc.clear();if(mapE.tc)mapE.tc.clear();mapS.draw();mapE.draw();};
 if(mq.addEventListener)mq.addEventListener("change",recolor);new MutationObserver(recolor).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{mapS.draw();mapE.draw();});
-$("app-ver").textContent=APPVER;try{$("sp-v").textContent="v"+APPVER;}catch(_){}$("dev-open").onclick=()=>devStart();const sndT=()=>{$("snd-t").textContent=sndOn()?"Activados":"Desactivados";$("snd-t").classList.toggle("on",sndOn());};sndT();$("snd-t").onclick=()=>{ST.meta.snd=!sndOn();touchMeta();sndT();};const wrT=()=>{$("wr-t").textContent=ST.meta.wr?"Activado":"Desactivado";$("wr-t").classList.toggle("on",!!ST.meta.wr);};wrT();$("wr-t").onclick=()=>{ST.meta.wr=!ST.meta.wr;touchMeta();wrT();};$("ch-capas").onclick=()=>{const c=$("capas");c.hidden=!c.hidden;$("ch-capas").classList.toggle("on",!c.hidden);$("ch-capas").textContent=c.hidden?"Capas ▾":"Capas ▴";if(mapE.resize)setTimeout(()=>mapE.resize(),0);};
+$("app-ver").textContent=APPVER;try{$("sp-v").textContent="v"+APPVER;}catch(_){}$("dev-open").onclick=()=>devStart();const sndT=()=>{$("snd-t").textContent=sndOn()?"Activados":"Desactivados";$("snd-t").classList.toggle("on",sndOn());};sndT();$("snd-t").onclick=()=>{ST.meta.snd=!sndOn();touchMeta();sndT();};const wrT=()=>{$("wr-t").textContent=ST.meta.wr?"Activado":"Desactivado";$("wr-t").classList.toggle("on",!!ST.meta.wr);};wrT();$("wr-t").onclick=()=>{ST.meta.wr=!ST.meta.wr;touchMeta();wrT();};const gtT=()=>{const on=ST.meta.gate!==false;$("gate-t").textContent=on?"Activado":"Desactivado";$("gate-t").classList.toggle("on",on);};gtT();$("gate-t").onclick=()=>{ST.meta.gate=ST.meta.gate===false;touchMeta();gtT();};$("ch-capas").onclick=()=>{const c=$("capas");c.hidden=!c.hidden;$("ch-capas").classList.toggle("on",!c.hidden);$("ch-capas").textContent=c.hidden?"Capas ▾":"Capas ▴";if(mapE.resize)setTimeout(()=>mapE.resize(),0);};
   {const TAB={"Tiempo de estudio":"est","Cómo estudias":"est","Sonidos":"est","Meta":"est","Tu progreso":"est","Tu cuenta":"cta","Empezar de cero":"cta","Revisar señales":"mej","Errores reportados":"mej","Desarrollador":"mej","Fuentes de datos":"mas","Criterio del examen":"mas","Acerca de":"mas","Usuarios":"usr"};
    const cards=[...document.querySelectorAll("#v-set .card")];cards.forEach(c=>{const h=c.querySelector("h2");c.dataset.tab=(h&&TAB[h.textContent.trim()])||"mas";});
    const setTab=t=>{lsSet("setTab",t);document.querySelectorAll("#set-tabs button").forEach(b=>b.classList.toggle("on",b.dataset.t===t));cards.forEach(c=>c.classList.toggle("tab-off",c.dataset.tab!==t));};
