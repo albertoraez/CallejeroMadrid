@@ -350,7 +350,7 @@ textarea{width:100%;min-height:90px;font:12px/1.3 ui-monospace,Menlo,monospace;b
   <div class="sp-logo"><span class="sp-ring"></span><img src="icon-192.png" alt=""></div>
   <div class="sp-t">Callejero<b>Bomberos Madrid</b></div>
   <div class="sp-bar"><i></i></div>
-  <div class="sp-v" id="sp-v">v0.3.37</div>
+  <div class="sp-v" id="sp-v">v0.3.38</div>
 </div></div>
 <style>
 #splash{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:var(--bg);transition:opacity .45s cubic-bezier(.4,0,.2,1),visibility .45s}
@@ -1341,7 +1341,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.3.37";
+const APPVER="0.3.38";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -1509,14 +1509,21 @@ const kEligible=o=>o.kind==="s"&&!o.tun&&!isHwS(o)&&kLinks(o).length>=2;
 function errShare(){const e=ST.meta.ew||{},s=(e.cont||0)+(e.sentido||0)+(e.giro||0);const f=x=>s>0?(e[x]||0)/s:1/3;return {d:1+2*f("sentido"),k:1+2*f("cont"),l:1+2*f("giro")};}
 function dkBudget(){rollDay();const m=ST.meta;if(m.dkDay!==dayNum()){m.dkDay=dayNum();m.dkN=0;}return Math.max(0,dkMax()-(m.dkN||0));}
 function dkMax(){try{return Math.max(8,Math.min(20,Math.round(1.6*newPerDay())));}catch(_){return 12;}}
-function dkNewAll(busy){const n=dkBudget();if(!n||!CN.length)return [];const W=errShare(),Ld=[],Lk=[],DKX_=new Set(ST.meta.dkx||[]);
-  scan:for(const gi of groupOrder())for(const o of BG[gi].items){if(o.kind!=="s"||!knows(o))continue;
-    if(Ld.length<n&&!ST.cards[o.key+"d"]&&dEligible(o)&&!DKX_.has(o.key+"d"))Ld.push(o.key+"d");
-    if(Lk.length<n&&!ST.cards[o.key+"k"]&&kEligible(o))Lk.push(o.key+"k");
-    if(Ld.length>=n&&Lk.length>=n)break scan;}
-  const L={d:Ld,k:Lk,l:lgNew(Math.min(n,2),busy)},out=[],used=new Set(); /* fichas de giros nuevas: 2 al día como mucho */
-  while(out.length<n){const av=Object.keys(L).filter(x=>L[x].length);if(!av.length)break;let r=Math.random()*av.reduce((s,x)=>s+W[x],0),ty=av[av.length-1];
-    for(const x of av){if(r<W[x]){ty=x;break;}r-=W[x];}const k=L[ty].shift(),it=itemOfKey(k);if(used.has(it))continue;used.add(it);out.push(k);}
+/* tarjetas nuevas de sentido, conexiones y giros. Primero las de las calles que aprendes ahora (barrio en curso);
+   las de calles que ya sabías de antes (pendientes desde que existen estas tarjetas) solo rellenan el hueco que quede, 3 al día como mucho */
+function dkCurSet(){const s=new Set();for(const g of [focusGroup(),currentGroup()])if(g>=0&&BG[g])for(const o of BG[g].items)s.add(o.key);return s;}
+function dkNewAll(busy){const n=dkBudget();if(!n||!CN.length)return [];const W=errShare(),DKX_=new Set(ST.meta.dkx||[]),CUR=dkCurSet();
+  const T={c:{d:[],k:[],l:[]},o:{d:[],k:[],l:[]}};
+  for(const gi of groupOrder())for(const o of BG[gi].items){if(o.kind!=="s"||!knows(o))continue;const B=T[CUR.has(o.key)?"c":"o"];
+    if(B.d.length<n&&!ST.cards[o.key+"d"]&&dEligible(o)&&!DKX_.has(o.key+"d"))B.d.push(o.key+"d");
+    if(B.k.length<n&&!ST.cards[o.key+"k"]&&kEligible(o))B.k.push(o.key+"k");
+    if(T.o.d.length>=n&&T.o.k.length>=n&&T.c.d.length>=n&&T.c.k.length>=n)break;}
+  for(const k of lgNew(Math.max(4,n),busy))T[CUR.has(itemOfKey(k))?"c":"o"].l.push(k);
+  T.c.l=T.c.l.slice(0,2);T.o.l=T.o.l.slice(0,1); /* fichas de giros nuevas: 2 al día como mucho */
+  const out=[],used=new Set();
+  const draw=(L,max)=>{let c=0;while(c<max&&out.length<n){const av=Object.keys(L).filter(x=>L[x].length);if(!av.length)break;let r=Math.random()*av.reduce((s,x)=>s+W[x],0),ty=av[av.length-1];
+    for(const x of av){if(r<W[x]){ty=x;break;}r-=W[x];}const k=L[ty].shift(),it=itemOfKey(k);if(used.has(it))continue;used.add(it);out.push(k);c++;}};
+  draw(T.c,n);draw(T.o,Math.min(3,n-out.length));
   return out;}
 /* tramos de una vía en el grafo: componentes de sentido único y de doble sentido, con su dirección neta */
 function dirRuns(sid){const L=[sid].concat(ALI[sid]||[]).flatMap(x=>SIDX.get(x)||[]),E=[],seen=new Set();
@@ -1610,7 +1617,7 @@ async function startSession(opt){const short=opt&&opt.short;
   const lgBusy=new Set();{const keep=[];for(const k of rev){const sid=lgSid(k);if(sid!=null){if(lgBusy.has(sid))continue;lgBusy.add(sid);}keep.push(k);}rev.length=0;rev.push(...keep);}
   for(const l of learn){const sid=lgSid(l.key);if(sid!=null)lgBusy.add(sid);}
   /* fichas de giros: como mucho 6 repasos al día (el resto, 1-3 días después) y repartidas por la sesión, nunca seguidas */
-  {const L=rev.filter(k=>lgSid(k)!=null),O=rev.filter(k=>lgSid(k)==null),keepL=L.slice(0,6);
+  {const CUR=dkCurSet(),L=rev.filter(k=>lgSid(k)!=null).sort((a,b)=>(CUR.has(itemOfKey(b))?1:0)-(CUR.has(itemOfKey(a))?1:0)),O=rev.filter(k=>lgSid(k)==null),keepL=L.slice(0,6);
     for(const k of L.slice(6)){const c=ST.cards[k];c[0]=dayNum()+1+Math.floor(Math.random()*3);touch(k);}
     const out=[],step=Math.max(2,Math.floor(O.length/(keepL.length+1)));let li=0;O.forEach((k,i)=>{out.push(k);if(li<keepL.length&&(i+1)%step===0)out.push(keepL[li++]);});while(li<keepL.length)out.push(keepL[li++]);
     rev.length=0;rev.push(...out);}
