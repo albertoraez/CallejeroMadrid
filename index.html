@@ -356,7 +356,7 @@ textarea{width:100%;min-height:90px;font:12px/1.3 ui-monospace,Menlo,monospace;b
   <div class="sp-logo"><span class="sp-ring"></span><img src="icon-192.png" alt=""></div>
   <div class="sp-t">Callejero<b>Bomberos Madrid</b></div>
   <div class="sp-bar"><i></i></div>
-  <div class="sp-v" id="sp-v">v0.3.41</div>
+  <div class="sp-v" id="sp-v">v0.3.43</div>
 </div></div>
 <style>
 #splash{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:var(--bg);transition:opacity .45s cubic-bezier(.4,0,.2,1),visibility .45s}
@@ -1347,7 +1347,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.3.41";
+const APPVER="0.3.43";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -2685,7 +2685,7 @@ function reachNames(cur){const out=new Set();for(const d of drFrom(cur)){if(d.s=
   for(const x of S)if(isPlz(x)&&touches(cur,x,25))out.add(x.n);return out;}
 function renderGRoute(r){rtMark(r);if(session)session.lastRt=session.done;
   const route=r.route,st={i:0,err:0},A=route[0],Z=route[route.length-1];
-  const step=()=>{
+  const step=async()=>{
     session.answered=false;const cur=route[st.i],nxt=route[st.i+1],c=r.conns[st.i];
     $("st-tag").textContent=(r.long?"Ruta única":"Ruta corta")+" · paso "+(st.i+1)+"/"+(route.length-1);$("st-tag").className="tag";
     $("prompt").innerHTML='<div class="q">Ruta de <b>'+esc(A.n)+'</b> a <b>'+esc(Z.n)+'</b></div>'+(st.i===0?'<div class="extra">Sales del punto marcado (<b>Salida</b>, flecha azul).'+(r.long?' Con lo que llevas visto, <span class="k">solo hay una forma</span> de hacerla.':'')+'</div>':'')+'<div class="extra">Vas por <b>'+esc(cur.n)+'</b>'+(c.h!=null?' hacia el <b>'+DIRN[c.h]+'</b>':'')+'. ¿Por qué vía <span class="k">sigues</span>?</div>';
@@ -2700,7 +2700,12 @@ function renderGRoute(r){rtMark(r);if(session)session.lastRt=session.done;
     if(c.h!=null){const hx=Math.sin(c.h*Math.PI/4),hy=Math.cos(c.h*Math.PI/4),n8=(a,b)=>Math.min((a-b+8)%8,(b-a+8)%8)<=1;
       for(const d of CN)if(d.a==="s"+cur.i&&d.s===0&&d.h!=null&&n8(d.h,c.h)&&((d.x-P0[0])*hx+(d.y-P0[1])*hy)>-5){const B=cnB(d);if(B)ex.add(B.n);}}
     for(const n of reachNames(cur))ex.add(n);
-    let ds=shuffle([...cnLinked("s"+cur.i)].filter(n=>!ex.has(n))).slice(0,2);if(ds.length<2)ds=ds.concat(shuffle(nearest(cur,S,12).map(x=>x.n).filter(n=>!ex.has(n)&&!ds.includes(n))).slice(0,2-ds.length));
+    let cand=shuffle([...cnLinked("s"+cur.i)].filter(n=>!ex.has(n))).concat(shuffle(nearest(cur,S,12).map(x=>x.n).filter(n=>!ex.has(n))));cand=[...new Set(cand)];
+    /* tampoco una vía por la que también se llega bien al destino (desde la que vas, por ella y luego a la última) */
+    const s0=session,ds=[];for(const n of cand){if(ds.length>=2)break;const X=S.find(o=>o.n===n);if(!X)continue;
+      if(X!==Z){try{const its=exItems({at:"s",bt:"s"},[cur.i,X.i,Z.i]);await ensureTiles(itemsBox(its));const R=await checkRoute(its,false);if(R.steps.every(x=>x.ok))continue;}catch(_){}}
+      ds.push(n);}
+    if(session!==s0)return;
     options(shuffle(ds.concat([nxt.n])),nxt.n,ok=>{if(!ok)st.err++;
       mapS.hl.push({s:nxt,color:ok?(COL.ok||"#16a34a"):"#dc2626",w:2.6});mapS.labels.push({s:nxt,force:true});
       mapS.extraDraw=cx=>{for(let j=0;j<=st.i-1;j++)cnArrow(cx,cnPath(r.conns[j]),"#9ca3af",3);cnArrow(cx,cnPath(c),COL.ok||"#16a34a",4);};mapS.draw();
@@ -4092,9 +4097,11 @@ async function dvCompose(){const {ok,bad}=DV.pool,sh=a=>a.sort(()=>Math.random()
     const sc=b=>Math.abs(Jx(c,b)-.5)*4+Math.abs(b.ids.length-c.ids.length)*.6+Math.random();const L=C_.sort((x,y)=>sc(x)-sc(y)),out=[];
     for(const b of L){if(out.length>=n)break;if(out.some(o=>Jx(o,b)>.8))continue;out.push(b);}
     for(const b of L)if(out.length<n&&!out.includes(b))out.push(b);return out;};
-  const pickBad=(c,n)=>{const m=mast(c);DV.mast=m;const h=m>=.75?n:m>=.5?1:0;const out=hardPick(c,h);for(const b of badPick(n+2))if(out.length<n&&!out.includes(b))out.push(b);for(const b of bad)if(out.length<n&&!out.includes(b))out.push(b);return out.slice(0,n);};
-  if(DV.k==="dist"){const c=ok[0],alt=ok.slice(1);O=[c].concat(alt.length&&Math.random()<.5?[alt[0]].concat(pickBad(c,1)):pickBad(c,2));if(O.length<3)O=[c].concat(sh(alt.concat(bad).slice()).slice(0,2));if(O.length<3)return "Faltan opciones (prueba otros puntos)";O.forEach((o,i)=>o.w=i===0?"ok":o.w==="ok"?"largo":o.w);}
-  else{const ug=ok.slice(1).filter(o=>o.ids.length>=ok[0].ids.length+1);const c=ug.length&&Math.random()<.85?dvRand(ug):ok.length>1&&Math.random()<.6?dvRand(ok.slice(1)):ok[0];if(bad.length<2)return "Faltan incorrectas (prueba otros puntos)";O=[c].concat(pickBad(c,2));}
+  /* ninguna incorrecta mucho más larga que la buena (en «el más corto» nadie elegiría una vuelta enorme) */
+  const fits=(c,b)=>b.ids.length<=c.ids.length*1.5+2&&(!b.l||!c.l||b.l<=c.l*(DV.k==="dist"?1.5:2));
+  const pickBad=(c,n)=>{const m=mast(c);DV.mast=m;const h=m>=.75?n:m>=.5?1:0;const out=hardPick(c,h).filter(b=>fits(c,b));for(const b of badPick(n+4))if(out.length<n&&!out.includes(b)&&fits(c,b))out.push(b);for(const b of bad)if(out.length<n&&!out.includes(b)&&fits(c,b))out.push(b);return out.slice(0,n);};
+  if(DV.k==="dist"){const c=ok[0],alt=ok.slice(1);O=[c].concat(alt.length&&Math.random()<.5?[alt[0]].concat(pickBad(c,1)):pickBad(c,2));if(O.length<3)O=[c].concat(sh(alt.concat(bad).filter(b=>fits(c,b))).slice(0,2));if(O.length<3)return "Faltan opciones (prueba otros puntos)";O.forEach((o,i)=>o.w=i===0?"ok":o.w==="ok"?"largo":o.w);}
+  else{const ug=ok.slice(1).filter(o=>o.ids.length>=ok[0].ids.length+1);const c=ug.length&&Math.random()<.85?dvRand(ug):ok.length>1&&Math.random()<.6?dvRand(ok.slice(1)):ok[0];if(bad.length<2)return "Faltan incorrectas (prueba otros puntos)";O=[c].concat(pickBad(c,2));if(O.length<3)return "Faltan incorrectas parecidas";}
   {const J=(a,b)=>{const A=new Set(a),B=new Set(b);let n=0;for(const x of A)if(B.has(x))n++;return n/(new Set([...a,...b]).size||1);};
    for(let i=0;i<O.length;i++)for(let j=i+1;j<O.length;j++)if(J(O[i].ids,O[j].ids)>0.92&&O[i].w!=="cont"&&O[j].w!=="cont")return "Opciones demasiado parecidas";}
   if(DV.known){const unk=o=>o.ids.filter(id=>!DV.known.has(id)).length;const c=O.find(o=>o.w==="ok");if(unk(c)>0)return "La buena usa calles no vistas";if(O.some(o=>unk(o)>1))return "Opciones con calles no vistas";}
