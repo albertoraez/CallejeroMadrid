@@ -350,7 +350,7 @@ textarea{width:100%;min-height:90px;font:12px/1.3 ui-monospace,Menlo,monospace;b
   <div class="sp-logo"><span class="sp-ring"></span><img src="icon-192.png" alt=""></div>
   <div class="sp-t">Callejero<b>Bomberos Madrid</b></div>
   <div class="sp-bar"><i></i></div>
-  <div class="sp-v" id="sp-v">v0.3.39</div>
+  <div class="sp-v" id="sp-v">v0.3.40</div>
 </div></div>
 <style>
 #splash{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:var(--bg);transition:opacity .45s cubic-bezier(.4,0,.2,1),visibility .45s}
@@ -1341,7 +1341,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.3.39";
+const APPVER="0.3.40";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -4043,6 +4043,9 @@ function dvFix(ids){const o=ids.slice();if(DV.A.t==="h"&&o[0]!==DV.A.sids[0])o.u
   if(DV.A.t!=="h"&&!DV.A.sids.includes(o[0]))o.unshift(DV.A.sids[0]);if(DV.B.t!=="h"&&!DV.B.sids.includes(o[o.length-1]))o.push(DV.B.sids[0]);return o;}
 async function dvCheck(ids){const q=dvQ();const its=exItems(q,ids);await ensureTiles(itemsBox(its));const R=await checkRoute(its,false);const bad=R.steps.find(x=>!x.ok);return bad?bad.why||"mal":"ok";}
 async function dvBuild(){const A=DV.A,B=DV.B;const bx=[Math.min(A.xy[0],B.xy[0])-600,Math.min(A.xy[1],B.xy[1])-600,Math.max(A.xy[0],B.xy[0])+600,Math.max(A.xy[1],B.xy[1])+600];await ensureTiles(bx);
+  /* un turismo no sale ni llega por una calle peatonal */
+  const drv=sids=>(sids||[]).some(s=>{const L=SIDX.get(s)||[];for(let i=0;i<L.length;i+=2)if(EDGE1.has(L[i]+","+L[i+1]))return true;return false;});
+  if(A.t==="s"&&!drv(A.sids)||B.t==="s"&&!drv(B.sids))return "peatonal";
   const NA=dvNodes(A,A.t==="h"?150:80),NB=dvNodes(B,B.t==="h"?150:80,1);if(!NA.length||!NB.length)return "Sin nodos cerca de los puntos";
   const KN=DV.known?{known:DV.known}:{};const p0=dvPath(NA,NB,KN);if(!p0)return "No hay ruta";const o0=await dvTrim(dvFix(dvIds(p0)));if(await dvCheck(o0)!=="ok")return "La ruta más corta no pasa el comprobador";
   const opts=[{ids:o0,p:p0,l:dvLen(p0),w:"ok"}];const key=o=>o.join(",");const seen=new Set([key(o0)]);
