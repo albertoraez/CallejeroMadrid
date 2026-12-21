@@ -294,6 +294,17 @@ textarea{width:100%;min-height:90px;font:12px/1.3 ui-monospace,Menlo,monospace;b
   #v-study.on{display:grid;grid-template-columns:minmax(0,1fr) 420px;grid-template-rows:auto auto minmax(0,1fr)}
   #v-study .topbar{grid-column:1 / -1;padding:10px 20px}
   #v-study .mapwrap{grid-column:1;grid-row:2 / 4}
+  /* preguntas sin mapa: la pregunta ocupa casi toda la pantalla; al responder se abre hueco para el mapa */
+  #v-study.on{transition:grid-template-columns .35s cubic-bezier(.2,.8,.2,1)}
+  #v-study.on.nomapq{grid-template-columns:minmax(0,.32fr) minmax(0,1fr)}
+  #v-study.nomapq #prompt,#v-study.nomapq #panel{padding-left:max(28px,calc((100% - 760px)/2));padding-right:max(28px,calc((100% - 760px)/2))}
+  #v-study.nomapq #prompt{padding-top:48px;gap:16px}
+  #v-study.nomapq #prompt .q{font-size:30px!important;line-height:1.25}
+  #v-study.nomapq .placa{font-size:46px;padding:10px 20px 12px}
+  #v-study.nomapq .opt{min-height:66px;font-size:22px;padding:14px 18px}
+  #v-study.nomapq #panel input{font-size:22px;padding:14px 16px}
+  #v-study.nomapq #nomap .nm-in span,#v-study.nomapq #nomap small{display:none}
+  #v-study #prompt .q,#v-study .placa,#v-study .opt{transition:font-size .3s ease,min-height .3s ease,padding .3s ease}
   #prompt{grid-column:2;grid-row:2;padding:22px 22px 16px;border-left:1px solid var(--line);border-bottom:0;gap:10px}
   #prompt .q{font-size:20px}
   #panel{grid-column:2;grid-row:3;border-top:0;border-left:1px solid var(--line);padding:6px 22px 22px;justify-content:flex-start;gap:10px;overflow-y:auto}
@@ -339,7 +350,7 @@ textarea{width:100%;min-height:90px;font:12px/1.3 ui-monospace,Menlo,monospace;b
   <div class="sp-logo"><span class="sp-ring"></span><img src="icon-192.png" alt=""></div>
   <div class="sp-t">Callejero<b>Bomberos Madrid</b></div>
   <div class="sp-bar"><i></i></div>
-  <div class="sp-v" id="sp-v">v0.3.36</div>
+  <div class="sp-v" id="sp-v">v0.3.37</div>
 </div></div>
 <style>
 #splash{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:var(--bg);transition:opacity .45s cubic-bezier(.4,0,.2,1),visibility .45s}
@@ -1330,7 +1341,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.3.36";
+const APPVER="0.3.37";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -1503,7 +1514,7 @@ function dkNewAll(busy){const n=dkBudget();if(!n||!CN.length)return [];const W=e
     if(Ld.length<n&&!ST.cards[o.key+"d"]&&dEligible(o)&&!DKX_.has(o.key+"d"))Ld.push(o.key+"d");
     if(Lk.length<n&&!ST.cards[o.key+"k"]&&kEligible(o))Lk.push(o.key+"k");
     if(Ld.length>=n&&Lk.length>=n)break scan;}
-  const L={d:Ld,k:Lk,l:lgNew(n,busy)},out=[],used=new Set();
+  const L={d:Ld,k:Lk,l:lgNew(Math.min(n,2),busy)},out=[],used=new Set(); /* fichas de giros nuevas: 2 al día como mucho */
   while(out.length<n){const av=Object.keys(L).filter(x=>L[x].length);if(!av.length)break;let r=Math.random()*av.reduce((s,x)=>s+W[x],0),ty=av[av.length-1];
     for(const x of av){if(r<W[x]){ty=x;break;}r-=W[x];}const k=L[ty].shift(),it=itemOfKey(k);if(used.has(it))continue;used.add(it);out.push(k);}
   return out;}
@@ -1598,8 +1609,13 @@ async function startSession(opt){const short=opt&&opt.short;
   /* fichas de giros de una vía: como mucho una al día por vía (la más atrasada); las demás esperan */
   const lgBusy=new Set();{const keep=[];for(const k of rev){const sid=lgSid(k);if(sid!=null){if(lgBusy.has(sid))continue;lgBusy.add(sid);}keep.push(k);}rev.length=0;rev.push(...keep);}
   for(const l of learn){const sid=lgSid(l.key);if(sid!=null)lgBusy.add(sid);}
+  /* fichas de giros: como mucho 6 repasos al día (el resto, 1-3 días después) y repartidas por la sesión, nunca seguidas */
+  {const L=rev.filter(k=>lgSid(k)!=null),O=rev.filter(k=>lgSid(k)==null),keepL=L.slice(0,6);
+    for(const k of L.slice(6)){const c=ST.cards[k];c[0]=dayNum()+1+Math.floor(Math.random()*3);touch(k);}
+    const out=[],step=Math.max(2,Math.floor(O.length/(keepL.length+1)));let li=0;O.forEach((k,i)=>{out.push(k);if(li<keepL.length&&(i+1)%step===0)out.push(keepL[li++]);});while(li<keepL.length)out.push(keepL[li++]);
+    rev.length=0;rev.push(...out);}
   shuffle(learn);learn.forEach((l,i)=>l.at=i*2);
-  let exq=EXDAY;{const fg=focusGroup();if(gateInfo())exq+=6;else if(fg>0&&!gMastered(fg))exq+=4;}if(reviewPhase()){const due=EX?EX.filter(exDue).length:0;exq=12+due;
+  let exq=EXDAY+2;{const fg=focusGroup();if(gateInfo())exq+=6;else if(fg>0&&!gMastered(fg))exq+=4;}if(reviewPhase()){const due=EX?EX.filter(exDue).length:0;exq=12+due;
     /* refuerzo: 10 tarjetas del barrio con peor nivel medio */
     const g=worstGroup();if(g){const ks=shuffle(g.items.filter(introduced).flatMap(o=>cardTypes(o).map(t=>o.key+t)).filter(k=>ST.cards[k]&&!rev.includes(k))).slice(0,10);rev.push(...ks);}}
   if(!reviewPhase()&&!short)for(const k of dkNewAll(lgBusy))learn.push({key:k,at:learn.length*2,step:0});
@@ -3190,7 +3206,7 @@ function writeQ(right,check,cb,opts){if(session)session.wrote=true;
   ok.onclick=()=>done(inp.value.trim());$("w-no").onclick=()=>done(null);
   inp.onkeydown=e=>{if(e.key==="Enter"&&inp.value.trim()){e.preventDefault();done(inp.value.trim());}};}
 /* mapa oculto (como en el examen) con pista opcional */
-function hideMap(on,onHint){const nm=$("nomap");nm.hidden=!on;if(!on)return;session.hint=false;$("b-pista").onclick=()=>{session.hint=true;nm.hidden=true;if(onHint)onHint();};}
+function hideMap(on,onHint){const nm=$("nomap");nm.hidden=!on;$("v-study").classList.toggle("nomapq",!!on);if(!on)return;session.hint=false;$("b-pista").onclick=()=>{session.hint=true;nm.hidden=true;$("v-study").classList.remove("nomapq");if(onHint)onHint();};}
 /* ---------- errores de corrección reportados por el usuario ---------- */
 let REP=lsGet("reports")||{list:[],del:[]};
 /* lo que ya he corregido: errores reportados hasta esta fecha y señales ya revisadas */
@@ -3635,6 +3651,7 @@ function show(v){if(!authOK()&&(v==="home"||v==="prac"))v="map";for(const s of d
   if(v==="study")mapS.resize();if(v==="chk"&&!$("chk-res").hidden)mapC.resize();
   if(v==="home")renderHome();if(v==="prac")renderPrac();if(v==="tm")renderTm();if(v==="set"){applyAuth();try{renderDq();}catch(_){}if(isDev())loadUsers();$("dev-card").hidden=!isDev();renderTmMini();renderHome();renderSync();renderSb();renderRep();renderRevSum();renderBz();}}
 for(const b of document.querySelectorAll("#tabs button"))b.onclick=()=>show(b.dataset.v);
+new MutationObserver(()=>$("v-study").classList.toggle("nomapq",!$("nomap").hidden)).observe($("nomap"),{attributes:true,attributeFilter:["hidden"]});
 for(const b of document.querySelectorAll(".zoom button"))b.onclick=()=>{(b.closest("#v-study")?mapS:b.closest("#v-chk")?mapC:mapE).zoom(parseFloat(b.dataset.z));};
 $("b-study").onclick=()=>startSession();document.querySelectorAll("[data-short]").forEach(b=>b.onclick=()=>startSession({short:+b.dataset.short}));$("b-exit").onclick=exitStudy;
 $("b-more").onclick=()=>{rollDay();ST.meta.extra+=5;touchMeta();renderHome();};
