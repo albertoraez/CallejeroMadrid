@@ -1,0 +1,7 @@
+{"level": 2, "use": "personal", "core": "una pregunta de giro del callejero de Madrid: por calle A hacia una dirección, ¿se puede girar a la izquierda o derecha a calle B? botones Sí y No, el resultado, la siguiente pregunta, aciertos de hoy, abrir la app", "asked": "none", "theme": null, "manner": null, "build": "word",
+ "ideas": [
+  {"name": "Flecha de giro", "body": "next: la pregunta con un gran símbolo plano de flecha de giro a izquierda o derecha", "move": "symbol", "holds": "la flecha muestra el sentido del giro; tras responder se tacha si está prohibido", "own": false, "ground": "#1757AC, #11305A, #C4DCFF, #FFFFFF, #E04B3A", "rows": "sin filas", "fit": 5, "calm": false},
+  {"name": "Placa de calle", "body": "next: el nombre de la calle de destino en una placa rectangular", "move": "plate", "holds": "la placa lleva la calle B; el origen va encima en pequeño", "own": false, "ground": "#F4F1EA, #1C1B19, #24427A, #B23A2E", "rows": "sin filas", "fit": 3, "calm": false},
+  {"name": "Cruce en dos carriles", "body": "next: dos calles que se cruzan con el giro marcado en color", "move": "lane", "holds": "el carril de origen y el de destino; el giro en el acento", "own": false, "ground": "#20242C, #14171C, #FFC94A, #FFFFFF", "rows": "sin filas", "fit": 4, "calm": false},
+  {"name": "Solo texto", "body": "next: la pregunta en texto y un recuadro con Sí y No", "move": "split", "holds": "la calle B como héroe, el giro en una línea", "own": false, "ground": "#FFFFFF, #121419, #1757AC, #E9ECF2", "rows": "sin filas", "fit": 3, "calm": true}
+ ]}
