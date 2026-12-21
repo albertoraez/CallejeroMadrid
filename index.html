@@ -356,7 +356,7 @@ textarea{width:100%;min-height:90px;font:12px/1.3 ui-monospace,Menlo,monospace;b
   <div class="sp-logo"><span class="sp-ring"></span><img src="icon-192.png" alt=""></div>
   <div class="sp-t">Callejero<b>Bomberos Madrid</b></div>
   <div class="sp-bar"><i></i></div>
-  <div class="sp-v" id="sp-v">v0.3.43</div>
+  <div class="sp-v" id="sp-v">v0.3.44</div>
 </div></div>
 <style>
 #splash{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:var(--bg);transition:opacity .45s cubic-bezier(.4,0,.2,1),visibility .45s}
@@ -1347,7 +1347,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.3.43";
+const APPVER="0.3.44";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -2030,7 +2030,7 @@ function driveEnd(){const s=session,D=s.drive;hideMap(false);mapS.resize();
   else if(tr.length){const b=[1e9,1e9,-1e9,-1e9];for(const o of tr){b[0]=Math.min(b[0],o.b[0]);b[1]=Math.min(b[1],o.b[1]);b[2]=Math.max(b[2],o.b[2]);b[3]=Math.max(b[3],o.b[3]);}mapS.fit(b,500);}
   /* sin saltos: el recorrido se dibuja como en el comprobador (cada vía de un color, numeradas) */
   if(!D.jump&&tr.length){const L=[];for(const o of tr.concat(D.st&&D.st.A?[D.st.A]:[]))if(o&&o.kind==="s"&&(!L.length||L[L.length-1]!==o))L.push(o);
-    if(L.length>=2){const its=L.map(o=>({n:o.n,sid:o.i,b:o.b,o}));checkRoute(its,false).then(R=>{if(session!==s)return;R.items=its;mapS.extraDraw=null;drawChk(mapS,R);}).catch(()=>{});}}
+    if(L.length>=2){const its=L.map(o=>({n:o.n,sid:o.i,b:o.b,o}));checkRoute(its,false,true).then(R=>{if(session!==s)return;R.items=its;mapS.extraDraw=null;drawChk(mapS,R);}).catch(()=>{});}}
   const best=lsGet("drBest")||0;if(!D.max&&s.ok>best)lsSet("drBest",s.ok);
   $("prompt").innerHTML='<div class="q">'+(D.max?"Recorrido terminado":"Te has perdido")+'</div><div class="extra">Aciertos: <b>'+s.ok+'</b> de '+s.done+((s.bestRun||0)>=3?' · mejor racha '+s.bestRun+' 🔥':'')+(!D.max?' · récord sin límite: '+Math.max(best,s.ok):'')+'</div><div class="extra">'+tr.map(o=>esc(o.n)).join(" → ")+'</div>';
   $("panel").innerHTML='<button class="btn primary block" id="dr-again">Otra vez</button><button class="btn block" id="dr-fin">Volver</button>';
@@ -3079,7 +3079,7 @@ function renderDictado(key,q){const s=session,hoy=s.cur&&s.cur.type==="exh",prac
   $("rd-add").onclick=()=>{const li=rdRow(L,L.children.length,"");L.appendChild(li);li.querySelector("input").focus();};
   let first=true,R0=null;
   const good=q.o[q.c],goodIts=exItems(q,good);
-  const show=async(mine)=>{const its=mine;await ensureTiles(itemsBox(its));const R=await checkRoute(its,false);R.items=its;hideMap(false);if(mapS.resize)mapS.resize();drawChk(mapS,R);setTimeout(()=>{if(mapS.resize)mapS.resize();drawChk(mapS,R);},150);return R;};
+  const show=async(mine)=>{const its=mine;await ensureTiles(itemsBox(its));const R=await checkRoute(its,false,true);R.items=its;hideMap(false);if(mapS.resize)mapS.resize();drawChk(mapS,R);setTimeout(()=>{if(mapS.resize)mapS.resize();drawChk(mapS,R);},150);return R;};
   const finish=(ok,why,R)=>{s.layersOn=true;studyLayers();
     if(first){first=false;if(hoy)snd(ok?"ok":"bad");
       if(prac)grade(key,ok?(s.hint?1:2):0,null);
@@ -3363,7 +3363,7 @@ function candEdges(it,M){itBox(it);const out=[],seen=new Set();const addN=ns=>{f
   return out;}
 function sidHasEdges(sid){const has=x=>{const L=SIDX.get(x)||[];for(let i=0;i<L.length;i+=2){const a=L[i],b=L[i+1];if((ADJ.get(a)||[]).some(z=>z[0]===b)||(ADJ.get(b)||[]).some(z=>z[0]===a))return true;}return false;};return has(sid)||(ALI[sid]||[]).some(has);}
 /* plazas peatonales y vías sin tramos para coches (p. ej. Plaza del Callao): se tocan si se pasa por su borde */
-function member(it,a,b){if(!it.box&&!it.pt&&it.sid>=0&&it.o&&it.o.b&&it._shN!==ESID.size){it._shN=ESID.size;if(!sidHasEdges(it.sid))it.box=it.o.b;}if(it.box){const A=NODE.get(a),B=NODE.get(b);if(!A||!B)return false;const x=(A[0]+B[0])/2,y=(A[1]+B[1])/2,m=25;return x>it.box[0]-m&&x<it.box[2]+m&&y>it.box[1]-m&&y<it.box[3]+m;}
+function member(it,a,b){if(!it.box&&!it.pt&&it.sid>=0&&it.o&&it.o.b&&it._shN!==ESID.size){it._shN=ESID.size;if(!sidHasEdges(it.sid)&&/^(Glorieta|Plaza|Plazuela|Paso|Puente|Puerta|Túnel|Rotonda)/.test(it.n||""))it.box=it.o.b;}if(it.box){const A=NODE.get(a),B=NODE.get(b);if(!A||!B)return false;const x=(A[0]+B[0])/2,y=(A[1]+B[1])/2,m=25;return x>it.box[0]-m&&x<it.box[2]+m&&y>it.box[1]-m&&y<it.box[3]+m;}
   if(it.sid>=0&&!it.pt){const e=ESID.get(a+","+b);if(e===it.sid||(e!=null&&ALI[it.sid]&&ALI[it.sid].includes(e)))return true;}if(it.pt){const A=NODE.get(a),B=NODE.get(b);if(!A||!B)return false;return segDist(it.pt[0],it.pt[1],A,B)<60;}return false;}
 /* búsqueda del camino más corto que pasa por los elementos en orden.
    opt.st: estados de salida permitidos (0 ok, 1 sentido, 2/3 giro, 4 posible, 5 EMT); opt.rev: permitir ir a contramano; opt.ped: peatonales/solo bus (prioritarios) */
@@ -3384,13 +3384,16 @@ const TMN=new Set();function routeSearch(items,opt){if(!TMN.size)for(const o of 
     const lk=ELINK.has(x+","+y)&&(mw(items[stage])||mw(items[stage+1]));
     /* vías con nombre que no se citan: se admiten tramos cortos (cruces, calles que el tribunal no nombra), hasta 160 m */
     const hw=mw(items[stage])||mw(items[stage+1]);
+    /* cruzar una plaza siguiendo por la misma calle (Aliseda – Pza. de los Navarros – [Aliseda] – Av. de los Poblados): el tramo corto
+       de la calle de antes, justo al salir de la plaza, no hace falta volver a nombrarlo */
+    if(RLAX&&stage>0&&TR[stage]>45&&!items[stage].hito&&!items[stage-1].hito&&member(items[stage-1],x,y)&&touch(stage,x,140)&&conn%1e5+eLen(x,y)<=120)return [stage,conn+eLen(x,y)];
     /* no vale volver a una vía que ya has dejado atrás (salvo plazas) para dar un rodeo */
     for(let q=0;q<stage;q++)if(TR[q]<=45&&!items[q].hito&&items[q].sid!==items[stage].sid&&(stage+1>=n||items[q].sid!==items[stage+1].sid)&&member(items[q],x,y))return null;
-    const nm=ENM.get(x+","+y)||"",named=nm&&!lk&&(eLen(x,y)>=12||TMN.has(nm))&&!/^(Glorieta|Plaza|Plazuela|Puente|Túnel|Paso|Rotonda|Puerta|Enlace|Nudo|Ramal)\b/.test(nm)&&!(PADJ.get(x)||[]).includes(y);
+    const nm=ENM.get(x+","+y)||"",named=nm&&!lk&&(eLen(x,y)>=12||TMN.has(nm))&&!/^(Glorieta|Plaza|Plazuela|Puente|Túnel|Subterráneo|Paso|Rotonda|Puerta|Enlace|Nudo|Ramal)\b/.test(nm)&&!(PADJ.get(x)||[]).includes(y);
     /* los ramales de enlace de autovías y los túneles no cuentan para el límite: son largos pero son la unión natural */
-    const tun=/^Túnel\b/.test(nm),wasT=conn>=2e5,wasN=conn%2e5>=1e5;
+    const tun=/^(Túnel|Subterráneo)\b/.test(nm),wasT=conn>=2e5,wasN=conn%2e5>=1e5;
     /* al salir de un túnel (p. ej. el de Atocha/Toledo que acaba en San Felipe Neri) se admiten las callejas hasta la siguiente vía citada */
-    if(named&&conn%1e5+eLen(x,y)>(hw?500:wasT?350:TMN.has(nm)?40:160))return null;   /* una vía del temario recorrida más de 40 m hay que citarla */
+    if(named&&conn%1e5+eLen(x,y)>(hw?500:wasT?350:TMN.has(nm)?(RLAX?130:40):160))return null;   /* una vía del temario recorrida más de 130 m hay que citarla; un tramo más corto que solo da continuidad se puede omitir (bases: «podrán omitirse de manera puntual») */
     const c=conn%1e5+(lk||tun?0:eLen(x,y));if(c>(hw?900:350))return null;return [stage,c+((wasN||(named&&!hw))?1e5:0)+((wasT||tun)?2e5:0)];};
   /* inicio: cualquier tramo del primer elemento, en un sentido válido */
   const it0=items[0];const starts=[];
@@ -3421,7 +3424,7 @@ const TMN=new Set();function routeSearch(items,opt){if(!TMN.size)for(const o of 
     if(opt.ped)for(const c of PADJ.get(b)||[])if(c!==a)moves.push([[[b,c,"ped"]],0]);
     for(const [mv,pn] of moves){let st=stage,cn=conn,L=0,X=0,ok=true;for(const [x,y] of mv){const r=adv(st,x,y,cn);if(!r){ok=false;break;}[st,cn]=r;const l=eLen(x,y);L+=l;
         /* preferir ir por las vías citadas: los tramos por calles no citadas cuentan más (así no se ataja por una calleja si se puede hacer el giro bueno) */
-        if(!member(items[st],x,y)&&!(st+1<n&&member(items[st+1],x,y))){const nm=ENM.get(x+","+y)||"";X+=l*(nm&&!/^(Glorieta|Plaza|Plazuela|Puente|Túnel|Paso|Rotonda|Puerta|Enlace|Nudo|Ramal)\b/.test(nm)?3:0.6);}}if(!ok)continue;
+        if(!member(items[st],x,y)&&!(st+1<n&&member(items[st+1],x,y))){const nm=ENM.get(x+","+y)||"";X+=l*(nm&&!/^(Glorieta|Plaza|Plazuela|Puente|Túnel|Subterráneo|Paso|Rotonda|Puerta|Enlace|Nudo|Ramal)\b/.test(nm)?3:0.6);}}if(!ok)continue;
       const last=mv[mv.length-1];const nk=last[0]+","+last[1]+","+st+","+(cn>0?Math.ceil(cn/100):0);const nc=cost+L+X+pn;
       if(!best.has(nk)||nc<best.get(nk)){best.set(nk,nc);par.set(nk,[k,mv]);push(nc,nk,[last[0],last[1],st,cn]);}}}
   if(!goal)return null;
@@ -3429,11 +3432,16 @@ const TMN=new Set();function routeSearch(items,opt){if(!TMN.size)for(const o of 
   return path.reverse();}
 function itemsBox(items){const b=[1e9,1e9,-1e9,-1e9];for(const it of items){const bb=it.b;b[0]=Math.min(b[0],bb[0]);b[1]=Math.min(b[1],bb[1]);b[2]=Math.max(b[2],bb[2]);b[3]=Math.max(b[3],bb[3]);}return b;}
 /* comprobación completa: tramos buenos, fallo localizado y se sigue comprobando después */
-async function checkRoute(items,prio){
+/* RLAX: corrección de lo que escribe el usuario (comprobador, recorrido escrito): se admiten las omisiones de las bases
+   («podrán omitirse de manera puntual»). Las preguntas que hace la app se generan y comprueban en modo estricto. */
+let RLAX=false;
+async function checkRoute(items,prio,lax){RLAX=!!lax;
   await ensureTiles(itemsBox(items));
   /* plazas, glorietas o pasos que en el mapa tienen otro nombre (o ninguno): se reconocen por su zona */
   for(const it of items){if(it.pt||it.sid<0)continue;let c=0;for(const v of ESID.values())if(v===it.sid){c++;break;}
-    const b=it.b,small=Math.max(b[2]-b[0],b[3]-b[1])<450;if(!c&&small)it.box=b;else if(!c&&/^(Glorieta|Plaza|Paso|Puente)/.test(it.n))it.box=b;}
+    const b=it.b,small=Math.max(b[2]-b[0],b[3]-b[1])<450;
+    /* una calle, paseo o avenida que no está en el mapa de circulación (cerrada al tráfico, como el Paseo de María Teresa en la Casa de Campo) no se da por buena por estar cerca */
+    if(!c&&/^(Glorieta|Plaza|Plazuela|Paso|Puente|Puerta|Túnel|Rotonda)/.test(it.n))it.box=b;else if(!c&&small&&prio)it.box=b;}
   const base=new Set([0,4]);if(prio)base.add(5);
   const steps=[],segs=[];let start=0;const xy=n=>{const z=NODE.get(n);return [z[0],z[1]];};
   let firstN=null,lastN=null;
@@ -3596,7 +3604,7 @@ $("chk-go").onclick=async()=>{const its=[...$("chk-list").querySelectorAll("inpu
   const bad=its.filter(i=>i.err);if(bad.length){alert("No encuentro: "+bad.map(i=>i.err).join(", ")+". Elige el nombre de la lista de sugerencias.");return;}
   if(its.length<2){alert("Pon al menos dos calles o hitos.");return;}
   const btn=$("chk-go");btn.disabled=true;btn.textContent="Comprobando…";
-  try{const R=await checkRoute(its,CHK.veh==="p");showCheck(R);}catch(e){alert("No se ha podido comprobar: "+e);}finally{btn.disabled=false;btn.textContent="Comprobar";}};
+  try{const R=await checkRoute(its,CHK.veh==="p",true);showCheck(R);}catch(e){alert("No se ha podido comprobar: "+e);}finally{btn.disabled=false;btn.textContent="Comprobar";}};
 function options(list,right,cb,isHalf){
   const pn=$("panel");pn.innerHTML="";
   list.forEach((t,ix)=>{const b=document.createElement("button");b.className="opt";b.textContent=t;b.dataset.k=ix+1;
