@@ -165,6 +165,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;displa
 .dr-man{display:flex;flex-direction:column;align-items:center;padding:8px 0 2px}.dr-lbl{font-size:22px;font-weight:600;margin-top:4px}.dr-sub{opacity:.7;font-size:14px}
 .dr-where{background:var(--warn-soft);border-radius:10px;padding:8px 10px;margin-bottom:8px;font-size:.92em}
 @keyframes p1{0%{opacity:0;transform:translateY(6px) scale(.8)}25%{opacity:1;transform:translateY(0) scale(1.25)}70%{opacity:1}100%{opacity:0;transform:translateY(-8px)}}
+.fl-r{display:grid;grid-template-columns:1fr auto;gap:4px 10px;font-size:15px;margin-bottom:10px}.fl-r .bar{grid-column:1/-1}
 .plus1{display:inline-block;color:var(--bad);font-weight:700;animation:p1 1.1s ease forwards}
 .short-row{display:flex;align-items:center;gap:8px;margin-top:8px}.short-row span{flex:1;color:var(--muted);font-size:14px}
 .rd-list{list-style:none;padding:0;margin:0 0 8px;display:flex;flex-direction:column;gap:6px}.rd-list li{display:flex;align-items:center;gap:6px;position:relative}.rd-list .n{width:22px;height:22px;border-radius:50%;color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0}.rd-list input{flex:1;min-width:0}.rd-list input.bad{border-color:var(--bad)}.rd-list .del{background:none;border:0;font-size:18px;color:var(--muted);cursor:pointer}.rd-list .sug{left:28px;right:30px;z-index:20}
@@ -356,7 +357,7 @@ textarea{width:100%;min-height:90px;font:12px/1.3 ui-monospace,Menlo,monospace;b
   <div class="sp-logo"><span class="sp-ring"></span><img src="icon-192.png" alt=""></div>
   <div class="sp-t">Callejero<b>Bomberos Madrid</b></div>
   <div class="sp-bar"><i></i></div>
-  <div class="sp-v" id="sp-v">v0.3.46</div>
+  <div class="sp-v" id="sp-v">v0.3.47</div>
 </div></div>
 <style>
 #splash{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:var(--bg);transition:opacity .45s cubic-bezier(.4,0,.2,1),visibility .45s}
@@ -412,6 +413,7 @@ window.addEventListener("load",hide);setTimeout(hide,4000);})();</script>
         </div>
         <p class="today-b" id="today-b"></p>
         <button class="btn primary block" id="b-study">Estudiar ahora</button>
+        <button class="btn block small" id="wk-skip" hidden>Hoy no, mejor mañana</button>
         <div class="short-row" id="short-row"><span>Día corto</span><button class="chip" data-short="10">10 min</button><button class="chip" data-short="15">15 min</button><button class="chip" data-short="20">20 min</button></div>
         <p class="note" id="short-note" hidden></p>
         <div class="npd-row"><span>Todo visto para</span><b id="npd2"></b></div>
@@ -507,6 +509,12 @@ window.addEventListener("load",hide);setTimeout(hide,4000);})();</script>
     <div class="scroll">
       <header><h1>Práctica libre</h1><p class="sub">Preguntas al azar. No cambia tu calendario de repasos.</p></header>
       <div class="card">
+        <h2>En qué fallas</h2>
+        <div id="fl-box"></div>
+        <p class="note">Practica hasta 10 recorridos con esa trampa:</p>
+        <div class="chips" id="fl-go" style="padding:0"></div>
+      </div>
+      <div class="card">
         <h2>Tipos de pregunta</h2>
         <div class="row" style="gap:8px"><button class="btn small" id="pr-tall">Todos</button><button class="btn small" id="pr-tnone">Ninguno</button></div>
         <div class="chips" id="pr-types" style="padding:0"></div>
@@ -590,6 +598,8 @@ window.addEventListener("load",hide);setTimeout(hide,4000);})();</script>
         <p class="note">Desactivado (recomendado): los nombres se eligen entre calles vecinas o de nombre parecido, como en el examen. Se piden escritos solo si fallas uno (hasta que lo aciertes escrito), una vez de cada cinco repasos y la mitad de las veces en los distritos donde bajes del 70 % de aciertos en los recorridos tipo examen.</p>
         <div class="npd-row"><span>Dominar un barrio antes de empezar el siguiente</span><button class="chip" id="gate-t"></button></div>
         <p class="note">Activado: el barrio siguiente no empieza hasta que aciertas un 80 % de los recorridos tipo examen del actual (de los últimos 15, con un mínimo de 10). Mientras tanto salen más recorridos de esa zona.</p>
+        <div class="npd-row"><span>Tope de tarjetas al día</span><button class="chip" id="cap-t"></button></div>
+        <p class="note">Si los repasos se acercan al tope, ese día entran menos calles nuevas. Los repasos salen siempre. Toca para cambiarlo.</p>
         <p class="note" id="dq-box"></p>
       </div>
       <div class="card">
@@ -600,7 +610,7 @@ window.addEventListener("load",hide);setTimeout(hide,4000);})();</script>
         <h2>Meta</h2>
         <div class="npd-row"><span>Tenerlo todo visto el</span><input type="date" id="goal" class="w-in" style="width:170px;font-size:16px;padding:6px 8px"></div>
         <p class="note" id="npd-eta"></p>
-        <p class="note">Cada día salen <b>todos</b> los repasos que te tocan (sin límite de tiempo) y las nuevas justas para llegar a la meta: vías e hitos del barrio en curso y, de las calles que ya sabes, su sentido, con qué calles se tocan y sus giros (agrupados por tramo de calle). Cada día hay también unos recorridos tipo examen hechos con lo que ya has visto, algunos de distritos de hace tiempo.</p>
+        <p class="note">Cada día salen <b>todos</b> los repasos que te tocan (sin límite de tiempo) y las nuevas justas para llegar a la meta (menos si se llega al tope de tarjetas): vías e hitos del barrio en curso y, de las calles que ya sabes, su sentido, con qué calles se tocan y sus giros (agrupados por tramo de calle). Cada día hay también unos recorridos tipo examen hechos con lo que ya has visto, algunos de distritos de hace tiempo.</p>
       </div>
       <div class="card">
         <h2>Tu progreso</h2>
@@ -1347,7 +1357,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.3.46";
+const APPVER="0.3.47";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -1411,11 +1421,12 @@ function renderSb(){const c=$("sb-card");if(inClaude()){c.style.display="none";r
   $("sb-msg").textContent=!conf?"El inicio de sesión todavía no está configurado. El progreso se guarda solo en este dispositivo.":sbUser?("Has entrado como "+(sbUser.email||"tu cuenta")+". "+sbMsg):(sbMsg||"Entra con tu cuenta de Google para seguir en cualquier dispositivo donde lo dejaste.");}
 function loadScript(src){return new Promise((res,rej)=>{const e=document.createElement("script");e.src=src;e.onload=res;e.onerror=rej;document.head.appendChild(e);});}
 function persistAll(){for(const ch of allChunks()){lsSet(ch,chunkCards(ch));dirty.add(ch);}lsSet("meta",ST.meta);metaDirty=true;}
-function localNewer(o){if(!o||!o.cards)return true;for(const k in GX)if(!o.gx||!o.gx[k])return true;if(tmNewer(o.tm))return true;{const rv=o.rev||{};for(const k in REV)if(!rv[k]||rv[k].t<REV[k].t)return true;}{const rr=o.rep||{list:[],del:[]},ids=new Set(rr.list.map(r=>r.id)),dd=new Set(rr.del);if(REP.list.some(r=>!ids.has(r.id))||REP.del.some(x=>!dd.has(x)))return true;}for(const k in ST.cards){const r=o.cards[k];if(!r||(r[5]||0)<(ST.cards[k][5]||0))return true;}return(ST.meta.ts||0)>((o.meta&&o.meta.ts)||0);}
-function mergeBlob(o){let ch=false;if(!o||!o.cards)return false;if(o.gx){for(const k in o.gx)if(!GX[k]){GX[k]=o.gx[k];if(EX&&EX.length)EX[GXB+ +k]=GX[k];ch=true;}lsSet("gx",GX);}if(o.tm&&tmMerge(o.tm))ch=true;if(o.rev){for(const k in o.rev)if(!SGDONE.has(String(k))&&(!REV[k]||REV[k].t<o.rev[k].t)){REV[k]=o.rev[k];ch=true;}lsSet("rev",REV);}if(o.rep){const ids=new Set(REP.list.map(r=>r.id));for(const r of o.rep.list||[])if(!ids.has(r.id)){r.sent=r.sent||1;REP.list.push(r);ch=true;}const dd=new Set(REP.del);for(const x of o.rep.del||[])if(!dd.has(x)){REP.del.push(x);ch=true;}lsSet("reports",REP);if(ch)try{cxRefresh();}catch(_){}}if(o.meta&&o.meta.clr&&o.meta.ordV===2){const C=ST.meta.clr=ST.meta.clr||{};let nw=false;for(const g in o.meta.clr)if(!C[g]||C[g]<o.meta.clr[g]){C[g]=o.meta.clr[g];nw=true;}
+function localNewer(o){if(!o||!o.cards)return true;{const g=gxSigs(o.gx||{});for(const k in GX){const r=g.get(exSig(GX[k]));if(!r||(GX[k].del&&!r.del))return true;}}if(tmNewer(o.tm))return true;{const rv=o.rev||{};for(const k in REV)if(!rv[k]||rv[k].t<REV[k].t)return true;}{const rr=o.rep||{list:[],del:[]},ids=new Set(rr.list.map(r=>r.id)),dd=new Set(rr.del);if(REP.list.some(r=>!ids.has(r.id))||REP.del.some(x=>!dd.has(x)))return true;}for(const k in ST.cards){const r=o.cards[k];if(!r||(r[5]||0)<(ST.cards[k][5]||0))return true;}return(ST.meta.ts||0)>((o.meta&&o.meta.ts)||0);}
+let EXV=0;/* sube al recibir datos de otro dispositivo, para volver a calcular qué recorridos están listos */
+function mergeBlob(o){let ch=false;if(!o||!o.cards)return false;EXV++;if(o.utk)for(const k of o.utk)utAdd(k);if(o.gx&&gxMerge(o.gx))ch=true;if(o.exh&&exhMerge(o.exh))ch=true;if(o.tm&&tmMerge(o.tm))ch=true;if(o.rev){for(const k in o.rev)if(!SGDONE.has(String(k))&&(!REV[k]||REV[k].t<o.rev[k].t)){REV[k]=o.rev[k];ch=true;}lsSet("rev",REV);}if(o.rep){const ids=new Set(REP.list.map(r=>r.id));for(const r of o.rep.list||[])if(!ids.has(r.id)){r.sent=r.sent||1;REP.list.push(r);ch=true;}const dd=new Set(REP.del);for(const x of o.rep.del||[])if(!dd.has(x)){REP.del.push(x);ch=true;}lsSet("reports",REP);if(ch)try{cxRefresh();}catch(_){}}if(o.meta&&o.meta.clr&&o.meta.ordV===2){const C=ST.meta.clr=ST.meta.clr||{};let nw=false;for(const g in o.meta.clr)if(!C[g]||C[g]<o.meta.clr[g]){C[g]=o.meta.clr[g];nw=true;}
     if(nw){for(const k of Object.keys(ST.cards))if(clrSkip(k,ST.cards[k])){delete ST.cards[k];ch=true;}lsSet("meta",ST.meta);}}
   for(const k in o.cards){const r=o.cards[k],l=ST.cards[k];if(Array.isArray(r)&&(!l||(r[5]||0)>(l[5]||0))&&!clrSkip(k,r)){ST.cards[k]=r;ch=true;}}
-  if(o.meta&&(o.meta.ts||0)>(ST.meta.ts||0)){Object.assign(ST.meta,o.meta);ch=true;}return ch;}
+  if(o.meta&&metaMerge(o.meta))ch=true;return ch;}
 /* acceso obligatorio: sin sesión no se usa la app (salvo en el enlace de Claude). Si ya se entró en este dispositivo, funciona sin conexión. */
 const gateOn=()=>!inClaude()&&!!(SUPA.url&&SUPA.key);
 /* el inicio de sesión ya no es obligatorio: la pantalla de bloqueo no se muestra nunca; se entra con Google desde Ajustes si se quiere sincronizar */
@@ -1457,13 +1468,28 @@ async function initSupa(){
     if(had)hideGate();else showGate("No hay conexión. La primera vez necesitas internet para entrar con tu cuenta.",true);}
   applyAuth();
 }
+/* unir los ajustes y el historial de dos dispositivos: lo suelto, del último que guardó; los historiales se juntan y no se pierde nada */
+let META_PUSH=false;
+const canon=x=>Array.isArray(x)?"["+x.map(canon).join(",")+"]":x&&typeof x==="object"?"{"+Object.keys(x).filter(k=>x[k]!==undefined).sort().map(k=>k+":"+canon(x[k])).join(",")+"}":JSON.stringify(x);
+const exrPick=(a,b)=>{if(!a||!b)return a||b;for(const i of [2,1,0]){const d=(a[i]||0)-(b[i]||0);if(d)return d>0?a:b;}return a;};
+function metaMerge(r){const L=ST.meta,lt=L.ts||0,rt=r.ts||0,o=rt>lt?Object.assign({},L,r):Object.assign({},L),un=(k,key,max)=>{const M=new Map();for(const x of (L[k]||[]).concat(r[k]||[]))M.set(key(x),x);if(M.size)o[k]=[...M.values()].slice(-max);};
+  if(L.exr||r.exr){o.exr={};for(const k of new Set(Object.keys(L.exr||{}).concat(Object.keys(r.exr||{}))))o.exr[k]=exrPick((L.exr||{})[k],(r.exr||{})[k]);}
+  un("sims",x=>[x.d,x.n,x.ok,x.bad,x.min].join("|"),200);if(o.sims)o.sims.sort((a,b)=>a.d-b.d||a.nota-b.nota);
+  un("xl",x=>x[0],400);if(o.xl)o.xl.sort((a,b)=>a[0]-b[0]);
+  un("sd",x=>x,30);if(o.sd)o.sd.sort((a,b)=>a-b);un("dkx",x=>x,5000);if(o.dkx)o.dkx.sort();
+  for(const k of ["gq","dq"])if(L[k]||r[k]){const a=L[k]||{},b=r[k]||{};o[k]={};for(const g of new Set(Object.keys(a).concat(Object.keys(b))))o[k][g]=a[g]==null?b[g]:b[g]==null?a[g]:rt>lt?b[g]:lt>rt?a[g]:(a[g]>b[g]?a[g]:b[g]);}
+  if(L.clr||r.clr){o.clr=Object.assign({},r.clr);for(const g in L.clr||{})if(!(o.clr[g]>L.clr[g]))o.clr[g]=L.clr[g];}
+  if(L.dDay!=null&&L.dDay===r.dDay)for(const k of ["dNew","dRev"])o[k]=Math.max(L[k]||0,r[k]||0);
+  if((L.lastDay||0)===(r.lastDay||0))o.streak=Math.max(L.streak||0,r.streak||0);else{const m=(L.lastDay||0)>(r.lastDay||0)?L:r;o.lastDay=m.lastDay;o.streak=m.streak;}
+  for(const k of ["simDay","simSkip"])if(L[k]||r[k])o[k]=Math.max(L[k]||0,r[k]||0);
+  o.ts=Math.max(lt,rt);const c=canon(o);if(c!==canon(r))META_PUSH=true;if(c===canon(L))return false;Object.assign(L,o);return true;}
 async function sbPush(){const w=await sb.from("callejero_progreso").upsert({user_id:sbUser.id,data:JSON.parse(exportData()),updated_at:new Date().toISOString()});if(w.error)throw w.error;}
 async function sbSync(){
   if(!sb||!sbUser||sbBusy)return;sbBusy=true;setSb("Sincronizando…");
   try{const r=await sb.from("callejero_progreso").select("data").eq("user_id",sbUser.id).maybeSingle();if(r.error)throw r.error;
-    const remote=r.data?r.data.data:null,need=localNewer(remote);
+    const remote=r.data?r.data.data:null,need=localNewer(remote);META_PUSH=false;
     if(mergeBlob(remote)){persistAll();if(!session){refreshKnown();renderHome();}}
-    if(need)await sbPush();await repFlush();
+    if(need||META_PUSH)await sbPush();await repFlush();
     syncDirty=false;const d=new Date();setSb("Sincronizado a las "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")+".");
   }catch(e){setSb("No se ha podido sincronizar. Se reintentará al volver a tener conexión.");}
   sbBusy=false;
@@ -1474,7 +1500,11 @@ document.addEventListener("visibilitychange",()=>{if(!sbUser)return;if(document.
 /* ---------- scheduling ---------- */
 const introduced=o=>!!(ST.cards[o.key+"n"]||ST.cards[o.key+"u"]);
 const learned=o=>cardTypes(o).every(t=>{const c=ST.cards[o.key+t];return c&&c[3]>0;});
-function countDue(){const t=dayNum();let n=0;for(const k in ST.cards){const c=ST.cards[k];if(c[3]>0&&c[0]<=t){if(k[0]==="j"||k[0]==="J"||k[0]==="w"||/^h\d+n$/.test(k))continue;n++;}}return n;}
+/* repasos que de verdad van a salir hoy: sin los que están en pausa y con las fichas de giros limitadas a 6 (una por vía) */
+function dueOk(k){if(k[0]==="j"||k[0]==="J"||k[0]==="w"||/^h\d+n$/.test(k))return false;
+  if(k[0]==="q"&&FC.length){const ch=FC[+k.slice(1,-1)];if(!ch)return false;const fs=fcStreets(ch);return fs.length===ch.s.length&&fs.every(knows);}
+  if((k[0]==="l"||k[0]==="r")&&CN.length)return !!lgCard(k);return true;}
+function countDue(){const t=dayNum(),L=new Set();let n=0;for(const k in ST.cards){const c=ST.cards[k];if(!(c[3]>0&&c[0]<=t)||!dueOk(k))continue;const sid=lgSid(k);if(sid!=null)L.add(sid);else n++;}return n+Math.min(6,L.size);}
 function groupOrder(){migrateMeta();const z=ST.meta.bq,o=[0];if(z>0&&z<BG.length)o.push(z);for(let i=1;i<BG.length;i++)if(i!==z)o.push(i);return o;}
 function nextNew(n,nogate){const gt=nogate?null:gateInfo(),out=[];for(const gi of groupOrder()){if(gt&&gi===gt.next)return out;for(const o of BG[gi].items){if(out.length>=n)return out;if(!introduced(o))out.push(o);}}return out;}
 /* ritmo: lo decide la app según los minutos al día y los repasos pendientes (con 20 min, unas 8 nuevas al día:
@@ -1488,7 +1518,11 @@ function itemsLeft(){let n=0;for(const g of BG)for(const o of g.items)if(!introd
 function hoyConn(c){if(Array.isArray(c.k)||c.rot)return true;if(c.s===0&&(c.k===2||c.k===0))return false;if(c.a[0]==="s"&&lgStreet(+c.a.slice(1)))return false;return true;}
 function connsLeft(){if(!CN.length)return 0;let n=0;for(const c of CN)if(!ST.cards["j"+c.i+"j"]&&c.a[0]==="s"&&!hwConn(c)&&connWanted(c)&&hoyConn(c))n++;return n;}
 function newPerDay(){return Math.ceil(itemsLeft()/daysLeft());}
-function newBudget(){rollDay();if(ST.meta.npdT==null)ST.meta.npdT=newPerDay();return Math.max(0,ST.meta.npdT+ST.meta.extra-ST.meta.dNew);}
+/* tope de tarjetas al día: si los repasos ya lo llenan, entran menos nuevas (cada nueva son unas 5 tarjetas el primer día) */
+const capN=()=>ST.meta.cap==null?300:ST.meta.cap;
+function dayLoad(){const same=ST.meta.dDay===dayNum();return countDue()+Math.max(0,same?ST.meta.dRev-5*ST.meta.dNew:0);}
+function newAllowed(){const b=ST.meta.npdT||0,c=capN();return c?Math.min(b,Math.max(0,Math.floor((c-dayLoad())/5))):b;}
+function newBudget(){rollDay();if(ST.meta.npdT==null)ST.meta.npdT=newPerDay();const b=ST.meta.simDay===dayNum()?0:newAllowed();return Math.max(0,b+ST.meta.extra-ST.meta.dNew);}
 /* vías para las rutas de Hoy: lo visto del barrio en curso y, si es poco, también del barrio anterior */
 function rtKeys(min){const ord=groupOrder(),cg=currentGroup();let i=cg>=0?ord.indexOf(cg):ord.length;const ks=new Set();
   for(let j=i;j>=0&&j>=i-3;j--){const g=BG[ord[j]];if(!g)continue;for(const o of g.items)if(introduced(o))ks.add(o.key);if(ks.size>=min&&j<i)break;if(ks.size>=min*3)break;}return ks;}
@@ -1513,7 +1547,7 @@ function kLinks(o){cnPairs();const P=window._CNP;if(!P)return [];return touchLis
 const kEligible=o=>o.kind==="s"&&!o.tun&&!isHwS(o)&&kLinks(o).length>=2;
 /* reparto de lo nuevo de cada día entre sentido, conexiones y giros: más de lo que más fallas en los recorridos tipo examen */
 function errShare(){const e=ST.meta.ew||{},s=(e.cont||0)+(e.sentido||0)+(e.giro||0);const f=x=>s>0?(e[x]||0)/s:1/3;return {d:1+2*f("sentido"),k:1+2*f("cont"),l:1+2*f("giro")};}
-function dkBudget(){rollDay();const m=ST.meta;if(m.dkDay!==dayNum()){m.dkDay=dayNum();m.dkN=0;}return Math.max(0,dkMax()-(m.dkN||0));}
+function dkBudget(){rollDay();const m=ST.meta;if(m.dkDay!==dayNum()){m.dkDay=dayNum();m.dkN=0;}if(m.simDay===dayNum()||(capN()&&dayLoad()>=capN()))return 0;return Math.max(0,dkMax()-(m.dkN||0));}
 function dkMax(){try{return Math.max(8,Math.min(20,Math.round(1.6*newPerDay())));}catch(_){return 12;}}
 /* tarjetas nuevas de sentido, conexiones y giros. Primero las de las calles que aprendes ahora (barrio en curso);
    las de calles que ya sabías de antes (pendientes desde que existen estas tarjetas) solo rellenan el hueco que quede, 3 al día como mucho */
@@ -1587,6 +1621,10 @@ function exTrack(q,k,ok){const m=ST.meta;if(!ok){const w=q.w[k],ty=w==="cont"||w
     if(ty){const e=m.ew||(m.ew={});for(const x in e)e[x]*=.97;e[ty]=(e[ty]||0)+1;}}
   const d=qDist(q);if(d){const D_=m.dq||(m.dq={});D_[d]=((D_[d]||"")+(ok?"1":"0")).slice(-12);}
   const g=qGroup(q);if(g){const G_=m.gq||(m.gq={});G_[g]=((G_[g]||"")+(ok?"1":"0")).slice(-15);}touchMeta();}
+/* registro de recorridos contestados: [ms, modo (h Hoy, s simulacro, p práctica, d dictado), resultado, segundos, barrio] */
+function exLog(q,mode,res,secs){const m=ST.meta,L=m.xl||(m.xl=[]);let id=Date.now();if(L.length&&L[L.length-1][0]>=id)id=L[L.length-1][0]+1;L.push([id,mode,res,Math.min(900,Math.max(1,Math.round(secs))),qGroup(q)||0]);if(L.length>400)L.splice(0,L.length-400);touchMeta();}
+const exWy=w=>w==="cont"||w==="peatonal"?"cont":w==="sentido"||w==="emt"?"sentido":w==="giro"?"giro":w==="largo"?"largo":"cont";
+const fmtS=s=>{s=Math.round(s);return Math.floor(s/60)+":"+String(s%60).padStart(2,"0");};
 /* barrio de un recorrido: el que tiene más calles en la opción buena */
 function qGroup(q){const C=new Map();for(const id of (q.o&&q.o[q.c])||[]){const o=byKey["s"+id];if(!o)continue;const g=o.bz!=null?o.bz:o.bg;if(!(g>0))continue;C.set(g,(C.get(g)||0)+1);}let b=null,bn=0;for(const [g,n] of C)if(n>bn){bn=n;b=g;}return b;}
 const GATEN=10,GATEP=.8;
@@ -1610,7 +1648,7 @@ async function startSession(opt){const short=opt&&opt.short;
   if(SAVED&&SAVED.day===dayNum()&&!short){session=SAVED.s;SAVED=null;refreshKnown();show("study");const p=session.cur;
     if(p&&!session.answered&&p.key){session.n--;const L=p.learn;renderCard(p);}else nextCard();return;}
   SAVED=null;
-  await loadCN();await loadEX().catch(()=>{});rollDay();const t=dayNum(),rev=[],learn=[];
+  await loadCN();await loadEX().catch(()=>{});try{exAdopt();}catch(_){}rollDay();const t=dayNum(),rev=[],learn=[];
   for(const k in ST.cards){if(k[0]==="j"||k[0]==="J")continue; /* giros sueltos: ya no salen en Hoy (se estudian agrupados en las fichas de cada calle) */
     if(/^h\d+n$/.test(k))continue; /* «¿qué hito es?» escrito: ya no se pregunta */
     /* cadenas obligadas o giros de calles que aún no has aprendido: quedan en pausa hasta que aprendas sus calles */
@@ -1638,7 +1676,7 @@ async function startSession(opt){const short=opt&&opt.short;
     const L=rev.filter(k=>!/^[lr]/.test(k)||rev.length<N).sort((a,b)=>fr(a)-fr(b)),keep=L.slice(0,N),ks=new Set(keep),rest=rev.filter(k=>!ks.has(k)).sort((a,b)=>(ST.cards[a][1]||1)-(ST.cards[b][1]||1));
     rest.forEach((k,i)=>{const c=ST.cards[k];c[0]=t+1+Math.floor(4*i/Math.max(1,rest.length));touch(k);});
     rev.length=0;rev.push(...shuffle(keep));news=[];for(let i=learn.length-1;i>=0;i--)if(/^s\d+[dk]$/.test(learn[i].key)&&!ST.cards[learn[i].key])learn.splice(i,1);
-    exq=short>=15?3:2;const m=ST.meta;m.sd=(m.sd||[]).filter(d=>d>t-14&&d!==t).concat([t]);touchMeta();}
+    exq=opt.wk?0:short>=15?3:2;const m=ST.meta;if(!opt.wk)m.sd=(m.sd||[]).filter(d=>d>t-14&&d!==t).concat([t]);touchMeta();}
   loadDR();session={rev,learn,news,cnews:[],cq:[],n:0,sinceNew:9,cur:null,answered:false,done:0,exq,exDone:0,short:short||0};
   setTimeout(()=>{genKick();setTimeout(genKick,8000);},3000);
   refreshKnown();show("study");nextCard();
@@ -1755,7 +1793,7 @@ function prPool(){const out=[];for(const o of [...S,...H]){if(!prIn(o))continue;
     if(PR.seen&&!q.s.every(id=>introduced(byKey["s"+id])))return;if(PR.fails&&!fails[i])return;out.push("r"+i+"t");});}
   if(PR.types.includes("rt")&&PR.rlen.some(v=>String(v).startsWith("ex"))){const fx=lsGet("exf3")||{};EX.forEach((q,i)=>{if(!PR.rlen.includes(exBand(q)))return;const A=exEP(q,"a");if(A&&!prIn(A))return;if(PR.fails&&!fx[i])return;out.push("e"+i+"e");});}
   return out;}
-function renderPrac(){if((PR.types.includes("rp")||PR.types.includes("rd"))&&!EX.length)loadEX();if(!CN.length)loadCN().then(()=>{if(CN.length&&$("v-prac").classList.contains("on"))renderPrac();});if(!EX.length&&PR.rlen.some(v=>String(v).startsWith("ex")))loadEX();
+function renderPrac(){renderFails();if((PR.types.includes("rp")||PR.types.includes("rd"))&&!EX.length)loadEX();if(!CN.length)loadCN().then(()=>{if(CN.length&&$("v-prac").classList.contains("on"))renderPrac();});if(!EX.length&&PR.rlen.some(v=>String(v).startsWith("ex")))loadEX();
   const mk=(box,list,isOn,toggle)=>{const e=$(box);e.innerHTML="";list.forEach(([v,l])=>{const b=document.createElement("button");b.className="chip"+(isOn(v)?" on":"");b.textContent=l;b.onclick=()=>{toggle(v);lsSet("prac",PR);renderPrac();};e.appendChild(b);});};
   const tg=(arr,v)=>{const i=arr.indexOf(v);if(i>=0)arr.splice(i,1);else arr.push(v);};
   mk("pr-types",PT,v=>PR.types.includes(v),v=>tg(PR.types,v));
@@ -1777,6 +1815,18 @@ function renderPrac(){if((PR.types.includes("rp")||PR.types.includes("rd"))&&!EX
   const n=prPool().length;$("pr-info").textContent=n?n.toLocaleString("es-ES")+" preguntas posibles con estos filtros.":(PR.seen?"No hay preguntas: aún no has visto nada de estos distritos. Quita «Solo lo que ya he visto» para practicar con todo.":"Elige al menos un tipo y una zona.");
   $("pr-go").disabled=!n;renderDriveCfg();renderSimCfg();}
 $("sim10").onclick=()=>startSim(10,20);$("sim40").onclick=()=>startSim(30,60);
+/* en qué fallas: últimos 100 recorridos contestados, por tipo de trampa, con el tiempo por pregunta */
+const FLT=[["cont","Calles que no se tocan"],["sentido","Dirección prohibida"],["giro","Giro prohibido"],["largo","Ruta más larga"]];
+function renderFails(){const el=$("fl-box");if(!el)return;const L=(ST.meta.xl||[]).slice(-100),A=L.filter(x=>x[2]!=="b"),bad=A.filter(x=>x[2]!=="ok"),T=L.filter(x=>x[1]!=="d").map(x=>x[3]);
+  el.innerHTML=A.length<5?'<p class="note">Aquí verás qué trampas te pillan y cuánto tardas, en cuanto contestes unos cuantos recorridos ('+A.length+' de 5).</p>':
+    '<p class="note" style="margin-bottom:8px"><b>'+(A.length-bad.length)+' de '+A.length+'</b> bien ('+Math.round(100*(A.length-bad.length)/A.length)+' %)'+(T.length?' · tiempo medio <b>'+fmtS(T.reduce((a,b)=>a+b,0)/T.length)+'</b> · '+T.filter(x=>x>120).length+' de más de 2 min':'')+'</p>'+
+    (bad.length?FLT.map(([k,n])=>[n,bad.filter(x=>x[2]===k).length]).sort((a,b)=>b[1]-a[1]).map(([n,c])=>'<div class="fl-r"><span>'+n+'</span><b>'+c+'</b><div class="bar"><i style="width:'+Math.round(100*c/bad.length)+'%"></i></div></div>').join(""):'<p class="note">Ningún fallo todavía.</p>');
+  $("fl-go").innerHTML=FLT.map(([k,n])=>'<button class="chip" data-t="'+k+'">'+n+'</button>').join("");$("fl-go").querySelectorAll(".chip").forEach(b=>b.onclick=()=>startTrap(b.dataset.t));}
+function startTrap(ty){loadEX().then(()=>{const h=lsGet("exh")||{},t=dayNum(),L=[];EX.forEach((q,i)=>{if(q.del||q.rd||!exReady(q))return;const n=ty==="largo"?(q.k==="dist"&&q.w.includes("largo")?1:0):q.w.filter((w,j)=>j!==q.c&&w!=="largo"&&exWy(w)===ty).length;if(!n)return;
+    const hd=Math.max(h[i]||0,q.h||0);L.push([(hd&&t-hd<21?-10:0)+n+Math.random(),i]);});
+  if(!L.length){alert("Todavía no hay recorridos de ese tipo con lo que has visto.");return;}
+  const keys=L.sort((a,b)=>b[0]-a[0]).slice(0,10).map(x=>"e"+x[1]+"e");
+  session={practice:true,rev:keys,learn:[],news:[],n:0,sinceNew:0,cur:null,answered:false,done:0,ok:0,total:keys.length,trap:ty};refreshKnown();show("study");nextCard();});}
 function renderSimCfg(){const c=$("sim-sc");if(!c)return;c.innerHTML=[["Con lo que he visto",false],["Todo Madrid",true]].map(([t,v])=>'<button class="chip'+(!!PR.simAll===v?' on':'')+'" data-v="'+(v?1:0)+'">'+t+'</button>').join("");
   c.querySelectorAll(".chip").forEach(b=>b.onclick=()=>{PR.simAll=b.dataset.v==="1";renderSimCfg();});
   const n=EX?(PR.simAll?EX.filter(q=>!q.del).length:exCount()):0;$("sim-info").textContent=EX?(n+" recorridos disponibles"+(PR.simAll?" en todo Madrid.":" con lo que has visto.")):"";
@@ -2037,10 +2087,10 @@ function driveEnd(){const s=session,D=s.drive;hideMap(false);mapS.resize();
   $("dr-again").onclick=()=>{session=null;startDrive();};$("dr-fin").onclick=exitStudy;}
 
 function simEnd(){const m=session.sim,n=session.total,ans=m.ok+m.bad,blank=n-ans,nota=Math.max(0,(m.ok-m.bad/3)/n*10);clearInterval(window._tmr);
-  if(n>=30){const M=ST.meta;(M.sims=M.sims||[]).push({d:dayNum(),n,ok:m.ok,bad:m.bad,nota:+nota.toFixed(2),pct:seenPct(),min:Math.round((Date.now()-(session.deadline-(session.simMins||60)*6e4))/6e4)});touchMeta();}
+  if(n>=30||(n>=10&&m.ready)){const M=ST.meta;if(m.ready&&!reviewPhase())M.simDay=dayNum();(M.sims=M.sims||[]).push({d:dayNum(),n,ok:m.ok,bad:m.bad,nota:+nota.toFixed(2),pct:seenPct(),min:Math.round((Date.now()-(session.deadline-(session.simMins||60)*6e4))/6e4)});touchMeta();}
   const best=lsGet("simBest")||{};const k=String(n);if(!best[k]||nota>best[k])best[k]=+nota.toFixed(2);lsSet("simBest",best);
   $("st-tag").textContent="Simulacro terminado";$("st-tag").className="tag";
-  $("prompt").innerHTML='<div class="q">Nota: <b>'+nota.toFixed(2).replace(".",",")+'</b> / 10</div><div class="res-big '+(nota>=7?"ok":nota>=5?"warn":"bad")+'">'+(nota>=5?"Aprobado":"Suspenso")+'</div><div class="extra">Cada fallo resta 1/3 de un acierto; en blanco no resta. Mejor nota con '+n+' preguntas: '+String(best[k]).replace(".",",")+'.'+(m.timeOut?' Se acabó el tiempo.':'')+'</div>';
+  $("prompt").innerHTML='<div class="q">Nota: <b>'+nota.toFixed(2).replace(".",",")+'</b> / 10</div><div class="res-big '+(nota>=7?"ok":nota>=5?"warn":"bad")+'">'+(nota>=5?"Aprobado":"Suspenso")+'</div><div class="extra">Cada fallo resta 1/3 de un acierto; en blanco no resta. Mejor nota con '+n+' preguntas: '+String(best[k]).replace(".",",")+'.'+(m.timeOut?' Se acabó el tiempo.':'')+(m.tm&&m.tm.length?(()=>{const a=m.tm.reduce((x,y)=>x+y[0],0)/m.tm.length,z=m.tm.slice().sort((x,y)=>y[0]-x[0])[0];return '<br>Tiempo medio: <b>'+fmtS(a)+'</b> por pregunta (tienes 2:00). La más lenta, '+fmtS(z[0])+': de '+esc(z[1].a)+' a '+esc(z[1].b)+'.';})():'')+'</div>';
   $("panel").innerHTML='<div class="cele-stats res"><div><b style="color:var(--ok)">'+m.ok+'</b><span>bien</span></div><div><b style="color:var(--muted)">'+blank+'</b><span>en blanco</span></div><div><b style="color:var(--bad)">'+m.bad+'</b><span>mal</span></div></div>'+(m.wrong.length?'<button class="btn block" id="sim-rev">Repasar las '+m.wrong.length+' falladas con la corrección</button>':'')+'<button class="btn primary block" id="b-fin">Terminar</button>';
   mapS.fit(CITY,0);$("b-fin").onclick=exitStudy;
   if(m.wrong.length)$("sim-rev").onclick=()=>{const keys=m.wrong.map(i=>"e"+i+"e");session={practice:true,rev:keys,learn:[],news:[],n:0,sinceNew:0,cur:null,answered:false,done:0,ok:0,total:keys.length};nextCard();};}
@@ -2049,8 +2099,8 @@ function startSim(n,mins,onlyReady){loadEX().then(()=>{const all=onlyReady?false
   let keys;if(n>=30){const D_=shuffle(L.filter(i=>EX[i].k==="dist")),C_=shuffle(L.filter(i=>EX[i].k!=="dist")),hh=C_.filter(i=>EX[i].at==="h"&&EX[i].bt==="h"),ot=C_.filter(i=>!(EX[i].at==="h"&&EX[i].bt==="h"));
     const nd=Math.min(3,D_.length),no=Math.min(Math.round(n*.15),ot.length);let pick=D_.slice(0,nd).concat(ot.slice(0,no));pick=pick.concat(hh.filter(i=>!pick.includes(i)).slice(0,n-pick.length));
     if(pick.length<n)pick=pick.concat(shuffle(L.filter(i=>!pick.includes(i))).slice(0,n-pick.length));keys=shuffle(pick).map(i=>"e"+i+"e");}
-  else keys=shuffle(L).slice(0,n).map(i=>"e"+i+"e");
-  session={practice:true,sim:{ok:0,bad:0,blank:0,wrong:[]},rev:keys,learn:[],news:[],n:0,sinceNew:0,cur:null,answered:false,done:0,ok:0,total:n,deadline:Date.now()+mins*6e4,simMins:mins};refreshKnown();show("study");nextCard();
+  else{const h=lsGet("exh")||{},t=dayNum(),old=i=>{const d=Math.max(h[i]||0,EX[i].h||0);return d&&t-d<21?1:0;};keys=shuffle(L).sort((x,y)=>old(x)-old(y)).slice(0,n).map(i=>"e"+i+"e");}
+  session={practice:true,back:onlyReady?"home":null,sim:{keys:keys.map(k=>+k.slice(1,-1)),ready:!all,ok:0,bad:0,blank:0,wrong:[]},rev:keys,learn:[],news:[],n:0,sinceNew:0,cur:null,answered:false,done:0,ok:0,total:n,deadline:Date.now()+mins*6e4,simMins:mins};refreshKnown();show("study");nextCard();
   clearInterval(window._tmr);window._tmr=setInterval(()=>{if(!session||!session.sim){clearInterval(window._tmr);return;}const l=Math.max(0,Math.ceil((session.deadline-Date.now())/1000));$("st-left").textContent="⏱ "+Math.floor(l/60)+":"+String(l%60).padStart(2,"0");
     if(!l){clearInterval(window._tmr);session.sim.timeOut=true;if(!session.answered){session.answered=true;nextCard();}}},500);});}
 function finish(){
@@ -2062,12 +2112,12 @@ function finish(){
     const run=(session.bestRun||0)>=3?'<div class="extra">Mejor racha: '+session.bestRun+' 🔥</div>':'';
     $("prompt").innerHTML=rec+run+'<div class="q">Práctica terminada</div><div class="res-big '+(pc>=80?"ok":pc>=50?"warn":"bad")+'">'+pc+' %</div><div class="extra">'+(pc>=90?"¡Muy bien! Esto lo tienes.":pc>=70?"Bien. Repasa en el mapa las que has fallado.":pc>=50?"Vas por buen camino; dale otra ronda.":"Toca repasar esta zona con calma.")+'</div>';
     $("panel").innerHTML='<div class="cele-stats res"><div><b style="color:var(--ok)">'+bien+'</b><span>bien</span></div><div><b style="color:var(--warn)">'+hf+'</b><span>casi</span></div><div><b style="color:var(--bad)">'+mal+'</b><span>mal</span></div></div><button class="btn primary block" id="b-again">Otra ronda</button><button class="btn block" id="b-fin">Volver</button>';
-    mapS.fit(CITY,0);$("b-fin").onclick=exitStudy;$("b-again").onclick=()=>{session=null;$("pr-go").onclick();};return;}
+    mapS.fit(CITY,0);$("b-fin").onclick=exitStudy;$("b-again").onclick=()=>{const tp=session.trap;session=null;tp?startTrap(tp):$("pr-go").onclick();};return;}
   $("st-tag").textContent="Fin";$("st-tag").className="tag";$("prompt").innerHTML="";
   const due=countDue(),nb=newBudget();
   const doneDay=due===0&&nextNew(nb).length===0&&(reviewPhase()||dkNewAll(new Set()).length===0);
   const tu=session.timeUp&&!doneDay;
-  if(session.short){$("panel").innerHTML='<div class="fb ok">Día corto hecho: '+session.done+' tarjetas.</div><p class="note">Has repasado lo que antes se te iba a olvidar. El resto de repasos de hoy se ha repartido en los próximos 4 días, y hoy no ha habido nuevas.</p><button class="btn primary block" id="b-fin">Volver</button>';mapS.fit(CITY,0);$("b-fin").onclick=exitStudy;return;}
+  if(session.short){$("panel").innerHTML='<div class="fb ok">'+(simToday()?"Repaso corto hecho: ":"Día corto hecho: ")+''+session.done+' tarjetas.</div><p class="note">Has repasado lo que antes se te iba a olvidar. El resto de repasos de hoy se ha repartido en los próximos 4 días, y hoy no ha habido nuevas.</p><button class="btn primary block" id="b-fin">Volver</button>';mapS.fit(CITY,0);$("b-fin").onclick=exitStudy;return;}
   $("panel").innerHTML='<div class="fb ok">'+(doneDay?"¡Hecho por hoy! ":tu?"Tiempo de hoy cumplido ("+(ST.meta.min||20)+" min). ":"Sesión terminada. ")+"Has contestado "+session.done+' tarjetas.</div>'+(tu?'<p class="note">Lo que queda se reparte en los próximos días. Si te apetece, puedes seguir un rato más.</p>':'')+(session.lvUp?'<p class="note">'+session.lvUp+(session.lvUp===1?" hito pasa":" hitos pasan")+' al nivel 2 (sin mapa).</p>':'')+'<button class="btn primary block" id="b-fin">Volver al inicio</button>'+(tu?'<button class="btn block" id="b-more10">Seguir 10 minutos más</button>':'');
   mapS.fit(CITY,0);$("b-fin").onclick=exitStudy;if(tu)$("b-more10").onclick=async()=>{session=null;await startSession();session.studyEnd=Date.now()+6e5;};
   if(doneDay&&ST.meta.cel!==dayNum()&&session.done>0){ST.meta.cel=dayNum();touchMeta();celebrate();}
@@ -2732,11 +2782,22 @@ const GXB=100000;let GX=lsGet("gx")||{};
 function pxpFix(q){if(!q||!q.o)return;q.o=q.o.map(o=>{const K=o.join(","),r=o.slice();const ut=new Set();for(let k=0;k<o.length;k++)if(utk().has(K+"@"+k))ut.add(k);
   let off=0;for(let k=1;k<r.length-1;k++){const x=byKey["s"+r[k]];if(r[k-1]===r[k+1]&&r[k]!==r[k-1]&&!ut.has(k+off)&&!(x&&isPlz(x))){r.splice(k,2);off+=2;k--;}}return r;});}
 const GXOK=new WeakSet();
-function gxAdd(q){pxpFix(q);GXOK.add(q);let n=0;for(const k in GX)n=Math.max(n,+k+1);GX[n]=q;lsSet("gx",GX);syncDirty=true;EX[GXB+n]=q;return GXB+n;}
+function gxAdd(q){pxpFix(q);GXOK.add(q);const sg=exSig(q);let n=0;for(const k in GX){if(!GX[k].del&&exSig(GX[k])===sg)return GXB+ +k;n=Math.max(n,+k+1);}GX[n]=q;lsSet("gx",GX);syncDirty=true;EX[GXB+n]=q;return GXB+n;}
+/* al sincronizar, los recorridos generados se juntan por su contenido: cada dispositivo los numera por su cuenta */
+const gxSigs=G=>{const M=new Map();for(const k in G){const q=G[k];if(!q||!q.o||!q.o[q.c])continue;const sg=exSig(q),o=M.get(sg);if(!o||(o.del&&!q.del))M.set(sg,q);}return M;};
+function gxMerge(R){let ch=false,n=0;const L=new Map();for(const k in GX){n=Math.max(n,+k+1);L.set(exSig(GX[k]),k);}
+  for(const [,q0] of gxSigs(R)){const q=JSON.parse(JSON.stringify(q0));delete q._r;delete q._rd;pxpFix(q);const sg=exSig(q),k=L.get(sg);
+    if(k!=null){if(q.del&&!GX[k].del){GX[k].del=1;ch=true;}if((q.h||0)>(GX[k].h||0)){GX[k].h=q.h;ch=true;}continue;}
+    q.at=q.at||"h";q.bt=q.bt||"h";GX[n]=q;L.set(sg,String(n));if(EX&&EX.length)EX[GXB+n]=q;n++;ch=true;}
+  if(ch)lsSet("gx",GX);return ch;}
+/* último día en que salió cada recorrido (para no repetirlo antes de 21 días, tampoco en el otro dispositivo) */
+const exhOut=()=>{const h=lsGet("exh")||{},o={},t=dayNum();for(const k in h)if(+k<GXB&&t-h[k]<30)o[k]=h[k];return o;};
+function exhMerge(R){const h=lsGet("exh")||{};let ch=false;for(const k in R)if(+k<GXB&&(h[k]||0)<R[k]){h[k]=R[k];ch=true;}if(ch)lsSet("exh",h);return ch;}
+function exhMark(i){const h=lsGet("exh")||{};h[i]=dayNum();lsSet("exh",h);const q=i>=GXB&&GX[i-GXB];if(q){q.h=dayNum();lsSet("gx",GX);}}
 function loadEX(){if(!EXload)EXload=fetch("ex.json").then(r=>r.json()).then(j=>{j.forEach(q=>{q.at=q.at||"h";q.bt=q.bt||"h";});EX=j;
   for(const k in GX){const q=GX[k];q.at=q.at||"h";q.bt=q.bt||"h";pxpFix(q);EX[GXB+ +k]=q;}
   /* repasos de recorridos generados antes de guardarlos (números que ya no existen): fuera */
-  {let n=0;for(const k in ST.cards){const m=/^e(\d+)e$/.exec(k);if(m&&+m[1]>=j.length&&!EX[+m[1]]){delete ST.cards[k];n++;}}if(n)persistAll();}if($("v-prac").classList.contains("on"))renderPrac();return EX;}).catch(()=>{EXload=null;return EX;});return EXload;}
+  {let n=0;for(const k in ST.cards){const m=/^e(\d+)e$/.exec(k);if(m&&+m[1]>=j.length&&!EX[+m[1]]){delete ST.cards[k];n++;}}if(n)persistAll();}if($("v-prac").classList.contains("on"))renderPrac();if(!session&&$("v-home").classList.contains("on"))try{renderHome();}catch(_){}return EX;}).catch(()=>{EXload=null;return EX;});return EXload;}
 setTimeout(loadEX,2500);
 const exBand=q=>{if(q.del)return "x";const n=q.o[q.c].length;return n<10?"ex1":n<15?"ex2":"ex3";};
 const EXWHY={emt:"Incorrecto: solo EMT y prioritarios",ok:"Correcto",sentido:"Incorrecto: dirección prohibida",giro:"Incorrecto: giro prohibido",cont:"Incorrecto: sin continuidad",largo:"Válido, pero más largo"};
@@ -2756,16 +2817,16 @@ function exText(q,o){return (q.at!=="h"?[]:[q.a]).concat(stepNames(o)).concat(q.
 const EXDAY=6;
 /* preguntas de examen que ya puedes hacer: todas sus vías e hitos vistos */
 function exKnownEnd(q,e){if(q[e+"t"]==="c")return q[e+"2"].every(id=>byKey["s"+id]&&introduced(byKey["s"+id]));const o=exEP(q,e);return !!o&&introduced(o);}
-function exReady(q){if(q.del)return false;if(q._r!=null&&q._rd===ST.meta.dNew+"|"+dayNum())return q._r;
+function exReady(q){if(q.del)return false;if(q._r!=null&&q._rd===ST.meta.dNew+"|"+dayNum()+"|"+EXV)return q._r;
   /* la buena y los extremos, todo visto; en las incorrectas como mucho una vía sin ver */
   let ok=exKnownEnd(q,"a")&&exKnownEnd(q,"b"),unk=0;
   if(ok)q.o.forEach((o,j)=>{for(const id of o){const x=byKey["s"+id];if(x&&(x.tun?knows(x):introduced(x)))continue;if(j===q.c||!x)ok=false;else unk++;}});
   if(unk>1)ok=false;
-  q._rd=ST.meta.dNew+"|"+dayNum();return q._r=ok;}
+  q._rd=ST.meta.dNew+"|"+dayNum()+"|"+EXV;return q._r=ok;}
 function exPick(){if(!EX||!EX.length)return null;const h=lsGet("exh")||{},t=dayNum(),cg=focusGroup(),g=BG[cg>=0?cg:0],cur=new Set((g?g.items:[]).map(o=>o.i)),mst=cg>0&&gMastered(cg);
   /* de un distrito que no es el que estudias ahora (para ver si lo de hace tiempo sigue ahí): 1 de cada 10 mientras aprendes la zona, 4 de cada 10 cuando ya la dominas */
   const cd=g&&g.dist,oldP=cd&&Math.random()<(mst?.4:.1);
-  const L=[];EX.forEach((q,i)=>{if(q.del)return;if(session&&session.exSeen&&session.exSeen.has(i))return;const due=exDue(q);if(!due&&h[i]!=null&&t-h[i]<21)return;if(!due&&!exReady(q))return;
+  const L=[];EX.forEach((q,i)=>{if(q.del)return;if(session&&session.exSeen&&session.exSeen.has(i))return;const due=exDue(q);{const hd=Math.max(h[i]||0,q.h||0);if(!due&&hd&&t-hd<21)return;}if(!due&&!exReady(q))return;
     const near=oldP?(qDist(q)&&qDist(q)!==cd?8:0):q.o[q.c].filter(id=>cur.has(id)).length+(cg>0&&qGroup(q)===cg?6:0);L.push([(due?1000:0)+near+Math.random()*2,i]);});
   if(!L.length||(L[0][0]<1000&&!(oldP&&L.some(x=>x[0]>=8))&&GENQ.length&&Math.random()<.6)){if(GENQ.length){const q=GENQ.shift();rdMaybe(q);const i=gxAdd(q);(session.exSeen=session.exSeen||new Set()).add(i);genKick();return i;}if(!L.length)return null;}
   L.sort((a,b)=>b[0]-a[0]);const i=L[0][1];(session.exSeen=session.exSeen||new Set()).add(i);return i;}
@@ -2781,10 +2842,18 @@ function exDiff(q,k,pn){const C=exNames(q,q.o[q.c]),CS=new Set(C),K=exNames(q,q.
   const d=document.createElement("div");d.className="note exd-why";d.textContent="La trampa: "+t;pn.appendChild(d);}
 /* recorridos fallados: vuelven a los 1, 3, 7, 21 y 60 días */
 const EXINT=[1,3,7,21,60];const exSig=q=>q.a+">"+q.b+">"+q.o[q.c].join(",");
-function exSR(q,ok){const m=ST.meta,R=m.exr||(m.exr={}),sg=exSig(q),t=dayNum(),e=R[sg];
-  if(!ok)R[sg]=[0,t+EXINT[0]];else if(e){if(e[0]+1>=EXINT.length)delete R[sg];else R[sg]=[e[0]+1,t+Math.max(1,Math.round(EXINT[e[0]+1]*(0.8+Math.random()*.4)))];}
+/* [escalón, día en que toca, minuto del último cambio]; escalón 9 = superado o cambiado por otro */
+function exSR(q,ok){const m=ST.meta,R=m.exr||(m.exr={}),sg=exSig(q),t=dayNum(),e=R[sg],w=nowMin();
+  if(!ok)R[sg]=[0,t+EXINT[0],w];else if(e&&e[0]<9){if(e[0]+1>=EXINT.length)R[sg]=[9,t,w];else R[sg]=[e[0]+1,t+Math.max(1,Math.round(EXINT[e[0]+1]*(0.8+Math.random()*.4))),w];}
   touchMeta();}
-const exDue=q=>{if(q.del)return false;const e=ST.meta.exr&&ST.meta.exr[exSig(q)];if(!e)return false;const d=e[1]-dayNum();return d<=0||(d<=Math.ceil((EXINT[e[0]]||1)*.25)&&Math.random()<.3);};
+/* fallados cuya pregunta ya no existe (retirada o perdida): se cambian por el recorrido más parecido que ya puedas hacer */
+function exAdopt(){const R=ST.meta.exr;if(!R||!EX.length)return 0;const live=new Map();EX.forEach(q=>{if(!q.del&&q.o&&q.o[q.c])live.set(exSig(q),q);});
+  const t=dayNum(),w=nowMin(),orf=Object.keys(R).filter(k=>R[k][0]<9&&!live.has(k));if(!orf.length)return 0;let n=0;const rd=[...live].filter(([sg,q])=>!R[sg]&&exReady(q)).map(([sg,q])=>[sg,q,new Set(q.o[q.c])]);
+  for(const k of orf){const [a,b,l]=k.split(">"),ids=new Set((l||"").split(",").map(Number));let best=null,bv=.35;
+    for(const x of rd){if(x[3])continue;let c=0;for(const id of ids)if(x[2].has(id))c++;const v=c/(ids.size+x[2].size-c)+(x[1].a===a?.1:0)+(x[1].b===b?.1:0);if(v>bv){bv=v;best=x;}}
+    if(!best)continue;best[3]=1;R[best[0]]=[R[k][0],Math.max(R[k][1],t),w];R[k]=[9,t,w];n++;}
+  if(n)touchMeta();return n;}
+const exDue=q=>{if(q.del)return false;const e=ST.meta.exr&&ST.meta.exr[exSig(q)];if(!e||e[0]>=EXINT.length)return false;const d=e[1]-dayNum();return d<=0||(d<=Math.ceil((EXINT[e[0]]||1)*.25)&&Math.random()<.3);};
 const exCount=()=>EX?EX.filter(exReady).length:0;
 /* fallar un recorrido refuerza lo que te ha engañado: el giro o el tramo que no vale vuelve pronto a repasarse */
 function softLapse(k){const c=ST.cards[k];if(!c||c[3]===0)return false;const t=dayNum();c[8]=Math.max(1,stepOf(c)-1);c[1]=1;c[0]=Math.min(c[0],t+1);touch(k);return true;}
@@ -2796,13 +2865,13 @@ async function exLapse(q,j){try{const its=exItems(q,q.o[j]);await ensureTiles(it
 /* recorridos generados en el móvil: antes de enseñarlos se comprueban con los datos de ahora (si un giro se ha corregido desde entonces, la pregunta ya no vale y se retira) */
 async function gxValidate(q){try{for(let j=0;j<q.o.length;j++){if(q.rd&&j!==q.c)continue;const R=await checkRoute(exItems(q,q.o[j]),false);const v=R.steps.every(x=>x.ok);
     if(j===q.c&&!v)return false;if(j!==q.c&&v&&q.k!=="dist")return false;}return true;}catch(_){return true;}}
-function gxDrop(i,key){const n=i-GXB;delete GX[n];lsSet("gx",GX);syncDirty=true;delete EX[i];if(ST.cards[key]){delete ST.cards[key];persistAll();}}
+function gxDrop(i,key){const n=i-GXB;if(GX[n])GX[n].del=1;lsSet("gx",GX);syncDirty=true;if(ST.cards[key]){delete ST.cards[key];persistAll();}}
 function renderExam(key){
   const i=+key.slice(1,-1),q=EX[i];if(!q){nextCard();return;}
   if(i>=GXB&&!GXOK.has(q)){$("prompt").innerHTML='<p class="note">Comprobando la pregunta…</p>';$("panel").innerHTML="";const s0=session;
-    gxValidate(q).then(ok=>{if(session!==s0)return;if(ok){GXOK.add(q);renderExam(key);}else{gxDrop(i,key);nextCard();}});return;}
+    gxValidate(q).then(ok=>{if(session!==s0)return;if(ok){GXOK.add(q);renderExam(key);}else{gxDrop(i,key);/* en un simulacro se cambia por otra, para que no falten preguntas */if(session.sim){const L=[];EX.forEach((z,j)=>{if(j<GXB&&!z.del&&!(session.sim.keys||[]).includes(j)&&(!session.sim.ready||exReady(z)))L.push(j);});if(L.length){const j=shuffle(L)[0];(session.sim.keys=session.sim.keys||[]).push(j);session.rev.push("e"+j+"e");}}nextCard();}});return;}
   if(q.rd&&!session.sim){renderDictado(key,q);return;}
-  const hoy=session.cur&&session.cur.type==="exh",sim=session.sim;
+  const hoy=session.cur&&session.cur.type==="exh",sim=session.sim,qT0=Date.now();
   $("st-tag").textContent=hoy?"Recorrido tipo examen":sim?"Simulacro · "+(session.done+(sim.blank||0)+1)+"/"+session.total:"Examen · "+(session.done+1)+"/"+session.total;$("st-tag").className="tag";
   $("v-study").classList.add("exmode");
   $("prompt").innerHTML='<div class="q" style="font-size:17px">'+(q.real?'<span class="tag" style="margin-right:6px">Examen real '+q.real+'</span>':'')+(q.k==="dist"?'<span class="k">Según el criterio de distancia</span>, indicar el recorrido más corto ':'Indicar el recorrido correcto ')+(q.at==="s"&&q.bt==="s"?"entre las siguientes vías":q.at==="h"&&q.bt==="h"?"entre los siguientes hitos":"entre los siguientes puntos")+': de <b>'+esc(exLbl(q,"a"))+'</b> a <b>'+esc(exLbl(q,"b"))+'</b> (turismo no prioritario):</div>';
@@ -2817,23 +2886,23 @@ function renderExam(key){
   /* primero se elige la opción y luego se comprueba: así un toque mientras carga la pregunta no responde sin querer */
   const chk=document.createElement("button");chk.className="btn primary block";chk.id="ex-chk";chk.textContent="Comprobar";chk.disabled=true;pn.appendChild(chk);let selK=-1;
   pn.querySelectorAll(".exo").forEach(bt=>bt.onclick=()=>{if(session.answered)return;selK=+bt.dataset.k;pn.querySelectorAll(".exo").forEach(b2=>b2.classList.toggle("sel",b2===bt));chk.disabled=false;});
-  if(sim){const bl=document.createElement("button");bl.className="btn block";bl.textContent="Dejar en blanco";bl.onclick=()=>{if(session.answered)return;session.answered=true;sim.blank=(sim.blank||0)+1;nextCard();};pn.appendChild(bl);}
+  if(sim){const bl=document.createElement("button");bl.className="btn block";bl.textContent="Dejar en blanco";bl.onclick=()=>{if(session.answered)return;session.answered=true;sim.blank=(sim.blank||0)+1;{const sc=(Date.now()-qT0)/1000;(sim.tm=sim.tm||[]).push([sc,q]);exLog(q,"s","b",sc);}nextCard();};pn.appendChild(bl);}
   /* comprobar las tres opciones con el comprobador actual mientras se lee la pregunta */
   /* (empieza un poco después, para que la pregunta se pinte antes de este cálculo, que en tablet tarda) */
   const PRE=new Promise(r=>setTimeout(r,600)).then(()=>Promise.all(q.o.map(o=>{const its=exItems(q,o);return ensureTiles(itemsBox(its)).then(()=>checkRoute(its,false)).catch(()=>null);})));
   chk.onclick=async()=>{
-    if(session.answered||selK<0)return;session.answered=true;const k=selK;chk.disabled=true;chk.textContent="Comprobando…";
+    if(session.answered||selK<0)return;session.answered=true;const k=selK,secs=(Date.now()-qT0)/1000;chk.disabled=true;chk.textContent="Comprobando…";
     {const RR=await PRE;q.w=q.w.slice();RR.forEach((R,j)=>{if(!R)return;const bd=R.steps.find(x=>!x.ok);if(bd&&(q.w[j]==="ok"||q.w[j]==="largo"))q.w[j]=bd.why==="giro"||bd.why==="emt"?bd.why:bd.why==="cont"||bd.why==="peatonal"?"cont":"sentido";});
       if(q.w[q.c]!=="ok"){const v=q.w.map((w,j)=>w==="ok"||w==="largo"?j:-1).filter(j=>j>=0).sort((x,y)=>(q.l[x]||9e9)-(q.l[y]||9e9));if(v.length){q.w=q.w.map((w,j)=>j===v[0]?"ok":w==="ok"?"largo":w);q.c=v[0];}}}
     chk.remove();{const bl=pn.querySelector(".btn.block:not(.primary)");if(bl&&bl.textContent==="Dejar en blanco")bl.remove();}
-    const ok=k===q.c;if(hoy)snd(ok?"ok":"bad");try{exTrack(q,k,ok);}catch(_){}
+    const ok=k===q.c;if(hoy)snd(ok?"ok":"bad");try{exTrack(q,k,ok);exLog(q,sim?"s":hoy?"h":"p",ok?"ok":exWy(q.w[k]),secs);if(sim)(sim.tm=sim.tm||[]).push([secs,q]);}catch(_){}
     if(sim){if(ok)sim.ok++;else{sim.bad++;sim.wrong.push(i);}}
-    {const h=lsGet("exh")||{};h[i]=dayNum();lsSet("exh",h);}
+    exhMark(i);
     if(!ok&&!session.practice)exLapse(q,k);
     pn.querySelectorAll(".exo").forEach((b2,j)=>{b2.disabled=true;b2.classList.add(j===q.c?"ok":j===k?"bad":"dim","cmp");b2.onclick=null;b2.insertAdjacentHTML("beforeend",'<span class="exw">'+esc(EXWHY[q.w[j]]+(q.w[j]!=="ok"&&q.w[j]!=="largo"?"":q.l[j]?" · "+(q.l[j]/1000).toFixed(1).replace(".",",")+" km":""))+'</span>');});
     exDiff(q,k,pn);exSR(q,ok);
     hideMap(false);$("v-study").classList.remove("exq");$("v-study").classList.add("exdone");
-    const res=document.createElement("div");res.innerHTML='<div class="fb '+(ok?"ok":"bad")+'">'+(ok?"✓ Correcto":"✗ La buena era la "+"ABC"[q.c])+(session.hint&&ok?" (con pista: cuenta como casi)":"")+'</div><div class="seg2 exv">'+q.o.map((_,j)=>'<button data-j="'+j+'">Ver '+"ABC"[j]+'</button>').join("")+'</div><div class="exsteps note">Calculando el recorrido…</div>';
+    const res=document.createElement("div");res.innerHTML='<div class="fb '+(ok?"ok":"bad")+'">'+(ok?"✓ Correcto":"✗ La buena era la "+"ABC"[q.c])+(session.hint&&ok?" (con pista: cuenta como casi)":"")+' · '+fmtS(secs)+'</div><div class="seg2 exv">'+q.o.map((_,j)=>'<button data-j="'+j+'">Ver '+"ABC"[j]+'</button>').join("")+'</div><div class="exsteps note">Calculando el recorrido…</div>';
     pn.appendChild(res);
     const nx=document.createElement("button");nx.className="btn primary block";nx.textContent="Siguiente";nx.onclick=nextCard;pn.appendChild(nx);
     if(!sim)addReportUI({app:"ABC"[q.c]+") "+exText(q,q.o[q.c]),user:"ABC"[k]+") "+exText(q,q.o[k])});
@@ -3077,13 +3146,13 @@ function renderDictado(key,q){const s=session,hoy=s.cur&&s.cur.type==="exh",prac
   const pn=$("panel");pn.innerHTML='<ol class="rd-list" id="rd-list"></ol><button class="btn small" id="rd-add">+ Añadir calle</button><div class="row" style="gap:8px;margin-top:10px"><button class="btn" id="rd-no" style="flex:1">No lo sé</button><button class="btn primary" id="rd-go" style="flex:1">Corregir</button></div><div id="rd-res"></div>';
   const L=$("rd-list");for(let k=0;k<3;k++)L.appendChild(rdRow(L,k,""));
   $("rd-add").onclick=()=>{const li=rdRow(L,L.children.length,"");L.appendChild(li);li.querySelector("input").focus();};
-  let first=true,R0=null;
+  let first=true,R0=null;const dT0=Date.now();
   const good=q.o[q.c],goodIts=exItems(q,good);
   const show=async(mine)=>{const its=mine;await ensureTiles(itemsBox(its));const R=await checkRoute(its,false,true);R.items=its;hideMap(false);if(mapS.resize)mapS.resize();drawChk(mapS,R);setTimeout(()=>{if(mapS.resize)mapS.resize();drawChk(mapS,R);},150);return R;};
   const finish=(ok,why,R)=>{s.layersOn=true;studyLayers();
     if(first){first=false;if(hoy)snd(ok?"ok":"bad");
       if(prac)grade(key,ok?(s.hint?1:2):0,null);
-      else{{const h=lsGet("exh")||{};h[i]=dayNum();lsSet("exh",h);}exSR(q,ok);const f=lsGet("exf3")||{};if(ok)delete f[i];else f[i]=1;lsSet("exf3",f);
+      else{exhMark(i);exSR(q,ok);{const bd=R&&R.steps.find(x=>!x.ok);if(ok||bd)exLog(q,"d",ok?"ok":exWy(bd.why),(Date.now()-dT0)/1000);}const f=lsGet("exf3")||{};if(ok)delete f[i];else f[i]=1;lsSet("exf3",f);
         if(hoy)s.done++;else grade(key,ok?(s.hint?1:2):0,null);}
       $("st-left").textContent="Quedan "+leftTxt(remaining());}
     const res=$("rd-res");res.innerHTML='<div class="fb '+(ok?"ok":"bad")+'">'+(ok?"✓ Ruta válida":"✗ "+esc(why))+'</div>'+(R?'<div class="note rd-steps">'+R.steps.map((x,t)=>(x.ok?"✓ ":"✗ ")+esc(R.names[t])+" → "+esc(R.names[t+1])+(x.ok?"":" ("+esc(WHYTXT[x.why]||x.txt||"")+")")).join("<br>")+'</div>':'')+
@@ -3633,6 +3702,9 @@ function snd(k){if(!sndOn())return;try{ACX=ACX||new (window.AudioContext||window
 function reviewPhase(){try{return nextNew(1,true).length===0;}catch(e){return false;}}
 function worstGroup(){let best=null,bv=2;for(const g of BG){if(!g.items.length)continue;const m=bgMastery(g);if(m.seen<g.items.length)continue;if(m.v<bv){bv=m.v;best=g;}}return best;}
 function seenPct(){let n=0,v=0;for(const o of [...S,...H]){n++;if(introduced(o))v++;}return n?Math.round(100*v/n):0;}
+/* una vez a la semana: simulacro de 10 recorridos y, después, un día más corto y sin nuevas */
+function weekSim(){if(!EX.length||ST.meta.simSkip===dayNum()||reviewPhase())return false;const L=ST.meta.sims||[],l=L[L.length-1];if(l&&dayNum()-l.d<7)return false;return exCount()>=20;}
+const simToday=()=>ST.meta.simDay===dayNum();
 function renderReview(){const rp=reviewPhase(),M=ST.meta,sims=M.sims||[],t=dayNum();
   const avail=EX?EX.filter(exReady).length:0;const on=rp||avail>=30;$("rp-card").hidden=!on;if(!on)return;
   const due=EX?EX.filter(exDue).length:0,g=rp?worstGroup():null,per=rp?7:30;
@@ -3640,15 +3712,16 @@ function renderReview(){const rp=reviewPhase(),M=ST.meta,sims=M.sims||[],t=dayNu
   $("rp-txt").innerHTML=rp?"Ya lo has visto todo. Cada día: tus repasos, <b>12 recorridos</b>"+(due?" (+"+due+" fallados que tocan)":"")+" y <b>10 tarjetas de refuerzo</b>"+(g?" de <b>"+esc(g.name)+"</b>, tu barrio más flojo":"")+".":
     "Mientras aprendes, una vez al mes: 30 recorridos como en el examen, solo con lo que ya has visto ("+avail.toLocaleString("es-ES")+" disponibles).";
   const l3=sims.slice(-3);$("rp-nota").textContent=l3.length?(l3.reduce((a,x)=>a+x.nota,0)/l3.length).toFixed(1).replace(".",","):"–";
-  const last=sims[sims.length-1];$("rp-last").textContent=last?last.nota.toFixed(1).replace(".",","):"–";
-  const nx=last?last.d+per:t;$("rp-next").textContent=nx<=t?"hoy":nx-t===1?"mañana":"en "+(nx-t)+" días";$("rp-sim").hidden=nx>t;
+  const last=(rp?sims:sims.filter(x=>x.n>=30)).slice(-1)[0];$("rp-last").textContent=last?last.nota.toFixed(1).replace(".",","):"–";
+  const nx=last?last.d+per:t;$("rp-next").textContent=nx<=t?"hoy":nx-t===1?"mañana":"en "+(nx-t)+" días";$("rp-sim").hidden=nx>t;if(!rp&&(simToday()||weekSim())){$("rp-sim").hidden=true;if(!sims.length)$("rp-card").hidden=true;}
   $("rp-sim").textContent=(rp?"Hacer el simulacro semanal":"Hacer el simulacro mensual")+" · 30 preguntas · 60 min";
-  $("rp-hist").textContent=sims.length?"Notas: "+sims.slice(-8).map(x=>x.nota.toFixed(1).replace(".",",")+(x.pct!=null&&x.pct<100?" ("+x.pct+" % visto)":"")).join(" · "):"";}
+  $("rp-hist").textContent=sims.length?"Notas: "+sims.slice(-8).map(x=>x.nota.toFixed(1).replace(".",",")+(x.n<30?" (corto)":"")+(x.pct!=null&&x.pct<100?" ("+x.pct+" % visto)":"")).join(" · "):"";}
 function renderHome(){try{renderReview();}catch(e){}
   rollDay();const due=countDue(),nb=Math.min(newBudget(),nextNew(999).length);
   let lrn=0;for(const k in ST.cards)if(ST.cards[k][3]===0)lrn++;
   $("s-due").textContent=due;$("s-new").textContent=nb;$("s-streak").textContent=(ST.meta.lastDay>=dayNum()-1)?ST.meta.streak:0;
   const nc=reviewPhase()?0:dkNewAll(new Set()).length;const any=due+nb+lrn+nc>0;$("b-study").disabled=!any;$("short-row").style.display=due>15?"flex":"none";{const sd=(ST.meta.sd||[]).filter(d=>d>dayNum()-5).length,el=$("short-note");el.hidden=sd<3;if(sd>=3)el.textContent="Llevas "+sd+" días cortos en los últimos 5: los repasos se van acumulando. Cuando puedas, haz un día completo.";}$("b-study").textContent=any?(ST.meta.dRev?"Seguir estudiando":"Estudiar ahora"):"Hecho por hoy";
+  const wk=weekSim(),wd=simToday();$("wk-skip").hidden=!wk;if(wk){$("b-study").disabled=false;$("b-study").textContent="Hacer el simulacro semanal";}if(wk||wd)$("short-row").style.display="none";
   let intro=0,lr=0,si=0,hi=0;for(const o of S){if(introduced(o)){intro++;si++;if(learned(o))lr++;}}for(const o of H){if(introduced(o)){intro++;hi++;if(learned(o))lr++;}}
   $("b-more").style.display=(!nb&&intro<TOTAL)?"":"none";
   $("p-txt").textContent=intro.toLocaleString("es-ES")+" de "+TOTAL.toLocaleString("es-ES")+" vistas";
@@ -3663,7 +3736,10 @@ function renderHome(){try{renderReview();}catch(e){}
   /* en la portada: el barrio en curso y los dos siguientes */
   {const ord=groupOrder().filter(gi=>BG[gi].items.some(o=>!introduced(o)));for(const gi of ord.slice(0,3))z.appendChild(row(BG[gi],gi));}
   if(za.closest("details").open)BG.forEach((g,gi)=>za.appendChild(row(g,gi)));else za._lazy=true;
-  {const g=cg>=0?BG[cg]:null,nn=Math.min(newBudget(),nextNew(999).length),gt=gateInfo();$("today-b").innerHTML=(gt?(()=>{const a=gqAcc(gt.prev);return "Para empezar <b>"+esc(BG[gt.next].name)+"</b>, antes domina <b>"+esc(BG[gt.prev].name)+"</b>: un 80 % en sus recorridos tipo examen (llevas "+a.ok+" de "+a.n+(a.n<GATEN?", mínimo "+GATEN:"")+"). Hoy salen más recorridos de esa zona.";})():g?(nn?"Nuevas de hoy: <b>"+esc(g.name)+"</b>"+(g.dist?" ("+esc(g.dist)+")":""):"Hoy ya has visto las nuevas. Quedan los repasos."):"Has visto todo el callejero.")+(nc?"<br>Conexiones nuevas: <b>"+nc+"</b>":"");}
+  {const g=cg>=0?BG[cg]:null,nn=Math.min(newBudget(),nextNew(999).length),gt=gateInfo();$("today-b").innerHTML=(gt?(()=>{const a=gqAcc(gt.prev);return "Para empezar <b>"+esc(BG[gt.next].name)+"</b>, antes domina <b>"+esc(BG[gt.prev].name)+"</b>: un 80 % en sus recorridos tipo examen (llevas "+a.ok+" de "+a.n+(a.n<GATEN?", mínimo "+GATEN:"")+"). Hoy salen más recorridos de esa zona.";})():g?(nn?"Nuevas de hoy: <b>"+esc(g.name)+"</b>"+(g.dist?" ("+esc(g.dist)+")":""):"Hoy ya has visto las nuevas. Quedan los repasos."):"Has visto todo el callejero.")+(nc?"<br>Conexiones nuevas: <b>"+nc+"</b>":"");
+    if(wk)$("today-b").innerHTML="Hoy toca <b>simulacro</b>: 10 recorridos en 20 minutos. Después, un día más corto: como mucho 80 tarjetas y nada nuevo.";
+    else if(wd)$("today-b").innerHTML=any?"Simulacro hecho. Queda un repaso corto, sin nada nuevo.":"Simulacro y repaso hechos.";
+    else if(ST.meta.npdT>0&&ST.meta.dNew<ST.meta.npdT&&nextNew(1).length){const al=newAllowed();if(al<ST.meta.npdT)$("today-b").innerHTML+="<br>Por el tope de "+capN()+" tarjetas, hoy "+(al?"entran <b>"+al+"</b> nuevas en vez de "+ST.meta.npdT+". A ese ritmo lo verías todo el "+new Date(Date.now()+left/al*864e5).toLocaleDateString("es-ES",{day:"numeric",month:"short",year:"numeric"}):"no entran nuevas; se reparten en los próximos días")+".";}}
   const gd=new Date((ST.meta.goal||GOALDEF)+"T12:00:00");$("npd2").textContent=gd.toLocaleDateString("es-ES",{day:"numeric",month:"short",year:"numeric"});drawBmap();
   $("goal").value=ST.meta.goal||GOALDEF;
   $("npd-eta").innerHTML=left?"Te quedan <b>"+left.toLocaleString("es-ES")+"</b> vías e hitos en "+days+" días: unas <b>"+Math.ceil(left/days)+"</b> nuevas al día"+(CN.length?" y, de las calles que ya sabes, hasta <b>"+dkMax()+"</b> tarjetas de sentido, conexiones y giros":"")+".":"Ya lo has visto todo: ahora toca repasar y hacer simulacros.";
@@ -3679,7 +3755,7 @@ function show(v){if(!authOK()&&(v==="home"||v==="prac"))v="map";for(const s of d
 for(const b of document.querySelectorAll("#tabs button"))b.onclick=()=>show(b.dataset.v);
 new MutationObserver(()=>$("v-study").classList.toggle("nomapq",!$("nomap").hidden)).observe($("nomap"),{attributes:true,attributeFilter:["hidden"]});
 for(const b of document.querySelectorAll(".zoom button"))b.onclick=()=>{(b.closest("#v-study")?mapS:b.closest("#v-chk")?mapC:mapE).zoom(parseFloat(b.dataset.z));};
-$("b-study").onclick=()=>startSession();document.querySelectorAll("[data-short]").forEach(b=>b.onclick=()=>startSession({short:+b.dataset.short}));$("b-exit").onclick=exitStudy;
+$("b-study").onclick=()=>weekSim()?startSim(10,20,true):startSession(simToday()?{short:20,wk:1}:null);$("wk-skip").onclick=()=>{ST.meta.simSkip=dayNum();touchMeta();renderHome();};document.querySelectorAll("[data-short]").forEach(b=>b.onclick=()=>startSession({short:+b.dataset.short}));$("b-exit").onclick=exitStudy;
 $("b-more").onclick=()=>{rollDay();ST.meta.extra+=5;touchMeta();renderHome();};
 $("goal").onchange=()=>{const v=$("goal").value;if(!/^\d{4}-\d{2}-\d{2}$/.test(v))return;ST.meta.goal=v;ST.meta.npdT=null;ST.meta.cpdT=null;touchMeta();renderHome();};
 document.querySelector(".zall").addEventListener("toggle",e=>{if(e.target.open&&$("zones-all")._lazy){$("zones-all")._lazy=false;renderHome();}});
@@ -3729,7 +3805,7 @@ $("q").addEventListener("input",()=>{const v=norm($("q").value.trim()),r=$("resu
 const chip=(id,prop)=>{$(id).onclick=()=>{mapE[prop]=!mapE[prop];if(prop==="showKnown"&&mapE.tc)mapE.tc.clear();$(id).classList.toggle("on",mapE[prop]);mapE.draw();};};
 
 /* ---------- backup ---------- */
-function exportData(){return JSON.stringify({app:"callejero-bomberos-madrid",v:1,meta:ST.meta,cards:ST.cards,rep:REP,rev:REV,tm:TM,gx:GX});}
+function exportData(){return JSON.stringify({app:"callejero-bomberos-madrid",v:1,meta:ST.meta,cards:ST.cards,rep:REP,rev:REV,tm:TM,gx:GX,utk:[...utk()],exh:exhOut()});}
 /* ---------- tiempo de estudio ---------- */
 let TM=(()=>{try{return JSON.parse(localStorage.getItem(LS+"tm"))||{};}catch(e){return {};}})();
 let tmLast=Date.now(),tmAct=Date.now(),tmSaved=0;
@@ -4352,7 +4428,7 @@ mapE.dirArrows=false;mapE.showNames=true;chip("ch-names","showNames");mapE.showL
 const mq=window.matchMedia("(prefers-color-scheme: dark)");const recolor=()=>{readColors();if(mapS.tc)mapS.tc.clear();if(mapE.tc)mapE.tc.clear();mapS.draw();mapE.draw();};
 if(mq.addEventListener)mq.addEventListener("change",recolor);new MutationObserver(recolor).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{mapS.draw();mapE.draw();});
-$("app-ver").textContent=APPVER;try{$("sp-v").textContent="v"+APPVER;}catch(_){}$("dev-open").onclick=()=>devStart();const sndT=()=>{$("snd-t").textContent=sndOn()?"Activados":"Desactivados";$("snd-t").classList.toggle("on",sndOn());};sndT();$("snd-t").onclick=()=>{ST.meta.snd=!sndOn();touchMeta();sndT();};const wrT=()=>{$("wr-t").textContent=ST.meta.wr?"Activado":"Desactivado";$("wr-t").classList.toggle("on",!!ST.meta.wr);};wrT();$("wr-t").onclick=()=>{ST.meta.wr=!ST.meta.wr;touchMeta();wrT();};const gtT=()=>{const on=ST.meta.gate!==false;$("gate-t").textContent=on?"Activado":"Desactivado";$("gate-t").classList.toggle("on",on);};gtT();$("gate-t").onclick=()=>{ST.meta.gate=ST.meta.gate===false;touchMeta();gtT();};$("ch-capas").onclick=()=>{const c=$("capas");c.hidden=!c.hidden;$("ch-capas").classList.toggle("on",!c.hidden);$("ch-capas").textContent=c.hidden?"Capas ▾":"Capas ▴";if(mapE.resize)setTimeout(()=>mapE.resize(),0);};
+$("app-ver").textContent=APPVER;try{$("sp-v").textContent="v"+APPVER;}catch(_){}$("dev-open").onclick=()=>devStart();const sndT=()=>{$("snd-t").textContent=sndOn()?"Activados":"Desactivados";$("snd-t").classList.toggle("on",sndOn());};sndT();$("snd-t").onclick=()=>{ST.meta.snd=!sndOn();touchMeta();sndT();};const wrT=()=>{$("wr-t").textContent=ST.meta.wr?"Activado":"Desactivado";$("wr-t").classList.toggle("on",!!ST.meta.wr);};wrT();$("wr-t").onclick=()=>{ST.meta.wr=!ST.meta.wr;touchMeta();wrT();};const gtT=()=>{const on=ST.meta.gate!==false;$("gate-t").textContent=on?"Activado":"Desactivado";$("gate-t").classList.toggle("on",on);};gtT();const cpT=()=>{$("cap-t").textContent=capN()||"Sin tope";};cpT();$("cap-t").onclick=()=>{const V=[200,250,300,350,400,500,0];ST.meta.cap=V[(V.indexOf(capN())+1)%V.length];touchMeta();cpT();renderHome();};$("gate-t").onclick=()=>{ST.meta.gate=ST.meta.gate===false;touchMeta();gtT();};$("ch-capas").onclick=()=>{const c=$("capas");c.hidden=!c.hidden;$("ch-capas").classList.toggle("on",!c.hidden);$("ch-capas").textContent=c.hidden?"Capas ▾":"Capas ▴";if(mapE.resize)setTimeout(()=>mapE.resize(),0);};
   {const TAB={"Tiempo de estudio":"est","Cómo estudias":"est","Sonidos":"est","Meta":"est","Tu progreso":"est","Tu cuenta":"cta","Empezar de cero":"cta","Revisar señales":"mej","Errores reportados":"mej","Desarrollador":"mej","Fuentes de datos":"mas","Criterio del examen":"mas","Acerca de":"mas","Usuarios":"usr"};
    const cards=[...document.querySelectorAll("#v-set .card")];cards.forEach(c=>{const h=c.querySelector("h2");c.dataset.tab=(h&&TAB[h.textContent.trim()])||"mas";});
    const setTab=t=>{lsSet("setTab",t);document.querySelectorAll("#set-tabs button").forEach(b=>b.classList.toggle("on",b.dataset.t===t));cards.forEach(c=>c.classList.toggle("tab-off",c.dataset.tab!==t));};
