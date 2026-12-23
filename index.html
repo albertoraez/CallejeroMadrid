@@ -357,7 +357,7 @@ textarea{width:100%;min-height:90px;font:12px/1.3 ui-monospace,Menlo,monospace;b
   <div class="sp-logo"><span class="sp-ring"></span><img src="icon-192.png" alt=""></div>
   <div class="sp-t">Callejero<b>Bomberos Madrid</b></div>
   <div class="sp-bar"><i></i></div>
-  <div class="sp-v" id="sp-v">v0.3.60</div>
+  <div class="sp-v" id="sp-v">v0.3.61</div>
 </div></div>
 <style>
 #splash{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:var(--bg);transition:opacity .45s cubic-bezier(.4,0,.2,1),visibility .45s}
@@ -1421,7 +1421,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.3.60";
+const APPVER="0.3.61";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -4510,7 +4510,7 @@ $("sb-sat").onclick=()=>{if(!session)return;session.vSat=!session.vSat;mapS.draw
 const excLines=t=>{const L=["EXCEPTO"];for(const w of t.split(" ")){const q=L[L.length-1];if(L.length>1&&q.length+w.length<13)L[L.length-1]=q+" "+w;else L.push(w);}if(L.length>4){L.length=4;L[3]+="…";}return L;};
 function excTap(x,y){if(!mapE.exVis||!mapE.exVis.length)return false;const p=mapE.toScreen(x,y);let bg=null,bd=18*18;for(const v of mapE.exVis){const d=(v[0]-p[0])**2+(v[1]+10-p[1])**2;if(d<bd){bd=d;bg=v[2];}}
   if(!bg)return false;const N=["seguir recto","girar a la izquierda","girar a la derecha"],ok=[0,1,2].filter(q=>!bg[2].includes(q)).map(q=>N[q]);
-  info((bg[3]>1?"No se puede entrar":bg[3]?"Obligatorio "+ok.join(" o "):"Prohibido "+N[bg[2][0]])+", excepto "+(bg[4]==="E.M.T."?"EMT":bg[4].toLowerCase().replace(/e\.m\.t\./g,"EMT").replace("policía nacional","Policía Nacional").replace("policía municipal","Policía Municipal")),"Señal en "+bg[5]+(bg[6]?", "+bg[6]:"")+" · leída en Street View. Un vehículo prioritario sí puede.");
+  info((bg[3]>1?"No se puede entrar":bg[3]?"Obligatorio "+ok.join(" o "):"Prohibido "+N[bg[2][0]])+", excepto "+(bg[4]==="E.M.T."?"EMT":bg[4].toLowerCase().replace(/e\.m\.t\./g,"EMT").replace("policía nacional","Policía Nacional").replace("policía municipal","Policía Municipal")),"Señal en "+bg[5]+(bg[6]?", "+bg[6]:"")+" · leída en Street View. "+(/E\.M\.T|BUS|AUTOB|TAXI|BOMBEROS/.test(bg[4])?"Un vehículo prioritario sí puede.":"No cuenta como giro prioritario: las bases solo admiten lo peatonal y lo de autobuses y taxis."));
   mapRepBtn($("info"),"esta señal","excepción ("+bg[0]+","+bg[1]+")");return true;}
 const EMK=["seguir recto","girar a la izquierda","girar a la derecha","cambiar de sentido"];
 function emtTap(x,y){if(!(mapE.showDir||mapE.showExc)||!mapE.emVis||!mapE.emVis.length)return false;const p=mapE.toScreen(x,y);let bg=null,bd=16*16;for(const v of mapE.emVis){const d=(v[0]-p[0])**2+(v[1]+8-p[1])**2;if(d<bd){bd=d;bg=v[2];}}
