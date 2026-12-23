@@ -357,7 +357,7 @@ textarea{width:100%;min-height:90px;font:12px/1.3 ui-monospace,Menlo,monospace;b
   <div class="sp-logo"><span class="sp-ring"></span><img src="icon-192.png" alt=""></div>
   <div class="sp-t">Callejero<b>Bomberos Madrid</b></div>
   <div class="sp-bar"><i></i></div>
-  <div class="sp-v" id="sp-v">v0.3.64</div>
+  <div class="sp-v" id="sp-v">v0.3.65</div>
 </div></div>
 <style>
 #splash{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:var(--bg);transition:opacity .45s cubic-bezier(.4,0,.2,1),visibility .45s}
@@ -1089,6 +1089,7 @@ class MapView{
                   const g=W*.58,nx=-uy*g,ny=ux*g,s2=2.2+W*.75;tri(x+nx,y+ny,ux,uy,s2,COL.lane);tri(x-nx+ux*step*.0,y-ny,-ux,-uy,s2,COL.lane);}
                 else{tri(x+ux*(s*.9),y+uy*(s*.9),ux,uy,s,col);tri(x-ux*(s*.9),y-uy*(s*.9),-ux,-uy,s,col);}
                 acc+=step;}acc-=L;done+=L;}}}}
+      busDraw(this,c,k,lw);
       /* curvas de giro permitidas */
       const isJn=n=>{const s=new Set();for(const z of ADJ.get(n)||[])s.add(z[0]);for(const z of PRED.get(n)||[])s.add(z[0]);return s.size>=3;};
       /* carriles de salida: cada flecha que sale del mismo cruce va en su propia «franja» (de izquierda a derecha),
@@ -1421,7 +1422,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.3.64";
+const APPVER="0.3.65";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -3536,6 +3537,13 @@ const OVL=window.__OVL;  /* vías del temario que comparten trazado (p. ej. Aven
 let _sidSet=null,_sidN=-1;
 /* índices para el comprobador: tramos de cada calle y nodos en una rejilla de 200 m */
 const SIDX=new Map(),GRID=new Map();const GC=200;
+/* carriles bus separados, a contrasentido de la calle: solo para prioritarios. [vía, nudo donde empieza, nudo donde acaba, puntos] */
+const BUSL=[["Avenida de Burgos",60974,18342,[[2389,7087],[2380,7088],[2371,7092],[2365,7101],[2364,7194],[2366,7302],[2369,7317],[2377,7382],[2389,7431],[2408,7475],[2428,7513],[2450,7550],[2544,7691],[2555,7725],[2562,7751],[2567,7803],[2580,7900],[2579,7914],[2566,7934]]]];
+function busInit(){if(busInit.ok)return;busInit.ok=true;let id=9e8;for(const b of BUSL){const o=S.find(x=>x.n===b[0]),ns=[b[1]];for(const q of b[3]){NODE.set(++id,q);ns.push(id);}ns.push(b[2]);b[4]=ns;
+  for(let i=1;i<ns.length;i++){const x=ns[i-1],y=ns[i];let L=PADJ.get(x);if(!L)PADJ.set(x,L=[]);L.push(y);if(o)ESID.set(x+","+y,o.i);ENM.set(x+","+y,b[0]);}}}
+function busDraw(M,c,k,lw){busInit();for(const b of BUSL){const P=b[4].map(n=>NODE.get(n)).filter(Boolean).map(p=>M.toScreen(p[0],p[1]));if(P.length<2||!P.some(p=>p[0]>-600&&p[1]>-600&&p[0]<M.W+600&&p[1]<M.H+600))continue;
+    const W=lw*.8,path=()=>{c.beginPath();P.forEach((p,i)=>i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1]));};c.strokeStyle=COL["map-bg"];c.lineWidth=W+3;path();c.stroke();c.strokeStyle=COL.emt;c.lineWidth=W;path();c.stroke();if(k<.8)continue;
+    let acc=70;for(let q=1;q<P.length;q++){const A=P[q-1],B=P[q],dx=B[0]-A[0],dy=B[1]-A[1],L=Math.hypot(dx,dy);if(L<.5)continue;const ux=dx/L,uy=dy/L;while(acc<L){const x=A[0]+ux*acc,y=A[1]+uy*acc;for(const [z,col] of [[4.6+W*.9,COL["map-bg"]],[3.2+W*.9,COL.emt]]){c.fillStyle=col;c.beginPath();c.moveTo(x+ux*z,y+uy*z);c.lineTo(x-ux*z*.6-uy*z*.85,y-uy*z*.6+ux*z*.85);c.lineTo(x-ux*z*.6+uy*z*.85,y-uy*z*.6-ux*z*.85);c.closePath();c.fill();}acc+=150;}acc-=L;}}}
 function sidxAdd(sid,a,b){if(sid==null||sid<0)return;let L=SIDX.get(sid);if(!L){L=[];SIDX.set(sid,L);}L.push(a,b);}
 function gridAdd(n,x,y){const k=Math.floor(x/GC)+"_"+Math.floor(y/GC);let L=GRID.get(k);if(!L){L=[];GRID.set(k,L);}L.push(n);}
 function gridNodes(x0,y0,x1,y1){const out=[];for(let i=Math.floor(x0/GC);i<=Math.floor(x1/GC);i++)for(let j=Math.floor(y0/GC);j<=Math.floor(y1/GC);j++){const L=GRID.get(i+"_"+j);if(L)for(const n of L)out.push(n);}return out;}
@@ -3625,7 +3633,7 @@ function itemsBox(items){const b=[1e9,1e9,-1e9,-1e9];for(const it of items){cons
    («podrán omitirse de manera puntual»). Las preguntas que hace la app se generan y comprueban en modo estricto. */
 let RLAX=false;
 async function checkRoute(items,prio,lax){RLAX=!!lax;
-  await ensureTiles(itemsBox(items));
+  await ensureTiles(itemsBox(items));busInit();
   /* plazas, glorietas o pasos que en el mapa tienen otro nombre (o ninguno): se reconocen por su zona */
   for(const it of items){if(it.pt||it.sid<0)continue;let c=0;for(const v of ESID.values())if(v===it.sid){c++;break;}
     const b=it.b,small=Math.max(b[2]-b[0],b[3]-b[1])<450;
