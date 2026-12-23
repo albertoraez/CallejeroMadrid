@@ -357,7 +357,7 @@ textarea{width:100%;min-height:90px;font:12px/1.3 ui-monospace,Menlo,monospace;b
   <div class="sp-logo"><span class="sp-ring"></span><img src="icon-192.png" alt=""></div>
   <div class="sp-t">Callejero<b>Bomberos Madrid</b></div>
   <div class="sp-bar"><i></i></div>
-  <div class="sp-v" id="sp-v">v0.3.58</div>
+  <div class="sp-v" id="sp-v">v0.3.59</div>
 </div></div>
 <style>
 #splash{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:var(--bg);transition:opacity .45s cubic-bezier(.4,0,.2,1),visibility .45s}
@@ -467,6 +467,7 @@ window.addEventListener("load",hide);setTimeout(hide,4000);})();</script>
         <button class="chip" id="ch-hitos">Hitos</button>
         <button class="chip" id="ch-known">Aprendidas</button>
         <button class="chip" id="ch-dir">Giros prohibidos</button>
+        <button class="chip" id="ch-exc">Señales con excepción</button>
         <button class="chip" id="ch-adm">Distritos y barrios</button>
         <button class="chip" id="ch-prio">Modo prioritario</button>
       </div>
@@ -693,14 +694,16 @@ window.addEventListener("load",hide);setTimeout(hide,4000);})();</script>
 
 <script src="data/mapa.19c1ecc4d4.js"></script>
 <script src="data/areas.a275c11354.js"></script>
-<script src="data/giros.505e0abbff.js"></script>
+<script src="data/giros.8ea4ae0931.js"></script>
 <script src="data/senales.ef6ad871d8.js"></script>
 <script>
 "use strict";
 const D=window.__DATA;
+const HIDR=new Set(window.__HID.r),HIDG=new Set(window.__HID.g);   /* señales redundantes o en calles fuera del temario: no se pintan */
 const GW=window.__GW;
 const TR=window.__TR;
-const EMTL=window.__EMT;
+const EMTL=window.__EMT.filter((g,i)=>!window.__HID.e.includes(i));
+const EXC=window.__EXC;   /* señales con cajetín de excepción, leídas a pie de calle: [x,y,sentidos que prohíbe,1 si es de obligación,texto,calle,número] */
 const SGDONE=new Set(window.__SGDONE);  /* señales que ya he revisado y aplicado */
 const RV=(window.__RV).filter(r=>!SGDONE.has(String(r.id)));
 const ADM=window.__ADM;
@@ -733,7 +736,7 @@ const core=S.filter(s=>!s.hw);
 for(const s of core){CITY[0]=Math.min(CITY[0],s.c[0]);CITY[1]=Math.min(CITY[1],s.c[1]);CITY[2]=Math.max(CITY[2],s.c[0]);CITY[3]=Math.max(CITY[3],s.c[1]);}
 for(const h of H){h.kind="h";h.key="h"+h.i;h.c=[h.x,h.y];h.fire=/^Parque de Bomberos/.test(h.n);h.nn=norm(h.n);
   h.hasSt=!!(h.s&&h.s.length>3&&/^(C\.|C\/|Av|P\.º|Pl|Cam|Cmo|Ctra|Gta|Rda|Gran|Autov|Cta|Tr|Cost|Bulevar|Calle|Paseo|Plaza|Cuesta|Ronda)/i.test(h.s));}
-const RS=D.R||[];const SG=D.SG||[];const SATC={};
+const RS=(D.R||[]).filter((r,i)=>!HIDR.has(i));const SG=D.SG||[];const SATC={};
 const SGTXT={1:"R-303 · Giro a la izquierda prohibido",2:"R-302 · Giro a la derecha prohibido",4:"R-304 · Media vuelta prohibida"};
 const SGST={4:"Sin confirmar: se muestra en ámbar como posible giro prohibido hasta que la revises",2:"Dudosa: no se usa hasta que la revises",0:"Coincide con el mapa (giro ya prohibido o imposible por sentido)",1:"Giro prohibido añadido al mapa a partir de esta señal",3:"No se ha podido asignar a un cruce: no se usa hasta que la revises",5:"Datos de Mapillary: comprobada en sus fotos a pie de calle (CC BY-SA). Giro prohibido añadido al mapa"};
 const mkPath=list=>{const p=new Path2D();for(const fl of list){let x=0,y=0;for(let i=0;i<fl.length;i+=2){x+=fl[i];y+=fl[i+1];if(i)p.lineTo(x,-y);else p.moveTo(x,-y);}p.closePath();}return p;};
@@ -1275,13 +1278,7 @@ class MapView{
       c.stroke();c.lineCap="butt";}
     if(this.showDir&&(this===mapE||this.showLanes)){   /* en las preguntas, las señales solo con la circulación encendida */
       if(k>=0.45){this.rsVis=[];for(const r of RS){const p=this.toScreen(r[0],r[1]);if(p[0]<-12||p[1]<-12||p[0]>this.W+12||p[1]>this.H+12)continue;this.rsVis.push([p[0],p[1],r]);drawRestr(c,p[0],p[1],r);}}else this.rsVis=[];}
-    /* señales de giro prohibido «excepto EMT», con su placa debajo */
-    if(this.showDir&&this===mapE&&k>=0.3){this.emVis=[];
-      for(const g of EMTL){const p=this.toScreen(g[0],g[1]);if(p[0]<-20||p[1]<-30||p[0]>this.W+20||p[1]>this.H+20)continue;this.emVis.push([p[0],p[1],g]);
-        c.save();c.globalAlpha=g[6]==="s"?0.6:1;drawRestr(c,p[0],p[1],[0,0,[3,1,2,4][g[2]],90,0]);
-        c.fillStyle="#fff";c.strokeStyle="#222";c.lineWidth=1.2;c.beginPath();c.rect(p[0]-14,p[1]+11,28,15);c.fill();c.stroke();
-        c.fillStyle="#111";c.font="700 6.5px Barlow, system-ui, sans-serif";c.textAlign="center";c.textBaseline="middle";c.fillText("EXCEPTO",p[0],p[1]+15.2);c.fillText("E.M.T.",p[0],p[1]+21.6);c.restore();}}else this.emVis=[];
-    if(this.showDir&&this===mapE&&k>=0.35){this.sgVis=[];for(const g of SG){const p=this.toScreen(g[0],g[1]);if(p[0]<-12||p[1]<-12||p[0]>this.W+12||p[1]>this.H+12)continue;this.sgVis.push([p[0],p[1],g]);
+    if(this.showDir&&this===mapE&&k>=0.35){this.sgVis=[];for(let gi=0;gi<SG.length;gi++){if(HIDG.has(gi))continue;const g=SG[gi];const p=this.toScreen(g[0],g[1]);if(p[0]<-12||p[1]<-12||p[0]>this.W+12||p[1]>this.H+12)continue;this.sgVis.push([p[0],p[1],g]);
         c.save();c.globalAlpha=g[3]===3||g[3]===2?0.45:g[3]===4?0.7:1;c.translate(p[0],p[1]);c.scale(.8,.8);drawRestr(c,0,0,[0,0,g[2]===4?4:g[2],90,0]);c.restore();}}else this.sgVis=[];
     if(this.showHitos){c.fillStyle=COL.pin;for(const h of H){const p=this.toScreen(h.x,h.y);if(p[0]<-5||p[1]<-5||p[0]>this.W+5||p[1]>this.H+5)continue;c.beginPath();c.arc(p[0],p[1],k>0.15?4.5:2.6,0,6.283);c.fill();}}
     /* nombres encima de las flechas pero translúcidos (opción A) o normal */
@@ -1297,10 +1294,28 @@ class MapView{
       for(let i=0;i<=n;i++){const q=-w/2+w*i/n;discs.push([x+ca*q,y+sa*q,r]);}
       c.save();c.translate(x,y);c.rotate(ang);c.textAlign="center";c.textBaseline="middle";c.lineJoin="round";c.lineWidth=o.force?4:3;c.strokeStyle=o.halo||COL.halo;c.strokeText(t,0,0);c.fillStyle=o.color||COL.ink;c.fillText(t,0,0);c.restore();return true;};
     /* nombre de una vía escrito dentro de ella, siguiendo su eje; plazas y glorietas, en horizontal y en negrita */
+    const ctext=(s,i,q,o)=>{   /* mismo sitio y tamaño de siempre, pero siguiendo la curva de la calle */
+      const t=s.n;if(!s.R||NOCURVE.test(t))return text(t,q[1],q[2],q[3],o);
+      const size=(o.size||12)*zs;c.font=(o.bold?"700 ":"500 ")+size+"px Barlow, system-ui, sans-serif";const w=c.measureText(t).width;
+      const ax=streetAxis(s,i),kk=this.k;let P=ax.P,c0=ax.c0;if(P.length<4)return text(t,q[1],q[2],q[3],o);
+      const X=P.map(z=>[q[1]+(z[0]-P[c0][0])*kk,q[2]-(z[1]-P[c0][1])*kk]);let rev=false;{const A=X[Math.max(0,c0-1)],B=X[Math.min(X.length-1,c0+1)];rev=(B[0]-A[0])*Math.cos(q[3])+(B[1]-A[1])*Math.sin(q[3])<0;}
+      if(rev){X.reverse();c0=X.length-1-c0;}
+      const D=[0];for(let j=1;j<X.length;j++)D.push(D[j-1]+Math.hypot(X[j][0]-X[j-1][0],X[j][1]-X[j-1][1]));const T=D[D.length-1],m=D[c0];
+      const at=u=>{const e=u<0||u>T;let j=1;if(u>=T)j=D.length-1;else while(j<D.length-1&&D[j]<u)j++;const A=X[j-1],B=X[j],f=(u-D[j-1])/((D[j]-D[j-1])||1);return [A[0]+(B[0]-A[0])*f,A[1]+(B[1]-A[1])*f];};
+      const pos=v=>{const h=Math.max(5,size*.6),A=at(m+v-h),B=at(m+v+h),z=at(m+v);return [z[0],z[1],Math.atan2(B[1]-A[1],B[0]-A[0])];};
+      const Z0=pos(-w/2),Z1=pos(w/2),ca=Math.cos(q[3]),sa=Math.sin(q[3]);let dev=0,bad=false,pr=null;
+      for(let j=0;j<=10;j++){const z=pos(-w/2+w*j/10);dev=Math.max(dev,Math.abs((z[0]-q[1])*-sa+(z[1]-q[2])*ca));if(pr!=null){let e=Math.abs(z[2]-pr);if(e>Math.PI)e=2*Math.PI-e;if(e>.4)bad=true;}pr=z[2];const e0=Math.cos(z[2]-q[3]);if(e0<.5)bad=true;}
+      if(dev<1.6||bad)return text(t,q[1],q[2],q[3],o);
+      const r=size*.62,n=Math.max(1,Math.ceil(w/(r*1.6))),pts=[];for(let j=0;j<=n;j++){const z=pos(-w/2+w*j/n);if(!o.force&&hit(z[0],z[1],r))return false;pts.push(z);}
+      for(const z of pts)discs.push([z[0],z[1],r]);
+      c.save();c.textAlign="center";c.textBaseline="middle";c.lineJoin="round";c.lineWidth=o.force?4:3;c.strokeStyle=o.halo||COL.halo;c.fillStyle=o.color||COL.ink;
+      const G=[];let x0=0;for(let j=0;j<t.length;j++){const x1=c.measureText(t.slice(0,j+1)).width;G.push([t[j],...pos(-w/2+(x0+x1)/2)]);x0=x1;}
+      const M0=c.getTransform();for(const f of ["strokeText","fillText"])for(const [ch,x,y,th] of G){if(ch===" ")continue;c.translate(x,y);c.rotate(th);c[f](ch,0,0);c.setTransform(M0);}
+      c.restore();return true;};
     const sname=(s,o)=>{const a=s.a,ref=o.near||[this.cx,this.cy];let n=0;
-      if(a&&a.length){const cand=[];for(let i=0;i<a.length;i+=4){const p=this.toScreen(a[i],a[i+1]);if(p[0]<24||p[1]<12||p[0]>this.W-24||p[1]>this.H-12)continue;cand.push([(a[i]-ref[0])**2+(a[i+1]-ref[1])**2,p[0],p[1],-a[i+2]*Math.PI/180]);}
+      if(a&&a.length){const cand=[];for(let i=0;i<a.length;i+=4){const p=this.toScreen(a[i],a[i+1]);if(p[0]<24||p[1]<12||p[0]>this.W-24||p[1]>this.H-12)continue;cand.push([(a[i]-ref[0])**2+(a[i+1]-ref[1])**2,p[0],p[1],-a[i+2]*Math.PI/180,i]);}
         cand.sort((x,y)=>x[0]-y[0]);const used=[],gap=(o.gap||380)**2;
-        for(const q of cand){if(n>=(o.max||1))break;if(used.some(u=>(u[0]-q[1])**2+(u[1]-q[2])**2<gap))continue;if(text(s.n,q[1],q[2],q[3],o)){used.push([q[1],q[2]]);n++;}}
+        for(const q of cand){if(n>=(o.max||1))break;if(used.some(u=>(u[0]-q[1])**2+(u[1]-q[2])**2<gap))continue;if(ctext(s,q[4],q,o)){used.push([q[1],q[2]]);n++;}}
         /* con un cruce pulsado: si el sitio de siempre lo tapan las flechas, buscar otro trozo de la calle libre */
         if(!n&&this._arrOcc&&this._arrOcc.length&&s.R){const c2=[];for(const r of s.R)for(let i=2;i<r.length;i+=2){const A=this.toScreen(r[i-2],r[i-1]),B=this.toScreen(r[i],r[i+1]),L=Math.hypot(B[0]-A[0],B[1]-A[1]);if(L<1)continue;
             let an=Math.atan2(B[1]-A[1],B[0]-A[0]);if(an>Math.PI/2)an-=Math.PI;if(an<-Math.PI/2)an+=Math.PI;
@@ -1351,10 +1366,47 @@ class MapView{
         n+=sname(s,{size:11.5,color:COL.ink,halo:s.hw?COL.hwy:COL.street,max:3,gap:420});}
       if(this.showHitos&&k>0.3)for(const h of H){if(n>=150)break;const p=this.toScreen(h.x,h.y);if(p[0]<0||p[1]<0||p[0]>this.W||p[1]>this.H)continue;if(text(h.n,p[0],p[1]-10,0,{size:11.5,color:COL.pin,bold:true}))n++;}}
     if(lblA)c.globalAlpha=1;
+    /* señales de giro prohibido «excepto EMT», con su placa debajo (por encima de los nombres, para que se lean) */
+    if((this.showDir||this.showExc)&&this===mapE&&k>=0.3){this.emVis=[];
+      for(const g of EMTL){const p=this.toScreen(g[0],g[1]);if(p[0]<-20||p[1]<-30||p[0]>this.W+20||p[1]>this.H+20)continue;this.emVis.push([p[0],p[1],g]);
+        c.save();c.globalAlpha=g[6]==="s"?0.6:1;drawRestr(c,p[0],p[1],[0,0,[3,1,2,4][g[2]],90,0]);
+        drawPlate(c,p[0],p[1],["EXCEPTO","E.M.T."]);c.restore();}
+      this.exVis=[];for(const g of EXC){const p=this.toScreen(g[0],g[1]);if(p[0]<-30||p[1]<-40||p[0]>this.W+30||p[1]>this.H+20)continue;for(let v=0;v<3;v++)if(this.exVis.some(e=>Math.abs(e[0]-p[0])<34&&Math.abs(e[1]-p[1])<30))p[0]+=36;this.exVis.push([p[0],p[1],g]);   /* si hay dos juntas, una al lado de la otra */
+        
+        if(g[3])drawObl(c,p[0],p[1],[0,1,2].filter(q=>!g[2].includes(q)));else drawRestr(c,p[0],p[1],[0,0,g[2][0],90,0]);
+        drawPlate(c,p[0],p[1],excLines(g[4]));}}else{this.emVis=[];this.exVis=[];}
     /* flechas encima de los nombres pero translúcidas (opción B) */
     if(this._fcOn&&this._fcMode==="flechas"){c.save();c.setTransform(1,0,0,1,0,0);c.globalAlpha=.62;c.drawImage(this._fc,0,0);c.restore();}
   }
 }
+
+/* eje de una calle alrededor del punto donde va su nombre: avanza por dentro del contorno centrándose entre los dos bordes */
+const NOCURVE=/^(Cuesta de la Vega|Plaza|Plazuela|Glorieta|Puente|Puerta|Parque|Jardín|Jardines|Nudo|Túnel|Subterráneo|Autovía|Autopista)\b/;
+function streetAxis(s,i){const C=s._ax||(s._ax={});if(C[i])return C[i];const a=s.a,E=[];
+  for(const r of s.R)for(let q=0,m=r.length;q<m;q+=2){const e=[r[q],r[q+1],r[(q+2)%m],r[(q+3)%m]];if(Math.max(e[0],e[2])<a[i]-330||Math.min(e[0],e[2])>a[i]+330||Math.max(e[1],e[3])<a[i+1]-330||Math.min(e[1],e[3])>a[i+1]+330)continue;E.push(e);}
+  const hw=Math.max(3,a[i+3]||6)/2;
+  const ray=(x,y,dx,dy)=>{let b=1e9;for(const e of E){const ex=e[2]-e[0],ey=e[3]-e[1],d=dx*ey-dy*ex;if(Math.abs(d)<1e-9)continue;const t=((e[0]-x)*ey-(e[1]-y)*ex)/d,u=((e[0]-x)*dy-(e[1]-y)*dx)/d;if(t>=0&&u>=0&&u<=1&&t<b)b=t;}return b;};
+  const ins=(x,y)=>{let k=false;for(const e of E)if((e[1]>y)!==(e[3]>y)&&x<(e[2]-e[0])*(y-e[1])/(e[3]-e[1])+e[0])k=!k;return k;};
+  let nar=0;
+  const go=th=>{const o=[];let x=a[i],y=a[i+1],ux=Math.cos(th),uy=Math.sin(th);const h=4;
+    for(let q=0;q<70;q++){let nx=x+ux*h,ny=y+uy*h;if(!ins(nx,ny))break;const l=ray(nx,ny,-uy,ux),r=ray(nx,ny,uy,-ux);
+      if(l+r<Math.max(16,hw*7)){nar++;const d=Math.max(-2.2,Math.min(2.2,(l-r)/2));nx+=-uy*d;ny+=ux*d;}
+      o.push([nx,ny]);const B=o.length>4?o[o.length-5]:[a[i],a[i+1]],vx=nx-B[0],vy=ny-B[1],vl=Math.hypot(vx,vy)||1;ux=ux*.5+vx/vl*.5;uy=uy*.5+vy/vl*.5;const ul=Math.hypot(ux,uy)||1;ux/=ul;uy/=ul;x=nx;y=ny;}return o;};
+  const th=a[i+2]*Math.PI/180,B=go(th+Math.PI).reverse(),A=go(th);let P=B.concat([[a[i],a[i+1]]],A);const c0=B.length;if(nar<(A.length+B.length)*.7)return C[i]={P:[],c0:0};   /* ensanche o plaza: recto */
+  for(let g=0;g<6;g++)P=P.map((z,j)=>j===0||j===P.length-1?z:[(P[j-1][0]+2*z[0]+P[j+1][0])/4,(P[j-1][1]+2*z[1]+P[j+1][1])/4]);
+  return C[i]={P,c0};}
+
+/* señal de sentido obligatorio (azul): d = sentidos permitidos, 0 recto, 1 izquierda, 2 derecha */
+function drawObl(c,x,y,d){c.save();c.translate(x,y);c.beginPath();c.arc(0,0,10,0,6.283);c.fillStyle="#1257a8";c.fill();c.lineWidth=1.4;c.strokeStyle="#fff";c.stroke();
+  c.strokeStyle="#fff";c.lineWidth=2;c.lineJoin="round";c.lineCap="round";c.beginPath();const up=d.includes(0);
+  if(d.length===1&&up){c.moveTo(0,5.5);c.lineTo(0,-5);c.moveTo(-3,-2.2);c.lineTo(0,-5.4);c.lineTo(3,-2.2);}
+  else{if(up){c.moveTo(0,6);c.lineTo(0,-5.4);c.moveTo(-2.4,-3.2);c.lineTo(0,-5.8);c.lineTo(2.4,-3.2);}
+    for(const q of d)if(q){const g=q===1?-1:1,yy=up?1.5:0;if(!up){c.moveTo(0,6);c.lineTo(0,yy);}else c.moveTo(0,yy);c.lineTo(g*5.6,yy);c.moveTo(g*3.4,yy-2.3);c.lineTo(g*5.8,yy);c.lineTo(g*3.4,yy+2.3);}}
+  c.stroke();c.restore();}
+/* placa blanca de excepción debajo de una señal */
+function drawPlate(c,x,y,L){c.save();c.font="700 6.5px Barlow, system-ui, sans-serif";let w=26;for(const t of L)w=Math.max(w,c.measureText(t).width+5);const h=L.length*6.4+3;
+  c.fillStyle="#fff";c.strokeStyle="#222";c.lineWidth=1.2;c.beginPath();c.rect(x-w/2,y+11,w,h);c.fill();c.stroke();c.fillStyle="#111";c.textAlign="center";c.textBaseline="middle";
+  L.forEach((t,i)=>c.fillText(t,x,y+15.2+i*6.4));c.restore();}
 
 function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   c.save();c.translate(x,y);c.beginPath();c.arc(0,0,9.5,0,6.283);c.fillStyle="#fff";c.fill();c.lineWidth=2.2;c.strokeStyle=col;c.stroke();
@@ -1367,7 +1419,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.3.58";
+const APPVER="0.3.59";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -1444,12 +1496,12 @@ function showGate(msg,retry){return;$("gate").hidden=false;$("gate-msg").textCon
 function hideGate(){$("gate").hidden=true;}
 /* sin sesión: solo mapa (satélite, hitos, distritos) y Comprobar */
 const authOK=()=>inClaude()||!(SUPA.url&&SUPA.key)||!!sbUser||!!lsGet("authed");
-const LOCKCH=["ch-lane","ch-names","ch-known","ch-dir","ch-prio"];
+const LOCKCH=["ch-lane","ch-names","ch-known","ch-dir","ch-exc","ch-prio"];
 function applyAuth(){const ok=authOK();
   for(const b of document.querySelectorAll('#tabs button[data-v="home"],#tabs button[data-v="prac"]'))b.disabled=!ok;
   const mj=document.querySelector('#set-tabs button[data-t="mej"]');if(mj){mj.hidden=!isDev();mj.disabled=false;}
   $("set-usr").hidden=!isDev();
-  for(const id of LOCKCH){const b=$(id);if(!b)continue;b.disabled=!ok;if(!ok){const pr={"ch-lane":"showLanes","ch-names":"showNames","ch-known":"showKnown","ch-dir":"showDir","ch-prio":"showPrio"}[id];if(id!=="ch-names"&&mapE[pr]){mapE[pr]=false;b.classList.remove("on");mapE.draw&&mapE.draw();}}}
+  for(const id of LOCKCH){const b=$(id);if(!b)continue;b.disabled=!ok;if(!ok){const pr={"ch-lane":"showLanes","ch-names":"showNames","ch-known":"showKnown","ch-dir":"showDir","ch-exc":"showExc","ch-prio":"showPrio"}[id];if(id!=="ch-names"&&mapE[pr]){mapE[pr]=false;b.classList.remove("on");mapE.draw&&mapE.draw();}}}
   if(!ok){const cur=document.querySelector("#tabs button.on");if(cur&&(cur.dataset.v==="home"||cur.dataset.v==="prac"))show("map");
     const st=document.querySelector('#set-tabs button.on');if(st&&(st.dataset.t==="mej"||st.dataset.t==="usr")&&window._setTab)window._setTab("est");}
   else if(!isDev()){const st=document.querySelector('#set-tabs button.on');if(st&&(st.dataset.t==="usr"||st.dataset.t==="mej")&&window._setTab)window._setTab("est");}}
@@ -4442,11 +4494,17 @@ $("sb-lane").onclick=()=>{if(!session)return;session.vLane=!session.vLane;
   if(!session.vLane)$("info2").style.display="none";mapS.draw();};
 $("sb-sat").onclick=()=>{if(!session)return;session.vSat=!session.vSat;mapS.draw();};
 
+/* texto de la placa en líneas cortas */
+const excLines=t=>{const L=["EXCEPTO"];for(const w of t.split(" ")){const q=L[L.length-1];if(L.length>1&&q.length+w.length<13)L[L.length-1]=q+" "+w;else L.push(w);}if(L.length>4){L.length=4;L[3]+="…";}return L;};
+function excTap(x,y){if(!mapE.exVis||!mapE.exVis.length)return false;const p=mapE.toScreen(x,y);let bg=null,bd=18*18;for(const v of mapE.exVis){const d=(v[0]-p[0])**2+(v[1]+10-p[1])**2;if(d<bd){bd=d;bg=v[2];}}
+  if(!bg)return false;const N=["seguir recto","girar a la izquierda","girar a la derecha"],ok=[0,1,2].filter(q=>!bg[2].includes(q)).map(q=>N[q]);
+  info((bg[3]?"Obligatorio "+ok.join(" o "):"Prohibido "+N[bg[2][0]])+", excepto "+(bg[4]==="E.M.T."?"EMT":bg[4].toLowerCase().replace(/e\.m\.t\./g,"EMT").replace("policía nacional","Policía Nacional").replace("policía municipal","Policía Municipal")),"Señal en "+bg[5]+(bg[6]?", "+bg[6]:"")+" · leída en Street View. Un vehículo prioritario sí puede.");
+  mapRepBtn($("info"),"esta señal","excepción ("+bg[0]+","+bg[1]+")");return true;}
 const EMK=["seguir recto","girar a la izquierda","girar a la derecha","cambiar de sentido"];
-function emtTap(x,y){if(!mapE.showDir||!mapE.emVis||!mapE.emVis.length)return false;const p=mapE.toScreen(x,y);let bg=null,bd=16*16;for(const v of mapE.emVis){const d=(v[0]-p[0])**2+(v[1]+8-p[1])**2;if(d<bd){bd=d;bg=v[2];}}
+function emtTap(x,y){if(!(mapE.showDir||mapE.showExc)||!mapE.emVis||!mapE.emVis.length)return false;const p=mapE.toScreen(x,y);let bg=null,bd=16*16;for(const v of mapE.emVis){const d=(v[0]-p[0])**2+(v[1]+8-p[1])**2;if(d<bd){bd=d;bg=v[2];}}
   if(!bg)return false;const why=bg[6].includes("b")?"es una vía o carril solo para autobuses":bg[6].includes("c")?"sería ir en contrasentido (en ese sentido solo hay carril bus)":"es un giro prohibido";
   info("Excepto EMT: "+EMK[bg[2]]+" desde "+(bg[3]||"esta vía")+" hacia "+(bg[4]||"una vía sin nombre"),(bg[6]==="s"?"Los autobuses lo hacen, pero hay una señal sin confirmar que lo prohibiría: puede ser un «excepto EMT» o una señal mal asignada. ":"Para un turismo "+why+"; los autobuses EMT sí pasan (líneas "+bg[5]+"). ")+"Un vehículo prioritario también puede.");return true;}
-mapE.onTap=(x,y)=>{if(emtTap(x,y))return;if(laneTap(x,y))return;mapE.focus=null;mapE.focusRun=null;if(mapE.showDir&&mapE.sgVis&&mapE.sgVis.length){const p=mapE.toScreen(x,y);let bg=null,bd=13*13;for(const v of mapE.sgVis){const d=(v[0]-p[0])**2+(v[1]-p[1])**2;if(d<bd){bd=d;bg=v[2];}}
+mapE.onTap=(x,y)=>{if(excTap(x,y))return;if(emtTap(x,y))return;if(laneTap(x,y))return;mapE.focus=null;mapE.focusRun=null;if(mapE.showDir&&mapE.sgVis&&mapE.sgVis.length){const p=mapE.toScreen(x,y);let bg=null,bd=13*13;for(const v of mapE.sgVis){const d=(v[0]-p[0])**2+(v[1]-p[1])**2;if(d<bd){bd=d;bg=v[2];}}
     if(bg){const cl=bg[4]&&!bg[4].startsWith("(")?bg[4].split(",").map(t=>t.trim()):null;info(SGTXT[bg[2]],(cl?"Señal en "+[cl[1],cl[2],cl[0]].filter(Boolean).join(" ").toLowerCase().replace(/(^|\s)\S/g,t=>t.toUpperCase()).replace(/ (De|Del|La|Las|Los|El|Y)(?= )/g,t=>t.toLowerCase())+" · ":"")+SGST[bg[3]]);
       const si=SG.indexOf(bg);if(RVI[si]!==undefined&&!(REV[si]&&REV[si].a!=="nose")){const b=document.createElement("button");b.className="rep-link";b.textContent="Revisar esta señal";b.onclick=ev=>{ev.stopPropagation();reviewOne(si);};$("info").appendChild(b);}
       else if(REV[si]&&REV[si].a!=="nose"){$("info").insertAdjacentHTML("beforeend","<small>Ya la has revisado: pendiente de que Claude aplique tu respuesta.</small>");}
@@ -4456,7 +4514,7 @@ mapE.onTap=(x,y)=>{if(emtTap(x,y))return;if(laneTap(x,y))return;mapE.focus=null;
     if(br){const f=byKey["s"+br[5]],t=byKey["s"+br[6]];info((f?"Desde "+f.n:"Desde esta vía")+": "+RTXT[br[2]]+(t&&br[2]!==4?" hacia "+t.n:""),[br[7]?"Excepto autobuses (EMT)":"",br[8]?"Según señal del inventario del Ayuntamiento":"Según OpenStreetMap"].filter(Boolean).join(" · "));return;}}
   if(mapE.showHitos){let bh=null,bd=(16/mapE.k)**2;for(const h of H){const d=d2([x,y],h.c);if(d<bd){bd=d;bh=h;}}if(bh){if(mapE.pins.length&&mapE.pins[0].label===bh.n){mapE.pins=[];mapE.draw();$("info").style.display="none";return;}selectExplore(bh);return;}}
   const s=streetAt(x,y,Math.max(15,10/mapE.k));if(s&&mapE.hl.length&&mapE.hl[0].s===s){mapE.hl=[];mapE.labels=[];mapE.draw();$("info").style.display="none";return;}if(!s){mapE.hl=[];mapE.labels=[];mapE.draw();if(mapE.showAdm){const a=admAt(x,y);if(a.d){info(a.b?"Barrio "+a.b.n:a.d.n,"Distrito "+a.d.n);return;}}$("info").style.display="none";return;}if(s){mapE.hl=[{s,color:COL.target}];mapE.pins=[];mapE.labels=[{s,force:true,near:[x,y]}];mapE.draw();const ab=admAt(x,y);info(s.n,OWTXT[s.ow||0]+" · "+zoneName(s)+(ab.b?" · Barrio "+ab.b.n:""));}};
-mapE.dirArrows=false;mapE.showNames=true;chip("ch-names","showNames");mapE.showLanes=true;chip("ch-lane","showLanes");chip("ch-dir","showDir");chip("ch-adm","showAdm");chip("ch-prio","showPrio");chip("ch-hitos","showHitos");chip("ch-known","showKnown");chip("ch-sat","sat");
+mapE.dirArrows=false;mapE.showNames=true;chip("ch-names","showNames");mapE.showLanes=true;chip("ch-lane","showLanes");chip("ch-dir","showDir");chip("ch-exc","showExc");chip("ch-adm","showAdm");chip("ch-prio","showPrio");chip("ch-hitos","showHitos");chip("ch-known","showKnown");chip("ch-sat","sat");
 const mq=window.matchMedia("(prefers-color-scheme: dark)");const recolor=()=>{readColors();if(mapS.tc)mapS.tc.clear();if(mapE.tc)mapE.tc.clear();mapS.draw();mapE.draw();};
 if(mq.addEventListener)mq.addEventListener("change",recolor);new MutationObserver(recolor).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{mapS.draw();mapE.draw();});
