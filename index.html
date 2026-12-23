@@ -357,7 +357,7 @@ textarea{width:100%;min-height:90px;font:12px/1.3 ui-monospace,Menlo,monospace;b
   <div class="sp-logo"><span class="sp-ring"></span><img src="icon-192.png" alt=""></div>
   <div class="sp-t">Callejero<b>Bomberos Madrid</b></div>
   <div class="sp-bar"><i></i></div>
-  <div class="sp-v" id="sp-v">v0.3.61</div>
+  <div class="sp-v" id="sp-v">v0.3.62</div>
 </div></div>
 <style>
 #splash{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:var(--bg);transition:opacity .45s cubic-bezier(.4,0,.2,1),visibility .45s}
@@ -694,7 +694,7 @@ window.addEventListener("load",hide);setTimeout(hide,4000);})();</script>
 
 <script src="data/mapa.19c1ecc4d4.js"></script>
 <script src="data/areas.a275c11354.js"></script>
-<script src="data/giros.70d09397eb.js"></script>
+<script src="data/giros.0dd78ac891.js"></script>
 <script src="data/senales.ef6ad871d8.js"></script>
 <script>
 "use strict";
@@ -760,7 +760,7 @@ function lTile(i,j,cb){const k=i+"_"+j;const t=LT[k];if(t)return t.d||null;if(!B
     d.cells=new Map();for(const w of d.w){let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const q of w[2]){const p=NODE.get(q);if(!p)continue;if(p[0]<x0)x0=p[0];if(p[0]>x1)x1=p[0];if(p[1]<y0)y0=p[1];if(p[1]>y1)y1=p[1];}if(x0>x1)continue;for(let i=Math.floor(x0/1000);i<=Math.floor(x1/1000);i++)for(let j=Math.floor(y0/1000);j<=Math.floor(y1/1000);j++){const key=i+"_"+j;let L=d.cells.get(key);if(!L){L=[];d.cells.set(key,L);}L.push(w);}}
     LT[k].d=d;cb();}).catch(()=>{ltFail++;delete LT[k];});return null;}
 /* giros dudosos: los que no he podido confirmar. g:1 creo que está prohibido (ámbar), g:0 creo que se puede */
-const DUD=[{"id":"d314","x":2474,"y":-8447,"fr":"Plaza de los Metales","dir":"noreste","k":"girar a la izquierda","to":"Plaza de los Metales","g":1,"why":"El inventario dice «recto o derecha», pero en la foto no la encuentro","a":[[2471,-8450],[2474,-8447]],"e":[[2474,-8447],[2477,-8445]],"v":[40.34038,-3.67496,108],"ks":["168920,168903|168921"]},{"id":"d375","x":913,"y":3390,"fr":"Túnel de Castellana","dir":"sur","k":"seguir recto","to":"Plaza de Pablo Ruiz Picasso","g":1,"why":"Street View me mete en el túnel; el inventario dice «solo izquierda»","a":[[916,3426],[913,3390]],"e":[[913,3390],[912,3367],[911.3,3355.0]],"v":[40.44768,-3.693,185],"ks":["63236,63237|32369-181544"]},{"id":"d232","x":1406,"y":6449,"fr":"Paseo de la Castellana","dir":"sur","k":"girar a la derecha","to":"Avenida de Monforte de Lemos","g":1,"why":"Street View me mete en el túnel; el inventario dice «prohibido derecha»","a":[[1409,6464],[1406,6449]],"e":[[1406,6449],[1392,6446]],"v":[40.47535,-3.68715,193],"ks":["166563,5672|165487","166563,5672|179476"]},{"id":"d423","x":2249,"y":-2679,"fr":"Calle de Méndez Álvaro","dir":"sur","k":"girar a la izquierda","to":"Calle de Méndez Álvaro","g":1,"why":"El inventario dice «solo derecha», pero en la foto no la encuentro","a":[[2247,-2674],[2249,-2679]],"e":[[2249,-2679],[2251,-2683],[2258,-2688],[2265,-2690],[2273,-2690],[2279.1,-2687.4]],"v":[40.39274,-3.67727,187],"ks":["145662,68022|53893-68023-68024-182512-182513-182514","68021,68022|53893-68023-68024-182512-182513-182514","68022,53893|68023-68024-182512-182513-182514"]},{"id":"d699","x":-362,"y":5409,"fr":"Calle de Alberdi","dir":"sur","k":"girar a la derecha","to":"Paseo de la Dirección","g":1,"why":"Se ve «solo izquierda», pero hay otra señal distinta en el mismo cruce","a":[[-359,5419],[-362,5409]],"e":[[-362,5409],[-367,5418]],"v":[40.46593,-3.70799,196],"ks":["117878,117879|133013-116607-116608","133013,116607|116608"]},{"id":"d708","x":562,"y":-1498,"fr":"Paseo de Santa María de la Cabeza","dir":"suroeste","k":"girar a la derecha","to":"Calle de Palos de la Frontera","g":1,"why":"Street View me mete en el túnel; el inventario dice «prohibido derecha»","a":[[572,-1483],[562,-1498]],"e":[[562,-1498],[540,-1496]],"v":[40.40347,-3.69699,213],"ks":["140403,121127|121128"]},{"id":"d800i","x":-1790,"y":-305,"fr":"Calle de Saavedra Fajardo","dir":"sur","k":"girar a la izquierda","to":"Glorieta del Puente de Segovia","g":0,"why":"Se ve «prohibido izquierda», pero el cartel pone excepto las etiquetas ambientales (B, C, ECO, 0) y vehículos autorizados","a":[[-1790,-291],[-1790,-305]],"e":[[-1790,-305],[-1755.0,-305.0]],"v":[40.41429,-3.72492,182],"ks":["13536,13537|57499-35000-57498","13536,13537|57499-35000-57500-179538","57499,35000|57498","57499,35000|57500-179538"]},{"id":"d829","x":-3047,"y":-2573,"fr":"Calle de Albentosa","dir":"este","k":"girar a la derecha","to":"Calle de Albentosa","g":1,"why":"Se ve «solo izquierda»","a":[[-3062,-2567],[-3047,-2573]],"e":[[-3047,-2573],[-3042,-2585],[-3039,-2597],[-3046.4,-2603.2]],"v":[40.39365,-3.73999,132],"ks":["179036,72925|72924-72923-72922"]},{"id":"d780","x":-279,"y":5161,"fr":"Calle de Ofelia Nieto","dir":"noreste","k":"girar a la derecha","to":"Paseo de la Dirección","g":0,"why":"Se ve «solo recto» en la isleta, pero está después del giro","a":[[-287,5155],[-279,5161]],"e":[[-279,5161],[-277,5142]],"v":[40.46338,-3.70724,50],"ks":["22516,22517|22518-22519-39620","22518,22519|39620"]},{"id":"d1037","x":-236,"y":5331,"fr":"Paseo de la Dirección","dir":"oeste","k":"girar a la derecha","to":"Calle del Aligustre","g":1,"why":"Se ve «recto o izquierda» antes del cruce","a":[[-234,5331],[-236,5331]],"e":[[-236,5331],[-266,5334],[-270.8,5334.3]],"v":[40.46501,-3.7064,270],"ks":["156781,156782|86106-6511-6512-39820","86106,6511|6512-39820"]},{"id":"d776","x":-7542,"y":5008,"fr":"Camino del Barrial","dir":"oeste","k":"girar a la izquierda","to":"Calle de Fernando Lázaro Carreter","g":1,"why":"Se ve «solo recto», aunque puede ser para la calle Zenit","a":[[-7528,5012],[-7542,5008]],"e":[[-7542,5008],[-7550,5001],[-7553,4988],[-7551,4978],[-7551.4,4977.3]],"v":[40.46212,-3.79261,256],"ks":["27398,27399|27408-97539-19840-19841"]},{"id":"d948","x":-385,"y":6823,"fr":"Avenida de Monforte de Lemos","dir":"este","k":"girar a la derecha","to":"Plaza de Fonsagrada","g":0,"why":"Se ve «solo recto» en la mediana: parece para los que irían a la izquierda","a":[[-394,6820],[-385,6823]],"e":[[-385,6823],[-380,6808]],"v":[40.47846,-3.70852,73],"ks":["37013,5099|5116"]},{"id":"s7","x":3218,"y":-938,"fr":"Calle de Lira","dir":"sur","k":"entrar","to":"Calle de Sirio","g":1,"why":"Hay dos «entrada prohibida» en la boca y los coches aparcados miran hacia Lira","a":[[3216.4,-920.1],[3218,-938]],"e":[[3218,-938],[3219,-949]],"v":[40.4084,-3.66583,181],"ks":["166067,60818|60819-60820-60821"]},{"id":"s69","x":1862,"y":-1159,"fr":"Calle de Fuenterrabía","dir":"sur","k":"entrar","to":"Calle de Andrés Torrejón","g":0,"why":"Hay una «entrada prohibida» en la esquina, pero puede ser para la calle que cruza; en la otra punta también hay una","a":[[1858.0,-1141.4],[1862,-1159]],"e":[[1862,-1159],[1869.7,-1193.1]],"v":[40.4064,-3.68185,155],"ks":["153041,153042|153043","153049,153042|153043"]},{"id":"d642b","x":5072,"y":1395,"fr":"Calle de Ezequiel Solana","dir":"sureste","k":"girar a la derecha","to":"Calle de Francisco Villaespesa","g":1,"why":"Se ve «prohibido derecha» en la isleta (antes te puse izquierda, lo leí mal)","a":[[5059,1419],[5064,1409],[5068,1403],[5072,1395]],"e":[[5072,1395],[5061,1394]],"v":[40.42951,-3.64402,160],"ks":["145380,77571|77572-77567-77568","77572,77567|77568"]}];
+const DUD=[{"id":"d314","x":2474,"y":-8447,"fr":"Plaza de los Metales","dir":"noreste","k":"girar a la izquierda","to":"Plaza de los Metales","g":1,"why":"El inventario dice «recto o derecha», pero en la foto no la encuentro","a":[[2471,-8450],[2474,-8447]],"e":[[2474,-8447],[2477,-8445]],"v":[40.34038,-3.67496,108],"ks":["168920,168903|168921"]},{"id":"d375","x":913,"y":3390,"fr":"Túnel de Castellana","dir":"sur","k":"seguir recto","to":"Plaza de Pablo Ruiz Picasso","g":1,"why":"Street View me mete en el túnel; el inventario dice «solo izquierda»","a":[[916,3426],[913,3390]],"e":[[913,3390],[912,3367],[911.3,3355.0]],"v":[40.44768,-3.693,185],"ks":["63236,63237|32369-181544"]},{"id":"d232","x":1406,"y":6449,"fr":"Paseo de la Castellana","dir":"sur","k":"girar a la derecha","to":"Avenida de Monforte de Lemos","g":1,"why":"Street View me mete en el túnel; el inventario dice «prohibido derecha»","a":[[1409,6464],[1406,6449]],"e":[[1406,6449],[1392,6446]],"v":[40.47535,-3.68715,193],"ks":["166563,5672|165487","166563,5672|179476"]},{"id":"d423","x":2249,"y":-2679,"fr":"Calle de Méndez Álvaro","dir":"sur","k":"girar a la izquierda","to":"Calle de Méndez Álvaro","g":1,"why":"El inventario dice «solo derecha», pero en la foto no la encuentro","a":[[2247,-2674],[2249,-2679]],"e":[[2249,-2679],[2251,-2683],[2258,-2688],[2265,-2690],[2273,-2690],[2279.1,-2687.4]],"v":[40.39274,-3.67727,187],"ks":["145662,68022|53893-68023-68024-182512-182513-182514","68021,68022|53893-68023-68024-182512-182513-182514","68022,53893|68023-68024-182512-182513-182514"]},{"id":"d642b","x":5072,"y":1395,"fr":"Calle de Ezequiel Solana","dir":"sureste","k":"girar a la derecha","to":"Calle de Francisco Villaespesa","g":1,"why":"Se ve «prohibido derecha» en la isleta (antes te puse izquierda, lo leí mal)","a":[[5059,1419],[5064,1409],[5068,1403],[5072,1395]],"e":[[5072,1395],[5061,1394]],"v":[40.42951,-3.64402,160],"ks":["145380,77571|77572-77567-77568","77572,77567|77568"]}];
 const DUDK=new Map();for(const d of DUD)for(const k of d.ks){if(!DUDK.has(k))DUDK.set(k,d);}
 const dudA=d=>{const r=REV[d.id];return r&&DUDL[r.a]?r.a:null;},dudTx=d=>{const r=REV[d.id];return r&&String(r.a).startsWith("texto: ")?r.a.slice(7):"";};
 function dudApp(o){for(const e of o.ex.concat(o.rx)){const d=DUDK.get(o.u+","+o.n+"|"+e.p.join("-"));if(!d||e.usr)continue;e.dud=d.id;const a=dudA(d);e.st=a?(a==="prohibido"?3:0):d.g?4:0;}}
@@ -1421,7 +1421,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.3.61";
+const APPVER="0.3.62";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -1633,8 +1633,8 @@ function dkNewAll(busy){const n=dkBudget();if(!n||!CN.length)return [];const W=e
 function dirRuns(sid){const L=[sid].concat(ALI[sid]||[]).flatMap(x=>SIDX.get(x)||[]),E=[],seen=new Set();
   for(let i=0;i<L.length;i+=2){let a=L[i],b=L[i+1];const e=EDGE1.get(a+","+b);if(e==null)continue;if(e===-1)[a,b]=[b,a];const kk=a+","+b,kr=b+","+a;if(seen.has(kk)||(e===0&&seen.has(kr)))continue;seen.add(kk);
     const A=NODE.get(a),B=NODE.get(b);if(!A||!B)continue;E.push({a,b,one:e!==0,l:Math.hypot(B[0]-A[0],B[1]-A[1]),vx:B[0]-A[0],vy:B[1]-A[1]});}
-  const runs=[];for(const one of [true,false]){const es=E.filter(e=>e.one===one),adj=new Map();es.forEach((e,i)=>{for(const n of [e.a,e.b]){if(!adj.has(n))adj.set(n,[]);adj.get(n).push(i);}});const vis=new Set();
-    for(let i=0;i<es.length;i++){if(vis.has(i))continue;const st=[i],comp=[];vis.add(i);while(st.length){const j=st.pop();comp.push(es[j]);for(const n of [es[j].a,es[j].b])for(const q of adj.get(n))if(!vis.has(q)){vis.add(q);st.push(q);}}
+  const runs=[];for(const one of [true,false]){const es=E.filter(e=>e.one===one),adj=new Map();es.forEach((e,i)=>{for(const n of [e.a,e.b]){if(!adj.has(n))adj.set(n,[]);adj.get(n).push(i);}});const vis=new Set();const flow=(e,f,n)=>!one||(e.b===n)!==(f.b===n);   /* en sentido único solo se juntan los que siguen uno a otro, no los que chocan o se separan */
+    for(let i=0;i<es.length;i++){if(vis.has(i))continue;const st=[i],comp=[];vis.add(i);while(st.length){const j=st.pop();comp.push(es[j]);for(const n of [es[j].a,es[j].b])for(const q of adj.get(n))if(!vis.has(q)&&flow(es[j],es[q],n)){vis.add(q);st.push(q);}}
       let len=0,vx=0,vy=0,ax=0,ay=0;const e0=comp[0];for(const e of comp){len+=e.l;vx+=e.vx;vy+=e.vy;const sg=(e.vx*e0.vx+e.vy*e0.vy)<0?-1:1;ax+=sg*e.vx;ay+=sg*e.vy;}
       runs.push({one,edges:comp,len,vx,vy,ax,ay,net:Math.hypot(vx,vy)});}}
   return runs;}
@@ -1657,7 +1657,7 @@ async function renderDir(o,key,p){const s0=session;$("prompt").innerHTML='<p cla
   const bb=[1e9,1e9,-1e9,-1e9];for(const e of run.edges)for(const n of [e.a,e.b]){const q=NODE.get(n);bb[0]=Math.min(bb[0],q[0]);bb[1]=Math.min(bb[1],q[1]);bb[2]=Math.max(bb[2],q[0]);bb[3]=Math.max(bb[3],q[1]);}
   const m_=Math.max(90,.25*Math.max(bb[2]-bb[0],bb[3]-bb[1]));mapS.fit([bb[0]-m_,bb[1]-m_,bb[2]+m_,bb[3]+m_],320);
   options(shuffle([A,B,C]),right,ok=>{shown=true;mapS.labels=contextLabels(o,5).concat([{s:o,force:true}]);mapS.draw();
-    $("prompt").insertAdjacentHTML("beforeend",'<div class="extra">'+esc(two?"Este tramo es de doble sentido.":(whole?"Se circula":"En el tramo marcado se circula")+" hacia el "+DIRN[h]+".")+" "+esc(OWTXT[o.ow])+'.</div>');grade(key,ok?2:0,p.learn);});}
+    $("prompt").insertAdjacentHTML("beforeend",'<div class="extra">'+esc(two?"Este tramo es de doble sentido.":(whole?"Se circula":"En el tramo marcado se circula")+" hacia el "+DIRN[h]+".")+" "+esc(ones.some(r=>r!==run&&(r.vx*run.vx+r.vy*run.vy)<-.5*r.net*run.net)?"Ojo: la calle tiene otro tramo en sentido contrario":OWTXT[o.ow])+'.</div>');grade(key,ok?2:0,p.learn);});}
 /* ¿desde esta vía se puede pasar a esa otra? (en un recorrido, dos vías seguidas tienen que tocarse y el paso tiene que estar permitido) */
 function cardTocan(o,key,p){cnPairs();const P=window._CNP;if(!P)return false;
   const by=new Map();for(const c of CN){if(c.a!=="s"+o.i||c.k===4||hwConn(c))continue;const B=cnB(c);if(!B||B.n===o.n||B.tun||!knows(B))continue;if(!by.has(B))by.set(B,[]);by.get(B).push(c);}
@@ -1709,10 +1709,8 @@ function renderDq(){const el=$("dq-box");if(!el)return;const GQ=ST.meta.gq||{},g
 /* ---------- session ---------- */
 let session=null,mapS=null,mapE=null,mapC=null;
 async function startSession(opt){const short=opt&&opt.short;
-  if(SAVED&&SAVED.day===dayNum()&&!short){session=SAVED.s;SAVED=null;refreshKnown();show("study");const p=session.cur;
-    if(p&&!session.answered&&p.key){session.n--;const L=p.learn;renderCard(p);}else nextCard();return;}
-  SAVED=null;
-  await loadCN();await loadEX().catch(()=>{});try{exAdopt();}catch(_){}rollDay();const t=dayNum(),rev=[],learn=[];
+  await loadCN();await loadEX().catch(()=>{});
+  if(sesResume(short))return;try{exAdopt();}catch(_){}rollDay();const t=dayNum(),rev=[],learn=[];
   for(const k in ST.cards){if(k[0]==="j"||k[0]==="J")continue; /* giros sueltos: ya no salen en Hoy (se estudian agrupados en las fichas de cada calle) */
     if(/^h\d+n$/.test(k))continue; /* «¿qué hito es?» escrito: ya no se pregunta */
     /* cadenas obligadas o giros de calles que aún no has aprendido: quedan en pausa hasta que aprendas sus calles */
@@ -1734,6 +1732,8 @@ async function startSession(opt){const short=opt&&opt.short;
     /* refuerzo: 10 tarjetas del barrio con peor nivel medio */
     const g=worstGroup();if(g){const ks=shuffle(g.items.filter(introduced).flatMap(o=>cardTypes(o).map(t=>o.key+t)).filter(k=>ST.cards[k]&&!rev.includes(k))).slice(0,10);rev.push(...ks);}}
   if(!reviewPhase()&&!short)for(const k of dkNewAll(lgBusy))learn.push({key:k,at:learn.length*2,step:0});
+  /* recorridos: los que ya han salido hoy cuentan (al acabar y volver a entrar no salen otros tantos) */
+  exq=Math.max(0,exq-(ST.meta.dExD===t?ST.meta.dEx||0:0));
   let news=nextNew(newBudget());
   /* día corto: lo más frágil primero (intervalo corto, fallos recientes), sin nuevas, 2-3 recorridos; el resto se reparte en los próximos 4 días */
   if(short){const N=Math.max(10,short*4-learn.length),fr=k=>{const c=ST.cards[k];return (c[1]||1)-3*(c[4]||0)-(c[11]?5:0)-Math.min(10,(t-c[0]))*.5;};
@@ -1741,7 +1741,7 @@ async function startSession(opt){const short=opt&&opt.short;
     rest.forEach((k,i)=>{const c=ST.cards[k];c[0]=t+1+Math.floor(4*i/Math.max(1,rest.length));touch(k);});
     rev.length=0;rev.push(...shuffle(keep));news=[];for(let i=learn.length-1;i>=0;i--)if(/^s\d+[dk]$/.test(learn[i].key)&&!ST.cards[learn[i].key])learn.splice(i,1);
     exq=opt.wk?0:short>=15?3:2;const m=ST.meta;if(!opt.wk)m.sd=(m.sd||[]).filter(d=>d>t-14&&d!==t).concat([t]);touchMeta();}
-  loadDR();session={rev,learn,news,cnews:[],cq:[],n:0,sinceNew:9,cur:null,answered:false,done:0,exq,exDone:0,short:short||0};
+  loadDR();session={rev,learn,news,cnews:[],cq:[],n:0,sinceNew:9,cur:null,answered:false,done:0,exq,exDone:0,short:short||0,bq:ST.meta.bq,ex0:ST.meta.extra||0};
   setTimeout(()=>{genKick();setTimeout(genKick,8000);},3000);
   refreshKnown();show("study");nextCard();
 }
@@ -1833,7 +1833,11 @@ function nextCard(){if(session)session.svOn=false;
   {const ib=document.getElementById("info2");if(ib)ib.style.display="none";}mapS.focus=null;mapS.focusRun=null;
   mapS.hl=[];mapS.pins=[];mapS.labels=[];mapS.onTap=null;mapS.showNames=false;mapS.showDir=false;mapS.route=null;mapS.extraDraw=null;mapS.chk=null;hideMap(false);s.hint=false;$("v-study").classList.remove("exdone","exq","exmode","wkq");
   $("st-left").textContent=p?"Quedan "+leftTxt(r0,true):"";
+  if(!s.practice&&!s.review){if(p&&p.type==="exh"){const m=ST.meta,t=dayNum();if(m.dExD!==t){m.dExD=t;m.dEx=0;}m.dEx++;touchMeta();}
+    if(p){SNAP=sesPack(s);sesSave();}else sesClear();}
   if(!p){s.ended=true;finish();return;}
+  showCard(p);}
+function showCard(p){
   if(p.type==="walk")renderWalk(p.w);else if(p.type==="intro")renderIntro(p.o);else if(p.type==="cintro")renderCIntro(p.items);else if(p.type==="bintro")renderBIntro(p.g,p.items,p.part,p.parts,p.prev);else if(p.type==="groute")renderGRoute(p.r);else if(p.type==="fintro")renderFIntro(p.ch);else if(p.type==="exh")renderExam("e"+p.i+"e");else renderCard(p);
 }
 const PT=[["sn","Nombrar vía"],["su","Ubicar vía"],["sd","Sentido de la vía"],["hn","Nombrar hito"],["hu","Ubicar hito"],["hc","Calle del hito · con mapa"],["hC","Calle del hito · sin mapa"],["jc","Conexiones · con mapa"],["jC","Conexiones · sin mapa"],["vf","Verdadero o falso · giros"],["rp","Ruta paso a paso"],["rd","Recorrido dictado"],["wk","Recorre la calle"],["rt","Recorrido de vías"]];
@@ -2186,10 +2190,42 @@ function finish(){
   mapS.fit(CITY,0);$("b-fin").onclick=exitStudy;if(tu)$("b-more10").onclick=async()=>{session=null;await startSession();session.studyEnd=Date.now()+6e5;};
   if(doneDay&&ST.meta.cel!==dayNum()&&session.done>0){ST.meta.cel=dayNum();touchMeta();celebrate();}
 }
-/* si sales de Hoy a mitad, al volver sigues con la misma tanda (mismo día) */
-let SAVED=null;
+/* Hoy se guarda en el dispositivo: si sales (o cierras la app) a mitad, el mismo día sigues con la misma tanda y en la misma tarjeta.
+   SNAP es la foto de la tanda justo al sacar la tarjeta que tienes delante; cuando ya la has contestado se guarda la tanda tal como queda. */
+let SNAP=null,sesLast="";
+function sesPack(s){const ref=(v,d)=>{if(v==null||typeof v!=="object")return typeof v==="function"?undefined:v;if(d>9)return undefined;
+    if(v instanceof Set)return {$s:[...v].map(x=>ref(x,d+1))};
+    if(v.key&&byKey[v.key]===v)return {$o:v.key};if(v.i!=null&&CNI.get(v.i)===v)return {$c:v.i};{const g=BG.indexOf(v);if(g>=0)return {$b:g};}if(v.s&&FC.includes(v))return {$f:FC.indexOf(v)};
+    if(Array.isArray(v))return v.map(x=>ref(x,d+1));if(v instanceof Node||v instanceof Map)return undefined;const o={};for(const k in v){const x=ref(v[k],d+1);if(x!==undefined)o[k]=x;}return o;};
+  const o=ref(s,0);o.rd=s.rev.map(k=>ST.cards[k]?ST.cards[k][0]:null);return o;}
+function sesOpen(j){let bad=0;const NO={},un=v=>{if(v==null||typeof v!=="object")return v;let r;
+    if(v.$s){return new Set(v.$s.map(un).filter(x=>x!==NO));}
+    if("$o" in v)r=byKey[v.$o];else if("$c" in v)r=CNI.get(v.$c);else if("$b" in v)r=BG[v.$b];else if("$f" in v)r=FC[v.$f];else if(Array.isArray(v))return v.map(un).filter(x=>x!==NO);
+    else{r={};for(const k in v){const x=un(v[k]);if(x!==NO)r[k]=x;else r[k]=null;}return r;}
+    if(!r){bad++;return NO;}return r;};
+  const c=j.cur;delete j.cur;const s=un(j);bad=0;s.cur=c?un(c):null;if(bad)s.cur=null;return s;}
+function sesSave(){const s=session;if(!s||s.practice||s.review||s.ended||!SNAP)return;
+  const live=s.answered&&s.cur&&s.cur.type!=="groute",o=live?sesPack(s):SNAP;if(live)o.cur=null;
+  const x=JSON.stringify(o);if(x===sesLast)return;sesLast=x;lsSet("ses",{day:dayNum(),s:o});}
+function sesClear(){SNAP=null;sesLast="";lsSet("ses",null);}
+function sesHas(){const v=lsGet("ses");return !!(v&&v.s&&v.day===dayNum());}
+function sesResume(short){if(!sesHas())return false;const v=lsGet("ses");if(short&&v.s.short!==short)return false;
+  let s;try{s=sesOpen(v.s);}catch(e){sesClear();return false;}
+  /* lo que se haya hecho mientras tanto en otro dispositivo ya no hace falta */
+  const rd=s.rd||[];s.rev=(s.rev||[]).filter((k,i)=>ST.cards[k]&&(rd[i]==null||ST.cards[k][0]===rd[i]));delete s.rd;
+  s.learn=(s.learn||[]).filter(l=>{const c=ST.cards[l.key];return l.re||!c||c[3]===0;});
+  s.news=(s.news||[]).filter(o=>!introduced(o));
+  /* si has cambiado de barrio o pedido más nuevas, se rehacen las que quedan por ver */
+  if(!s.short&&!s.chunkLeft&&(s.bq!==ST.meta.bq||(s.ex0||0)!==(ST.meta.extra||0))){rollDay();s.news=nextNew(newBudget());}s.bq=ST.meta.bq;s.ex0=ST.meta.extra||0;
+  if(s.chunkLeft>s.news.length)s.chunkLeft=s.news.length;
+  session=s;loadDR();refreshKnown();show("study");SNAP=null;
+  if(s.cur&&!s.answered){const p=s.cur;SNAP=sesPack(s);nextPrep();$("st-left").textContent=s.shownLeft!=null?"Quedan "+s.shownLeft:"";sesSave();showCard(p);}else nextCard();
+  setTimeout(genKick,3000);return true;}
+function nextPrep(){const s=session;s.svOn=false;s.wrote=false;s.layersOn=false;s.hint=false;const ib=$("info2");if(ib)ib.style.display="none";mapS.focus=null;mapS.focusRun=null;
+  mapS.hl=[];mapS.pins=[];mapS.labels=[];mapS.onTap=null;mapS.showNames=false;mapS.showDir=false;mapS.route=null;mapS.extraDraw=null;mapS.chk=null;hideMap(false);$("v-study").classList.remove("exdone","exq","exmode","wkq");}
+setInterval(sesSave,2500);window.addEventListener("pagehide",sesSave);document.addEventListener("visibilitychange",sesSave);
 function exitStudy(){const pr=session&&session.practice,rv=session&&session.review,bk=session&&session.back;
-  if(session&&!pr&&!rv&&session.cur&&!session.ended)SAVED={s:session,day:dayNum()};else SAVED=null;session=null;mapS.sat=false;mapS.focus=null;mapS.rvLines=null;mapS.rvSign=null;mapS.showLanes=false;flush();refreshKnown();renderHome();show(bk||(rv?"set":pr?"prac":"home"));if(sbUser)sbSync();}
+  if(session&&!pr&&!rv){if(session.ended)sesClear();else sesSave();}session=null;mapS.sat=false;mapS.focus=null;mapS.rvLines=null;mapS.rvSign=null;mapS.showLanes=false;flush();refreshKnown();renderHome();show(bk||(rv?"set":pr?"prac":"home"));if(sbUser)sbSync();}
 function grade(key,res,lr){snd(res===2?"ok":res===1?"half":"bad");
   mapS.showNames=true;mapS.draw(); /* res: 2 bien, 1 casi, 0 mal */
   if(session.practice){session.done++;if(res===2)session.ok++;else if(res===1){session.ok+=0.5;session.half=(session.half||0)+1;}
@@ -2254,9 +2290,9 @@ function renderBIntro(g,items,part,parts,prev){session.svOn=true;
   if(b[0]>b[2])add(0,0);mapS.fit([b[0]-150,b[1]-150,b[2]+150,b[3]+150],600);
   $("panel").innerHTML='<button class="btn primary block" id="b-ok">'+(part<parts?"Vistas: a practicar estas "+items.length:"Vistas: empezar")+'</button>';$("b-ok").onclick=nextCard;}
 function renderIntro(o){session.svOn=true;
-  mapS.showNames=true;
+  mapS.showNames=true;const nw=cardTypes(o).some(t=>!ST.cards[o.key+t]);   /* al volver a la misma presentación no se cuenta otra vez */
   for(const t of cardTypes(o)){if(!ST.cards[o.key+t]){ST.cards[o.key+t]=[dayNum(),0,230,0,0,nowMin()];}}
-  touch(o.key+cardTypes(o)[0]);ST.meta.dNew++;touchMeta();
+  if(nw){touch(o.key+cardTypes(o)[0]);ST.meta.dNew++;touchMeta();}
   const s=session,ts=cardTypes(o);ts.forEach((t,i)=>s.learn.push({key:o.key+t,at:s.n+6+i*3,step:0}));
   $("st-tag").textContent="Nueva";$("st-tag").className="tag new";if(o.bg>0)mapS.extraDraw=ringDraw(ADMB[BG[o.bg].b],COL.accent,1.6,[6,5]);
   $("prompt").innerHTML='<div class="q">'+(o.kind==="s"?"Vía":"Hito")+" · "+esc(zoneName(o))+'</div><div class="placa">'+esc(o.n)+"</div>"+(o.kind==="h"&&o.a?'<div class="extra">'+esc(o.a)+"</div>":"");
@@ -2528,7 +2564,7 @@ function cnSV(c){const q=(c.q&&c.q.length?c.q[c.q.length-1]:c.f)||[c.x,c.y];let 
   const P=[c.x-dx*Math.min(15,l),c.y-dy*Math.min(15,l)],ll=toLL(P[0],P[1]),hd=(Math.atan2(dx,dy)*180/Math.PI+360)%360;return svLink(ll[0],ll[1],hd);}
 const svBtn=c=>'<a class="rep-link sv-l" href="'+cnSV(c)+'" target="_blank" rel="noopener" onclick="event.stopPropagation()">📷 Street View</a>';
 function renderCIntro(items){session.svOn=true;
-  const s=session,t=dayNum();items.forEach((c,i)=>{const k="j"+c.i+"j";if(!ST.cards[k]){ST.cards[k]=[t,0,230,0,0,nowMin(),1,0];touch(k);}ST.meta.dCon=(ST.meta.dCon||0)+1;s.learn.push({key:k,at:s.n+6+i*3,step:0});});touchMeta();
+  const s=session,t=dayNum();items.forEach((c,i)=>{const k="j"+c.i+"j";if(!ST.cards[k]){ST.cards[k]=[t,0,230,0,0,nowMin(),1,0];touch(k);ST.meta.dCon=(ST.meta.dCon||0)+1;}s.learn.push({key:k,at:s.n+6+i*3,step:0});});touchMeta();
   const c0=items[0],A=cnA(c0),isH=c0.a[0]==="h",V=isH?cnV(c0):A;
   $("st-tag").textContent="Conexiones";$("st-tag").className="tag new";
   $("prompt").innerHTML='<div class="q">'+(isH?"Saliendo de":"Desde")+" "+esc(A.n)+'</div><div class="extra">'+(isH?"La primera vía del temario a la que llegas por "+esc(V.n)+" en cada sentido.":"A qué vías del temario puedes pasar (en verde) y a cuáles no (en rojo).")+'</div><div class="cn-list">'+items.map((c,i)=>'<div class="cn-it" style="--cc:#334155"><b>'+(i+1)+'</b><span>'+esc(cnWhy(c))+' '+svBtn(c)+'</span></div>').join("")+"</div>";
@@ -2928,7 +2964,7 @@ async function exLapse(q,j){try{const its=exItems(q,q.o[j]);await ensureTiles(it
   if(n)touchMeta();}catch(e){}}
 /* recorridos generados en el móvil: antes de enseñarlos se comprueban con los datos de ahora (si un giro se ha corregido desde entonces, la pregunta ya no vale y se retira) */
 async function gxValidate(q){try{for(let j=0;j<q.o.length;j++){if(q.rd&&j!==q.c)continue;const R=await checkRoute(exItems(q,q.o[j]),false);const v=R.steps.every(x=>x.ok);
-    if(j===q.c&&!v)return false;if(j!==q.c&&v&&q.k!=="dist")return false;}return true;}catch(_){return true;}}
+    if(j===q.c&&(!v||R.utL))return false;if(j!==q.c&&v&&q.k!=="dist")return false;}return true;}catch(_){return true;}}
 function gxDrop(i,key){const n=i-GXB;if(GX[n])GX[n].del=1;lsSet("gx",GX);syncDirty=true;if(ST.cards[key]){delete ST.cards[key];persistAll();}}
 function renderExam(key){
   const i=+key.slice(1,-1),q=EX[i];if(!q){nextCard();return;}
@@ -3600,11 +3636,17 @@ async function checkRoute(items,prio,lax){RLAX=!!lax;
   let firstN=null,lastN=null;
   const addPath=(path,si0)=>{let cur=null;if(path&&path.length){if(firstN===null)firstN=path[0][0];lastN=path[path.length-1][1];}for(const [a,b,f] of path){let si=-1;for(let i=0;i<items.length;i++)if(member(items[i],a,b)){si=i;break;}
       const st=(f===2||f===3||f==="rev"||f===1||(f===5&&!prio))?"bad":"ok";const key=st+"|"+si;if(cur&&cur.key===key){cur.pts.push(xy(b));}else{cur={key,st,si,pts:[xy(a),xy(b)]};segs.push(cur);}}};
-  let warn=false;
+  let warn=false,utL=0;
   while(start<items.length-1){const sub=items.slice(start);let lastOk=null,fail=null;
     /* no vale dar la vuelta por calles que no se nombran (bajar y volver a subir por la misma calle) */
     const hasRev=(p,its)=>{const pos=new Map();for(let j=0;j<p.length;j++){const m=p[j],r=pos.get(m[1]+","+m[0]);
-      if(r!=null)for(let t=r;t<=j;t++){const [a,b2]=p[t];if(!its.some(it=>member(it,a,b2)))return true;}pos.set(m[0]+","+m[1],j);}return false;};
+      if(r!=null)for(let t=r;t<=j;t++){const [a,b2]=p[t];if(!its.some(it=>member(it,a,b2)))return true;}pos.set(m[0]+","+m[1],j);}
+      /* ni salirse de una vía por tramos que no se citan, dar la vuelta y volver a ella en sentido contrario («Bailén – Mayor» yendo a dar la vuelta a Plaza de España). En una glorieta pegada (menos de 300 m) se admite, como en el examen, pero queda apuntado (utL) para no usarlo en una respuesta buena */
+      const xyv=e=>{const a=NODE.get(e[0]),b=NODE.get(e[1]);return [b[0]-a[0],b[1]-a[1]];};
+      for(let j=1;j<p.length;j++){if(its.some(it=>member(it,p[j][0],p[j][1])))continue;let t=j,L=0;while(t<p.length&&!its.some(it=>member(it,p[t][0],p[t][1]))){const d=xyv(p[t]);L+=Math.hypot(d[0],d[1]);t++;}
+        if(t<p.length&&L>80){const it=its.find(it=>member(it,p[j-1][0],p[j-1][1])&&member(it,p[t][0],p[t][1]));if(it){const a=xyv(p[j-1]),b=xyv(p[t]),c=(a[0]*b[0]+a[1]*b[1])/((Math.hypot(a[0],a[1])*Math.hypot(b[0],b[1]))||1);if(c<-.5){if(L>300)return true;utL=Math.max(utL,L);}}}
+        j=t;}
+      return false;};
     for(let k=2;k<=sub.length;k++){const p=routeSearch(sub.slice(0,k),{st:base,ped:prio});if(p&&!hasRev(p,sub.slice(0,k))){lastOk=p;continue;}fail=k;break;}
     if(fail===null){addPath(lastOk);if(lastOk.some(m=>m[2]===4))warn=true;for(let i=0;i<sub.length-1;i++)steps.push({ok:true});break;}
     for(let i=0;i<fail-2;i++)steps.push({ok:true});
@@ -3633,7 +3675,7 @@ async function checkRoute(items,prio,lax){RLAX=!!lax;
   /* que la línea empiece en el punto 1 y acabe en el último: tramo por la propia calle hasta el hito
      (o, si se empieza en una calle, un trozo de esa calle antes del primer cruce) */
   try{const lead=leadPaths(items,firstN,lastN);if(lead.a)segs.unshift({st:"ok",si:0,pts:lead.a});if(lead.b)segs.push({st:"ok",si:items.length-1,pts:lead.b});}catch(e){}
-  return {names:items.map(i=>i.n),items,steps,segs,warn};}
+  return {names:items.map(i=>i.n),items,steps,segs,warn,utL};}
 function sidEdges(sid){const E=[],sn=new Set();const L=SIDX.get(sid)||[];for(let i=0;i<L.length;i+=2)for(const [a,b] of [[L[i],L[i+1]],[L[i+1],L[i]]])if(ESID.get(a+","+b)===sid&&!sn.has(a+","+b)&&sn.add(a+","+b))E.push([a,b,(ADJ.get(a)||[]).some(x=>x[0]===b)]);return E;}
 function streetDij(E,from,goal,legalOnly){const nb=new Map();for(const [a,b,lg] of E){if(legalOnly&&!lg)continue;if(!nb.has(a))nb.set(a,[]);nb.get(a).push(b);if(!legalOnly){if(!nb.has(b))nb.set(b,[]);nb.get(b).push(a);}}
   const D=new Map([[from,0]]),P=new Map(),Q=[from];while(Q.length){Q.sort((x,y)=>D.get(x)-D.get(y));const u=Q.shift();if(u===goal)break;const pu=NODE.get(u);for(const v of nb.get(u)||[]){const pv=NODE.get(v);if(!pu||!pv)continue;const d=D.get(u)+Math.hypot(pu[0]-pv[0],pu[1]-pv[1]);if(d<(D.has(v)?D.get(v):1e18)&&d<3000){D.set(v,d);P.set(v,u);Q.push(v);}}}
@@ -3804,7 +3846,7 @@ function renderHome(){try{renderReview();}catch(e){}
   rollDay();const due=countDue(),nb=Math.min(newBudget(),nextNew(999).length);
   let lrn=0;for(const k in ST.cards)if(ST.cards[k][3]===0)lrn++;
   $("s-due").textContent=due;$("s-new").textContent=nb;$("s-streak").textContent=(ST.meta.lastDay>=dayNum()-1)?ST.meta.streak:0;
-  const nc=reviewPhase()?0:dkNewAll(new Set()).length;const any=due+nb+lrn+nc>0;$("b-study").disabled=!any;$("short-row").style.display=due>15?"flex":"none";{const sd=(ST.meta.sd||[]).filter(d=>d>dayNum()-5).length,el=$("short-note");el.hidden=sd<3;if(sd>=3)el.textContent="Llevas "+sd+" días cortos en los últimos 5: los repasos se van acumulando. Cuando puedas, haz un día completo.";}$("b-study").textContent=any?(ST.meta.dRev?"Seguir estudiando":"Estudiar ahora"):"Hecho por hoy";
+  const nc=reviewPhase()?0:dkNewAll(new Set()).length;const any=due+nb+lrn+nc>0||sesHas();$("b-study").disabled=!any;$("short-row").style.display=due>15?"flex":"none";{const sd=(ST.meta.sd||[]).filter(d=>d>dayNum()-5).length,el=$("short-note");el.hidden=sd<3;if(sd>=3)el.textContent="Llevas "+sd+" días cortos en los últimos 5: los repasos se van acumulando. Cuando puedas, haz un día completo.";}$("b-study").textContent=any?(ST.meta.dRev||sesHas()?"Seguir estudiando":"Estudiar ahora"):"Hecho por hoy";
   const wk=weekSim(),wd=simToday();$("wk-skip").hidden=!wk;if(wk){$("b-study").disabled=false;$("b-study").textContent="Hacer el simulacro semanal";}if(wk||wd)$("short-row").style.display="none";
   let intro=0,lr=0,si=0,hi=0;for(const o of S){if(introduced(o)){intro++;si++;if(learned(o))lr++;}}for(const o of H){if(introduced(o)){intro++;hi++;if(learned(o))lr++;}}
   $("b-more").style.display=(!nb&&intro<TOTAL)?"":"none";
@@ -3962,7 +4004,7 @@ function clrSkip(k,r){migrateMeta();const C=ST.meta.clr;if(!C)return false;let g
 async function clearBarrio(gi){try{await loadCN();}catch(_){}
   let n=0;for(const k of Object.keys(ST.cards)){let g=keyBarrio(k);if(g==null)continue;if(!Array.isArray(g))g=[g];if(g.includes(gi)){delete ST.cards[k];n++;}}
   ST.meta.clr=ST.meta.clr||{};ST.meta.clr[gi]=nowMin();if(ST.meta.bq===gi)delete ST.meta.bq;
-  SAVED=null;persistAll();touchMeta();flush();refreshKnown();renderHome();renderBz();
+  sesClear();persistAll();touchMeta();flush();refreshKnown();renderHome();renderBz();
   if(sbUser){sbBusy=true;sbPush().catch(()=>{}).then(()=>{sbBusy=false;syncDirty=false;});}return n;}
 function renderBz(){const sel=$("bz-sel");if(!sel)return;sel.innerHTML="";
   BG.forEach((g,gi)=>{if(gi<1)return;const n=g.items.filter(introduced).length;if(!n)return;const o=document.createElement("option");o.value=gi;o.textContent=g.name+(g.dist?" ("+g.dist.replace(/^\d+ /,"")+")":"")+" · "+n+" / "+g.items.length;sel.appendChild(o);});
@@ -4539,7 +4581,7 @@ $("app-ver").textContent=APPVER;try{$("sp-v").textContent="v"+APPVER;}catch(_){}
 /* versión nueva publicada: si la app lleva días abierta (en segundo plano), se actualiza sola al volver y no estar a mitad de algo */
 let VCHK=0;async function checkVer(){if(Date.now()-VCHK<20*60e3||!/^https?:$/.test(location.protocol))return;VCHK=Date.now();
   try{const r=await fetch("version.json?"+Date.now(),{cache:"no-store"});if(!r.ok)return;const j=await r.json();if(!j.v||j.v===APPVER)return;
-    const busy=(session&&!session.ended&&(session.done||0)>0&&$("v-study").classList.contains("on"))||!!SAVED;
+    const busy=(session&&!session.ended&&(session.done||0)>0&&$("v-study").classList.contains("on"));
     if(!busy){persistAll&&persistAll();location.reload();return;}
     if(!$("upd-bar")){const d=document.createElement("div");d.id="upd-bar";d.className="upd-bar";d.textContent="Hay una versión nueva ("+j.v+"). Toca aquí para actualizar.";d.onclick=()=>{try{persistAll();}catch(_){}location.reload();};document.body.appendChild(d);}}catch(_){}}
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")checkVer();});setInterval(checkVer,30*60e3);setTimeout(checkVer,15e3);
