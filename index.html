@@ -357,7 +357,7 @@ textarea{width:100%;min-height:90px;font:12px/1.3 ui-monospace,Menlo,monospace;b
   <div class="sp-logo"><span class="sp-ring"></span><img src="icon-192.png" alt=""></div>
   <div class="sp-t">Callejero<b>Bomberos Madrid</b></div>
   <div class="sp-bar"><i></i></div>
-  <div class="sp-v" id="sp-v">v0.3.73</div>
+  <div class="sp-v" id="sp-v">v0.3.74</div>
 </div></div>
 <style>
 #splash{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:var(--bg);transition:opacity .45s cubic-bezier(.4,0,.2,1),visibility .45s}
@@ -1423,7 +1423,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.3.73";
+const APPVER="0.3.74";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -1663,7 +1663,7 @@ async function renderDir(o,key,p){const s0=session;$("prompt").innerHTML='<p cla
 /* ¿desde esta vía se puede pasar a esa otra? (en un recorrido, dos vías seguidas tienen que tocarse y el paso tiene que estar permitido) */
 function cardTocan(o,key,p){cnPairs();const P=window._CNP;if(!P)return false;
   const by=new Map();for(const c of CN){if(c.a!=="s"+o.i||c.k===4||hwConn(c))continue;const B=cnB(c);if(!B||B.n===o.n||B.tun||!knows(B))continue;if(!by.has(B))by.set(B,[]);by.get(B).push(c);}
-  const yes=[],forb=[];for(const [B,L] of by){const ok=L.filter(c=>c.s===0);if(ok.length)yes.push([B,ok]);else forb.push([B,L]);}
+  const yes=[],forb=[];for(const [B,L] of by){const ok=L.filter(c=>c.s===0);if(ok.length)yes.push([B,ok]);else if(!isPlz(B)&&!isPlz(o))/* si una calle pasa o no por una plaza se puede discutir: esas no se preguntan */forb.push([B,L]);}
   const nb=x=>Math.max(0,Math.max(o.b[0]-x.b[2],x.b[0]-o.b[2]))+Math.max(0,Math.max(o.b[1]-x.b[3],x.b[1]-o.b[3]));
   const no=nearest(o,S,30).filter(x=>x!==o&&x.n!==o.n&&!x.tun&&!isHwS(x)&&knows(x)&&!P.has(o.key+"|"+x.key)&&!P.has(x.key+"|"+o.key)&&!touches(o,x,40)&&nb(x)<250).map(x=>[x,null]);
   const K=[["si",yes,.4],["giro",forb,.35],["no",no.slice(0,5),.25]].filter(x=>x[1].length);if(!K.length)return false;
@@ -2967,8 +2967,12 @@ async function exLapse(q,j){try{const its=exItems(q,q.o[j]);await ensureTiles(it
     for(const nm of [a,b]){const o=S.find(z=>z.n===nm);if(o&&(softLapse(o.key+"u")||softLapse(o.key+"n")))n++;}});
   if(n)touchMeta();}catch(e){}}
 /* recorridos generados en el móvil: antes de enseñarlos se comprueban con los datos de ahora (si un giro se ha corregido desde entonces, la pregunta ya no vale y se retira) */
-async function gxValidate(q){try{for(let j=0;j<q.o.length;j++){if(q.rd&&j!==q.c)continue;const R=await checkRoute(exItems(q,q.o[j]),false);const v=R.steps.every(x=>x.ok);
-    if(j===q.c&&(!v||R.utL))return false;if(j!==q.c&&v&&q.k!=="dist")return false;}return true;}catch(_){return true;}}
+/* «el más corto»: la diferencia tiene que verse; como poco 300 m y un 10 % más */
+const distGap=l=>Math.max(300,l*.1);
+const routeLen=R=>{let l=0;for(const s of R.segs)for(let i=1;i<s.pts.length;i++)l+=Math.hypot(s.pts[i][0]-s.pts[i-1][0],s.pts[i][1]-s.pts[i-1][1]);return l;};
+async function gxValidate(q){try{const DL=[];for(let j=0;j<q.o.length;j++){if(q.rd&&j!==q.c)continue;const R=await checkRoute(exItems(q,q.o[j]),false);const v=R.steps.every(x=>x.ok);
+    if(j===q.c&&(!v||R.utL))return false;if(j!==q.c&&v&&q.k!=="dist")return false;if(v&&q.k==="dist")DL[j]=routeLen(R);}
+  if(q.k==="dist"&&DL.some((l,j)=>j!==q.c&&l<DL[q.c]+distGap(DL[q.c])))return false;return true;}catch(_){return true;}}
 function gxDrop(i,key){const n=i-GXB;if(GX[n])GX[n].del=1;lsSet("gx",GX);syncDirty=true;if(ST.cards[key]){delete ST.cards[key];persistAll();}}
 function renderExam(key){
   const i=+key.slice(1,-1),q=EX[i];if(!q){nextCard();return;}
@@ -3404,7 +3408,7 @@ function hideMap(on,onHint){const nm=$("nomap");nm.hidden=!on;$("v-study").class
 /* ---------- errores de corrección reportados por el usuario ---------- */
 let REP=lsGet("reports")||{list:[],del:[]};
 /* lo que ya he corregido: errores reportados hasta esta fecha y señales ya revisadas */
-const REPDONE=Date.parse("2026-12-08T12:00:00+01:00");
+const REPDONE=Date.parse("2026-12-24T14:20:00+01:00");
 {let ch=false;for(const r of REP.list)if(r.id<=REPDONE&&!REP.del.includes(r.id)){REP.del.push(r.id);ch=true;}if(ch)lsSet("reports",REP);}
 function saveRep(){lsSet("reports",REP);syncDirty=true;}
 /* enviar el reporte a Supabase (solo con sesión de Google); el texto queda guardado en local para aplicar los cambios del editor */
@@ -3607,9 +3611,12 @@ const TMN=new Set();function routeSearch(items,opt){if(!TMN.size)for(const o of 
   if(it0.hito&&it0.o&&it0.o.x!=null){const hx=+it0.o.x,hy=+it0.o.y,nr=(n,r)=>{const p=NODE.get(n);return p&&Math.hypot(p[0]-hx,p[1]-hy)<=r;};
     /* su calle cerca del hito (la del Excel; las coordenadas a veces están algo desplazadas) y, además, cualquier calle a menos de 60 m */
     let own=[];for(const r of [80,160,400,900]){own=starts.filter(([a,b])=>nr(a,r)||nr(b,r));if(own.length)break;}
-    /* se sale desde el hito por la calzada que tiene al lado y en su sentido: solo los tramos más cercanos (no se puede «aparecer» 80 m más allá) */
+    /* se sale desde el hito por el tramo que tiene al lado: solo los más cercanos (no se puede «aparecer» 80 m más allá) */
     {const sd=(a,b)=>{const P=NODE.get(a),Q=NODE.get(b);if(!P||!Q)return 1e9;const dx=Q[0]-P[0],dy=Q[1]-P[1],L=dx*dx+dy*dy,t=L?Math.max(0,Math.min(1,((hx-P[0])*dx+(hy-P[1])*dy)/L)):0;return Math.hypot(P[0]+t*dx-hx,P[1]+t*dy-hy);};
-      if(own.length){const dm=Math.min(...own.map(([a,b])=>sd(a,b)));own=own.filter(([a,b])=>sd(a,b)<=dm+12);}}
+      if(own.length){const dm=Math.min(...own.map(([a,b])=>sd(a,b)));const near=own.filter(([a,b])=>sd(a,b)<=dm+12);
+        /* y por la otra calzada, a la altura del hito: se puede salir en los dos sentidos */
+        const dir=([a,b])=>{const P=NODE.get(a),Q=NODE.get(b);return [Q[0]-P[0],Q[1]-P[1]];},v=near.map(dir),op=own.filter(z=>{if(near.includes(z)||sd(z[0],z[1])>dm+HTW)return false;const w=dir(z);return v.every(u=>u[0]*w[0]+u[1]*w[1]<0);});
+        const d2=op.length?Math.min(...op.map(([a,b])=>sd(a,b))):0;own=near.concat(op.filter(([a,b])=>sd(a,b)<=d2+12));}}
     const f=[];const gi={pt:[hx,hy]};if(!own.length)for(const [a,b] of candEdges(gi,ADJ))if(nr(a,60)||nr(b,60))f.push([a,b,0]);if(opt.ped)for(const [a,b] of candEdges(gi,PADJ))if(nr(a,60)||nr(b,60))f.push([a,b,"ped"]);
     const all=own.concat(f);if(all.length){starts.length=0;starts.push(...all);}}
   for(const [a,b,f] of starts){let [st,c]=adv(0,a,b,0)||[0,0];const k=a+","+b+","+st+","+0;if(!best.has(k)){best.set(k,0);par.set(k,[null,[[a,b,f]]]);push(0,k,[a,b,st,0]);}}
@@ -3696,15 +3703,21 @@ function streetDij(E,from,goal,legalOnly){const nb=new Map();for(const [a,b,lg] 
   const D=new Map([[from,0]]),P=new Map(),Q=[from];while(Q.length){Q.sort((x,y)=>D.get(x)-D.get(y));const u=Q.shift();if(u===goal)break;const pu=NODE.get(u);for(const v of nb.get(u)||[]){const pv=NODE.get(v);if(!pu||!pv)continue;const d=D.get(u)+Math.hypot(pu[0]-pv[0],pu[1]-pv[1]);if(d<(D.has(v)?D.get(v):1e18)&&d<3000){D.set(v,d);P.set(v,u);Q.push(v);}}}
   if(!D.has(goal))return null;const out=[];let x=goal;while(x!==undefined){const p=NODE.get(x);out.push([p[0],p[1]]);x=P.get(x);}return out.reverse();}
 function leadPaths(items,firstN,lastN){const res={};if(firstN===null)return res;
-  const near=(E,x,y)=>{let bd=1e18,bn=null;for(const [a,b] of E)for(const n of [a,b]){const p=NODE.get(n);if(!p)continue;const d=(p[0]-x)**2+(p[1]-y)**2;if(d<bd){bd=d;bn=n;}}return bn;};
+  /* desde el hito (o hasta él) por la propia calle: vale cualquiera de los dos sentidos a su altura, así que se prueban los puntos de las dos calzadas y se coge el más corto */
+  const lead1=(E,o,nd,end)=>{const M=new Map();for(const [a,b] of E)for(const n of [a,b]){const p=NODE.get(n);if(p&&!M.has(n))M.set(n,Math.hypot(p[0]-o.x,p[1]-o.y));}
+    if(!M.size)return null;
+    /* el punto de la calle a la altura del hito, en cada sentido */
+    let dm=1e9;const L=[];for(const [a,b,lg] of E){if(!lg)continue;const P=NODE.get(a),Q=NODE.get(b);if(!P||!Q)continue;const dx=Q[0]-P[0],dy=Q[1]-P[1],l=dx*dx+dy*dy,t=l?Math.max(0,Math.min(1,((o.x-P[0])*dx+(o.y-P[1])*dy)/l)):0,q=[P[0]+t*dx,P[1]+t*dy],d=Math.hypot(q[0]-o.x,q[1]-o.y);dm=Math.min(dm,d);L.push([d,a,b,q]);}
+    let best=null,bl=1e18;for(const [d,a,b,q] of L.filter(z=>z[0]<dm+HTW).sort((x,y)=>x[0]-y[0]).slice(0,14)){const p=end?streetDij(E,nd,a,true):streetDij(E,b,nd,true);if(!p)continue;const pp=end?p.concat([q]):[q].concat(p);let l=d;for(let i=1;i<pp.length;i++)l+=Math.hypot(pp[i][0]-pp[i-1][0],pp[i][1]-pp[i-1][1]);if(l<bl){bl=l;best=pp;}}
+    if(best)return best;let n0=null,bd=1e18;for(const [n,d] of M)if(d<bd){bd=d;n0=n;}if(n0===nd)return null;return end?streetDij(E,nd,n0,false):streetDij(E,n0,nd,false);};
   const A=items[0],B=items[items.length-1];
   if(A&&A.sid>=0){const E=sidEdges(A.sid);
-    if(A.hito){const n0=near(E,A.o.x,A.o.y);if(n0!==null&&n0!==firstN){const p=streetDij(E,n0,firstN,true)||streetDij(E,n0,firstN,false);if(p)res.a=[[A.o.x,A.o.y]].concat(p);}}
+    if(A.hito){const p=lead1(E,A.o,firstN,false);if(p)res.a=[[A.o.x,A.o.y]].concat(p);}
     else{/* calle de salida: unos 120 m de esa calle antes de donde empieza el recorrido */
       const inc=new Map();for(const [a,b,lg] of E){if(lg){if(!inc.has(b))inc.set(b,[]);inc.get(b).push(a);}}
       const pts=[];let cur=firstN,acc=0,seen=new Set([cur]);while(acc<120){const ps=(inc.get(cur)||[]).filter(p=>!seen.has(p));if(!ps.length)break;const p=ps[0],P1=NODE.get(p),P2=NODE.get(cur);acc+=Math.hypot(P1[0]-P2[0],P1[1]-P2[1]);pts.unshift([P1[0],P1[1]]);seen.add(p);cur=p;}
       if(pts.length){const f=NODE.get(firstN);pts.push([f[0],f[1]]);res.a=pts;}}}
-  if(B&&B.sid>=0&&B.hito&&lastN!==null){const E=sidEdges(B.sid);const n1=near(E,B.o.x,B.o.y);if(n1!==null&&n1!==lastN){const p=streetDij(E,lastN,n1,true)||streetDij(E,lastN,n1,false);if(p)res.b=p.concat([[B.o.x,B.o.y]]);}}
+  if(B&&B.sid>=0&&B.hito&&lastN!==null){const E=sidEdges(B.sid);const p=lead1(E,B.o,lastN,true);if(p)res.b=p.concat([[B.o.x,B.o.y]]);}
   return res;}
 const CHK={names:[],veh:"t"};
 const CHKCOL=["#2563eb","#9333ea","#ea580c","#0891b2","#db2777","#65a30d"];
@@ -4247,11 +4260,13 @@ function dvEnd(t){if(t==="h"){for(let k=0;k<50;k++){const h=dvRand(H);if(h.st>=0
   if(t==="c"){for(let k=0;k<80;k++){const c=dvRand(CN);const A=String(c.a)[0]==="s"?+String(c.a).slice(1):null;if(A==null||!byKey["s"+A]||!byKey["s"+c.b])continue;
       const a=byKey["s"+A],b=byKey["s"+c.b];return {t,n:a.n+" con "+b.n,xy:[c.x,c.y],sids:[A,c.b],a2:[A,c.b]};}}
   for(let k=0;k<50;k++){const o=dvRand(S);if(o.c&&o.b)return {t:"s",n:o.n,xy:o.c,sids:[o.i]};}return null;}
-function dvNodes(e,R,end){if(e.t==="h"||e.t==="c"){/* hitos y cruces: solo el tramo más cercano, por la calzada de ese lado; se sale (o se llega) en su sentido */
-    let best=null;const x=e.xy[0],y=e.xy[1];for(const [k,v] of ESID){if(!e.sids.includes(v))continue;const [a,b]=k.split(",").map(Number),P=NODE.get(a),Q=NODE.get(b);if(!P||!Q)continue;
-      const dx=Q[0]-P[0],dy=Q[1]-P[1],L=dx*dx+dy*dy,t=L?Math.max(0,Math.min(1,((x-P[0])*dx+(y-P[1])*dy)/L)):0,d=Math.hypot(P[0]+t*dx-x,P[1]+t*dy-y);
+const HTW=45;/* ancho máximo entre las dos calzadas de una calle, a la altura de un hito */
+function dvNodes(e,R,end){if(e.t==="h"||e.t==="c"){/* hitos y cruces: el tramo más cercano; en los hitos se puede salir (o llegar) en cualquiera de los dos sentidos de la calle, a la altura del hito */
+    let best=null;const all=[];const x=e.xy[0],y=e.xy[1];for(const [k,v] of ESID){if(!e.sids.includes(v))continue;const [a,b]=k.split(",").map(Number),P=NODE.get(a),Q=NODE.get(b);if(!P||!Q)continue;
+      const dx=Q[0]-P[0],dy=Q[1]-P[1],L=dx*dx+dy*dy,t=L?Math.max(0,Math.min(1,((x-P[0])*dx+(y-P[1])*dy)/L)):0,d=Math.hypot(P[0]+t*dx-x,P[1]+t*dy-y);if(e.t==="h"&&d<R)all.push([d,a,b,dx,dy]);
       if(d<R&&(!best||d<best.d-1))best={d,L:[[a,b]]};else if(best&&Math.abs(d-best.d)<=1)best.L.push([a,b]);}
-    if(best){const o=best.L.map(z=>end?z[0]:z[1]).filter(n=>ADJ.has(n)||PRED.has(n));if(o.length)return [...new Set(o)];}}
+    if(best){if(e.t==="h"&&best.L.length===1){const [a0,b0]=best.L[0],P=NODE.get(a0),Q=NODE.get(b0),ux=Q[0]-P[0],uy=Q[1]-P[1];let op=null;for(const z of all)if(z[0]<best.d+HTW&&z[3]*ux+z[4]*uy<0&&(!op||z[0]<op[0]))op=z;if(op)best.L.push([op[1],op[2]]);}
+      const o=best.L.map(z=>end?z[0]:z[1]).filter(n=>ADJ.has(n)||PRED.has(n));if(o.length)return [...new Set(o)];}}
   const out=[];for(const [k,v] of ESID){if(!e.sids.includes(v))continue;const a=+k.split(",")[0],p=NODE.get(a);if(p&&Math.hypot(p[0]-e.xy[0],p[1]-e.xy[1])<R&&ADJ.has(a))out.push(a);}return [...new Set(out)];}
 function dvPath(A,B,opt={}){const goal=new Set(B),D=new Map(),P=new Map(),pq=[];const push=(c,n)=>{pq.push([c,n]);let i=pq.length-1;while(i>0){const j=(i-1)>>1;if(pq[j][0]<=pq[i][0])break;[pq[i],pq[j]]=[pq[j],pq[i]];i=j;}};
   const pop=()=>{const t=pq[0],l=pq.pop();if(pq.length){pq[0]=l;let i=0;for(;;){const a=2*i+1,b=a+1;let m=i;if(a<pq.length&&pq[a][0]<pq[m][0])m=a;if(b<pq.length&&pq[b][0]<pq[m][0])m=b;if(m===i)break;[pq[i],pq[m]]=[pq[m],pq[i]];i=m;}}return t;};
@@ -4337,7 +4352,7 @@ async function dvCompose(){const {ok,bad}=DV.pool,sh=a=>a.sort(()=>Math.random()
   /* ninguna incorrecta mucho más larga que la buena (en «el más corto» nadie elegiría una vuelta enorme) */
   const fits=(c,b)=>b.ids.length<=c.ids.length*1.5+2&&(!b.l||!c.l||b.l<=c.l*(DV.k==="dist"?1.5:2));
   const pickBad=(c,n)=>{const m=mast(c);DV.mast=m;const h=m>=.75?n:m>=.5?1:0;const out=hardPick(c,h).filter(b=>fits(c,b));for(const b of badPick(n+4))if(out.length<n&&!out.includes(b)&&fits(c,b))out.push(b);for(const b of bad)if(out.length<n&&!out.includes(b)&&fits(c,b))out.push(b);return out.slice(0,n);};
-  if(DV.k==="dist"){const c=ok[0],alt=ok.slice(1);O=[c].concat(alt.length&&Math.random()<.5?[alt[0]].concat(pickBad(c,1)):pickBad(c,2));if(O.length<3)O=[c].concat(sh(alt.concat(bad).filter(b=>fits(c,b))).slice(0,2));if(O.length<3)return "Faltan opciones (prueba otros puntos)";O.forEach((o,i)=>o.w=i===0?"ok":o.w==="ok"?"largo":o.w);}
+  if(DV.k==="dist"){const c=ok[0],alt=ok.slice(1).filter(o=>o.l>=c.l+distGap(c.l));O=[c].concat(alt.length&&Math.random()<.5?[alt[0]].concat(pickBad(c,1)):pickBad(c,2));if(O.length<3)O=[c].concat(sh(alt.concat(bad).filter(b=>fits(c,b))).slice(0,2));if(O.length<3)return "Faltan opciones (prueba otros puntos)";O.forEach((o,i)=>o.w=i===0?"ok":o.w==="ok"?"largo":o.w);}
   else{const ug=ok.slice(1).filter(o=>o.ids.length>=ok[0].ids.length+1);const c=ug.length&&Math.random()<.85?dvRand(ug):ok.length>1&&Math.random()<.6?dvRand(ok.slice(1)):ok[0];if(bad.length<2)return "Faltan incorrectas (prueba otros puntos)";O=[c].concat(pickBad(c,2));if(O.length<3)return "Faltan incorrectas parecidas";}
   {const J=(a,b)=>{const A=new Set(a),B=new Set(b);let n=0;for(const x of A)if(B.has(x))n++;return n/(new Set([...a,...b]).size||1);};
    for(let i=0;i<O.length;i++)for(let j=i+1;j<O.length;j++)if(J(O[i].ids,O[j].ids)>0.92&&O[i].w!=="cont"&&O[j].w!=="cont")return "Opciones demasiado parecidas";}
