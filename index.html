@@ -357,7 +357,7 @@ textarea{width:100%;min-height:90px;font:12px/1.3 ui-monospace,Menlo,monospace;b
   <div class="sp-logo"><span class="sp-ring"></span><img src="icon-192.png" alt=""></div>
   <div class="sp-t">Callejero<b>Bomberos Madrid</b></div>
   <div class="sp-bar"><i></i></div>
-  <div class="sp-v" id="sp-v">v0.3.71</div>
+  <div class="sp-v" id="sp-v">v0.3.72</div>
 </div></div>
 <style>
 #splash{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:var(--bg);transition:opacity .45s cubic-bezier(.4,0,.2,1),visibility .45s}
@@ -694,7 +694,7 @@ window.addEventListener("load",hide);setTimeout(hide,4000);})();</script>
 
 <script src="data/mapa.071fb27c23.js"></script>
 <script src="data/areas.a275c11354.js"></script>
-<script src="data/giros.9d6fed44a7.js"></script>
+<script src="data/giros.54c90793ef.js"></script>
 <script src="data/senales.ef6ad871d8.js"></script>
 <script>
 "use strict";
@@ -1423,7 +1423,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.3.71";
+const APPVER="0.3.72";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -3587,8 +3587,8 @@ const TMN=new Set();function routeSearch(items,opt){if(!TMN.size)for(const o of 
     /* cruzar una plaza siguiendo por la misma calle (Aliseda – Pza. de los Navarros – [Aliseda] – Av. de los Poblados): el tramo corto
        de la calle de antes, justo al salir de la plaza, no hace falta volver a nombrarlo */
     if(RLAX&&stage>0&&TR[stage]>45&&!items[stage].hito&&!items[stage-1].hito&&member(items[stage-1],x,y)&&touch(stage,x,140)&&conn%1e5+eLen(x,y)<=120)return [stage,conn+eLen(x,y)];
-    /* no vale volver a una vía que ya has dejado atrás (salvo plazas) para dar un rodeo */
-    for(let q=0;q<stage;q++)if(TR[q]<=45&&!items[q].hito&&items[q].sid!==items[stage].sid&&(stage+1>=n||items[q].sid!==items[stage+1].sid)&&member(items[q],x,y))return null;
+    /* no vale volver a una vía que ya has dejado atrás (salvo plazas) para dar un rodeo; cruzarla (hasta 12 m) sí */
+    if(conn%1e5+eLen(x,y)>12)for(let q=0;q<stage;q++)if(TR[q]<=45&&!items[q].hito&&items[q].sid!==items[stage].sid&&(stage+1>=n||items[q].sid!==items[stage+1].sid)&&member(items[q],x,y))return null;
     const nm=ENM.get(x+","+y)||"",named=nm&&!lk&&(eLen(x,y)>=12||TMN.has(nm))&&!/^(Glorieta|Plaza|Plazuela|Puente|Túnel|Subterráneo|Paso|Rotonda|Puerta|Enlace|Nudo|Ramal)\b/.test(nm)&&!(PADJ.get(x)||[]).includes(y);
     /* los ramales de enlace de autovías y los túneles no cuentan para el límite: son largos pero son la unión natural */
     const tun=/^(Túnel|Subterráneo)\b/.test(nm),wasT=conn>=2e5,wasN=conn%2e5>=1e5;
