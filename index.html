@@ -357,7 +357,7 @@ textarea{width:100%;min-height:90px;font:12px/1.3 ui-monospace,Menlo,monospace;b
   <div class="sp-logo"><span class="sp-ring"></span><img src="icon-192.png" alt=""></div>
   <div class="sp-t">Callejero<b>Bomberos Madrid</b></div>
   <div class="sp-bar"><i></i></div>
-  <div class="sp-v" id="sp-v">v0.3.75</div>
+  <div class="sp-v" id="sp-v">v0.3.76</div>
 </div></div>
 <style>
 #splash{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:var(--bg);transition:opacity .45s cubic-bezier(.4,0,.2,1),visibility .45s}
@@ -692,7 +692,7 @@ window.addEventListener("load",hide);setTimeout(hide,4000);})();</script>
   </nav>
 </div>
 
-<script src="data/mapa.cd1ab830bb.js"></script>
+<script src="data/mapa.db96acb29a.js"></script>
 <script src="data/areas.a275c11354.js"></script>
 <script src="data/giros.25db565fbe.js"></script>
 <script src="data/senales.ef6ad871d8.js"></script>
@@ -1423,7 +1423,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.3.75";
+const APPVER="0.3.76";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -1635,18 +1635,24 @@ function dkNewAll(busy){const n=dkBudget();if(!n||!CN.length)return [];const W=e
 function dirRuns(sid){const L=[sid].concat(ALI[sid]||[]).flatMap(x=>SIDX.get(x)||[]),E=[],seen=new Set();
   for(let i=0;i<L.length;i+=2){let a=L[i],b=L[i+1];const e=EDGE1.get(a+","+b);if(e==null)continue;if(e===-1)[a,b]=[b,a];const kk=a+","+b,kr=b+","+a;if(seen.has(kk)||(e===0&&seen.has(kr)))continue;seen.add(kk);
     const A=NODE.get(a),B=NODE.get(b);if(!A||!B)continue;E.push({a,b,one:e!==0,l:Math.hypot(B[0]-A[0],B[1]-A[1]),vx:B[0]-A[0],vy:B[1]-A[1]});}
-  const runs=[];for(const one of [true,false]){const es=E.filter(e=>e.one===one),adj=new Map();es.forEach((e,i)=>{for(const n of [e.a,e.b]){if(!adj.has(n))adj.set(n,[]);adj.get(n).push(i);}});const vis=new Set();const flow=(e,f,n)=>!one||(e.b===n)!==(f.b===n);   /* en sentido único solo se juntan los que siguen uno a otro, no los que chocan o se separan */
+  /* dos calzadas, una para cada sentido: el tramo que tiene al lado otro de la misma vía en sentido contrario (a menos de 55 m) no es de sentido único */
+  const O=E.filter(e=>e.one&&e.l>0);for(const e of O){const A=NODE.get(e.a),mx=A[0]+e.vx/2,my=A[1]+e.vy/2,ux=e.vx/e.l,uy=e.vy/e.l;
+    for(const f of O){if(ux*f.vx+uy*f.vy>-.85*f.l)continue;const F=NODE.get(f.a),dx=F[0]-mx,dy=F[1]-my,t0=dx*ux+dy*uy,t1=t0+f.vx*ux+f.vy*uy,la=Math.abs((dx+f.vx/2)*uy-(dy+f.vy/2)*ux);if(la>1&&la<55&&Math.min(t0,t1)<15&&Math.max(t0,t1)>-15){(e.pr=e.pr||[]).push(f);(f.pr=f.pr||[]).push(e);}}}
+  const runs=[];for(const [one,du] of [[true,false],[true,true],[false,false]]){const es=E.filter(e=>e.one===one&&!!e.pr===du),adj=new Map();es.forEach((e,i)=>{for(const n of [e.a,e.b]){if(!adj.has(n))adj.set(n,[]);adj.get(n).push(i);}});const vis=new Set();const flow=(e,f,n)=>!one||(e.b===n)!==(f.b===n);   /* en sentido único solo se juntan los que siguen uno a otro, no los que chocan o se separan */
     for(let i=0;i<es.length;i++){if(vis.has(i))continue;const st=[i],comp=[];vis.add(i);while(st.length){const j=st.pop();comp.push(es[j]);for(const n of [es[j].a,es[j].b])for(const q of adj.get(n))if(!vis.has(q)&&flow(es[j],es[q],n)){vis.add(q);st.push(q);}}
       let len=0,vx=0,vy=0,ax=0,ay=0;const e0=comp[0];for(const e of comp){len+=e.l;vx+=e.vx;vy+=e.vy;const sg=(e.vx*e0.vx+e.vy*e0.vy)<0?-1:1;ax+=sg*e.vx;ay+=sg*e.vy;}
-      runs.push({one,edges:comp,len,vx,vy,ax,ay,net:Math.hypot(vx,vy)});}}
+      runs.push({one:one&&!du,du,edges:comp,len,vx,vy,ax,ay,net:Math.hypot(vx,vy)});}}
   return runs;}
 const octOf=(vx,vy)=>Math.round(((Math.atan2(vx,vy)*180/Math.PI+360)%360)/45)%8;
 /* ¿hacia dónde se circula? (por la vía o por el tramo marcado) */
 async function renderDir(o,key,p){const s0=session;$("prompt").innerHTML='<p class="note">Cargando…</p>';$("panel").innerHTML="";
   await ensureTiles(o.b).catch(()=>{});if(session!==s0||session.cur!==p)return;
-  const R=dirRuns(o.i),ones=R.filter(r=>r.one&&r.len>=40&&r.net>=.5*r.len),twos=R.filter(r=>!r.one&&r.len>=40),tot=R.reduce((s,r)=>s+r.len,0);
-  if(!ones.length){if(!session.practice){const c=ST.cards[key];if(c&&c[3]>0){c[0]=dayNum()+60;touch(key);}const X=ST.meta.dkx||(ST.meta.dkx=[]);if(!X.includes(key)){X.push(key);touchMeta();}}nextCard();return;}
-  const two=o.ow===3&&twos.length&&Math.random()<.3,run=(two?twos:ones).sort((a,b)=>b.len-a.len)[0],h=two?octOf(run.ax,run.ay):octOf(run.vx,run.vy);
+  const R=dirRuns(o.i);/* calzadas separadas: se preguntan juntas las dos, como un solo tramo de doble sentido */
+  for(const r of R)if(r.du){const Z=new Set(r.edges);for(const e of r.edges)for(const f of e.pr)Z.add(f);r.edges=[...Z];}
+  const ones=R.filter(r=>r.one&&r.len>=40&&r.net>=.5*r.len),twos=R.filter(r=>!r.one&&r.len>=40),duo=R.filter(r=>r.du).reduce((s,r)=>s+r.len,0),tot=R.reduce((s,r)=>s+r.len,0);
+  /* si casi toda la vía va con calzadas separadas, o no queda ningún tramo de sentido único, no se pregunta */
+  if(!ones.length||!dEligible(o)||duo>.7*tot){if(!session.practice){const c=ST.cards[key];if(c&&c[3]>0){c[0]=dayNum()+60;touch(key);}const X=ST.meta.dkx||(ST.meta.dkx=[]);if(!X.includes(key)){X.push(key);touchMeta();}}nextCard();return;}
+  const two=twos.length&&(duo>.25*tot||(o.ow===3&&Math.random()<.3)),run=(two?twos:ones).sort((a,b)=>b.len-a.len)[0],h=two?octOf(run.ax,run.ay):octOf(run.vx,run.vy);
   const whole=run.len>=.85*tot,A="Hacia el "+DIRN[h],B="Hacia el "+DIRN[(h+4)%8],C="En los dos sentidos",right=two?C:A;
   $("prompt").innerHTML='<div class="q">¿<span class="k">Hacia dónde</span> se circula '+(whole?"por esta vía":"en el tramo marcado")+'?</div><div class="placa">'+esc(o.n)+'</div>';
   let shown=false;const col=COL.target;
@@ -1659,7 +1665,7 @@ async function renderDir(o,key,p){const s0=session;$("prompt").innerHTML='<p cla
   const bb=[1e9,1e9,-1e9,-1e9];for(const e of run.edges)for(const n of [e.a,e.b]){const q=NODE.get(n);bb[0]=Math.min(bb[0],q[0]);bb[1]=Math.min(bb[1],q[1]);bb[2]=Math.max(bb[2],q[0]);bb[3]=Math.max(bb[3],q[1]);}
   const m_=Math.max(90,.25*Math.max(bb[2]-bb[0],bb[3]-bb[1]));mapS.fit([bb[0]-m_,bb[1]-m_,bb[2]+m_,bb[3]+m_],320);
   options(shuffle([A,B,C]),right,ok=>{shown=true;mapS.labels=contextLabels(o,5).concat([{s:o,force:true}]);mapS.draw();
-    $("prompt").insertAdjacentHTML("beforeend",'<div class="extra">'+esc(two?"Este tramo es de doble sentido.":(whole?"Se circula":"En el tramo marcado se circula")+" hacia el "+DIRN[h]+".")+" "+esc(ones.some(r=>r!==run&&(r.vx*run.vx+r.vy*run.vy)<-.5*r.net*run.net)?"Ojo: la calle tiene otro tramo en sentido contrario":OWTXT[o.ow])+'.</div>');grade(key,ok?2:0,p.learn);});}
+    $("prompt").insertAdjacentHTML("beforeend",'<div class="extra">'+esc(two?(run.du?"Este tramo es de doble sentido: tiene una calzada para cada sentido.":"Este tramo es de doble sentido."):(whole?"Se circula":"En el tramo marcado se circula")+" hacia el "+DIRN[h]+".")+" "+esc(ones.some(r=>r!==run&&(r.vx*run.vx+r.vy*run.vy)<-.5*r.net*run.net)?"Ojo: la calle tiene otro tramo en sentido contrario":OWTXT[o.ow])+'.</div>');grade(key,ok?2:0,p.learn);});}
 /* ¿desde esta vía se puede pasar a esa otra? (en un recorrido, dos vías seguidas tienen que tocarse y el paso tiene que estar permitido) */
 function cardTocan(o,key,p){cnPairs();const P=window._CNP;if(!P)return false;
   const by=new Map();for(const c of CN){if(c.a!=="s"+o.i||c.k===4||hwConn(c))continue;const B=cnB(c);if(!B||B.n===o.n||B.tun||!knows(B))continue;if(!by.has(B))by.set(B,[]);by.get(B).push(c);}
