@@ -357,7 +357,7 @@ textarea{width:100%;min-height:90px;font:12px/1.3 ui-monospace,Menlo,monospace;b
   <div class="sp-logo"><span class="sp-ring"></span><img src="icon-192.png" alt=""></div>
   <div class="sp-t">Callejero<b>Bomberos Madrid</b></div>
   <div class="sp-bar"><i></i></div>
-  <div class="sp-v" id="sp-v">v0.3.74</div>
+  <div class="sp-v" id="sp-v">v0.3.75</div>
 </div></div>
 <style>
 #splash{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:var(--bg);transition:opacity .45s cubic-bezier(.4,0,.2,1),visibility .45s}
@@ -1423,7 +1423,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.3.74";
+const APPVER="0.3.75";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -1689,7 +1689,7 @@ function exTrack(q,k,ok){const m=ST.meta;if(!ok){const w=q.w[k],ty=w==="cont"||w
   const g=qGroup(q);if(g){const G_=m.gq||(m.gq={});G_[g]=((G_[g]||"")+(ok?"1":"0")).slice(-15);}touchMeta();}
 /* registro de recorridos contestados: [ms, modo (h Hoy, s simulacro, p práctica, d dictado), resultado, segundos, barrio] */
 function exLog(q,mode,res,secs){const m=ST.meta,L=m.xl||(m.xl=[]);let id=Date.now();if(L.length&&L[L.length-1][0]>=id)id=L[L.length-1][0]+1;L.push([id,mode,res,Math.min(900,Math.max(1,Math.round(secs))),qGroup(q)||0]);if(L.length>400)L.splice(0,L.length-400);touchMeta();}
-const exWy=w=>w==="cont"||w==="peatonal"?"cont":w==="sentido"||w==="emt"?"sentido":w==="giro"?"giro":w==="largo"?"largo":"cont";
+const exWy=w=>w==="cont"||w==="peatonal"?"cont":w==="sentido"||w==="emt"?"sentido":w==="giro"?"giro":w==="largo"||w==="trib"?"largo":"cont";
 const fmtS=s=>{s=Math.round(s);return Math.floor(s/60)+":"+String(s%60).padStart(2,"0");};
 /* barrio de un recorrido: el que tiene más calles en la opción buena */
 function qGroup(q){const C=new Map();for(const id of (q.o&&q.o[q.c])||[]){const o=byKey["s"+id];if(!o)continue;const g=o.bz!=null?o.bz:o.bg;if(!(g>0))continue;C.set(g,(C.get(g)||0)+1);}let b=null,bn=0;for(const [g,n] of C)if(n>bn){bn=n;b=g;}return b;}
@@ -1856,9 +1856,9 @@ function prPool(){const out=[];for(const o of [...S,...H]){if(!prIn(o))continue;
   for(const t of ["jc","jC"]){if(!PR.types.includes(t))continue;for(const c of CN){const A=cnA(c);if(!A||!prIn(A))continue;if(PR.seen&&!connReady(c))continue;
     if(PR.fails){const cc=ST.cards["j"+c.i+"j"];if(!cc||(cc[4]<1&&cc[2]>=230))continue;}out.push("j"+c.i+(t==="jC"?"J":"j"));}}
   if(PR.types.includes("vf"))for(const c of CN){if(c.a[0]!=="s"||c.k===3)continue;const A=cnA(c);if(!A||!prIn(A))continue;if(PR.seen&&!connReady(c))continue;out.push("j"+c.i+"V");}
-  if(PR.types.includes("rp"))EX.forEach((q,i)=>{if(q.del||q.o[q.c].length>10)return;const A=exEP(q,"a");if(A&&!prIn(A))return;out.push("p"+i+"p");});
+  if(PR.types.includes("rp"))EX.forEach((q,i)=>{if(q.del||q.real||q.o[q.c].length>10)return;const A=exEP(q,"a");if(A&&!prIn(A))return;out.push("p"+i+"p");});
   if(PR.types.includes("wk"))for(const o of S){if(o.tun||!prIn(o))continue;if(PR.seen&&!knows(o))continue;const w=walkBuild(o.i);if(w)for(const g of w.segs)out.push("w"+g.key.slice(1));}
-  if(PR.types.includes("rd"))EX.forEach((q,i)=>{if(q.del||q.k==="dist"||q.o[q.c].length>9||q.o[q.c].length<3)return;const A=exEP(q,"a");if(A&&!prIn(A))return;out.push("d"+i+"d");});
+  if(PR.types.includes("rd"))EX.forEach((q,i)=>{if(q.del||q.real||q.k==="dist"||q.o[q.c].length>9||q.o[q.c].length<3)return;const A=exEP(q,"a");if(A&&!prIn(A))return;out.push("d"+i+"d");});
   if(PR.types.includes("rt")){const fails=lsGet("rtf")||{};TR.forEach((q,i)=>{if(!q||!PR.rlen.includes(q.s.length))return;const B=byKey["s"+q.s[Math.min(1,q.s.length-1)]];if(!B||!prIn(B))return;
     if(PR.seen&&!q.s.every(id=>introduced(byKey["s"+id])))return;if(PR.fails&&!fails[i])return;out.push("r"+i+"t");});}
   if(PR.types.includes("rt")&&PR.rlen.some(v=>String(v).startsWith("ex"))){const fx=lsGet("exf3")||{};EX.forEach((q,i)=>{if(!PR.rlen.includes(exBand(q)))return;const A=exEP(q,"a");if(A&&!prIn(A))return;if(PR.fails&&!fx[i])return;out.push("e"+i+"e");});}
@@ -2904,7 +2904,7 @@ function loadEX(){if(!EXload)EXload=fetch("ex.json").then(r=>r.json()).then(j=>{
   {let n=0;for(const k in ST.cards){const m=/^e(\d+)e$/.exec(k);if(m&&+m[1]>=j.length&&!EX[+m[1]]){delete ST.cards[k];n++;}}if(n)persistAll();}if($("v-prac").classList.contains("on"))renderPrac();if(!session&&$("v-home").classList.contains("on"))try{renderHome();}catch(_){}return EX;}).catch(()=>{EXload=null;return EX;});return EXload;}
 setTimeout(loadEX,2500);
 const exBand=q=>{if(q.del)return "x";const n=q.o[q.c].length;return n<10?"ex1":n<15?"ex2":"ex3";};
-const EXWHY={emt:"Incorrecto: solo EMT y prioritarios",ok:"Correcto",sentido:"Incorrecto: dirección prohibida",giro:"Incorrecto: giro prohibido",cont:"Incorrecto: sin continuidad",largo:"Válido, pero más largo"};
+const EXWHY={trib:"Incorrecto según el tribunal",emt:"Incorrecto: solo EMT y prioritarios",ok:"Correcto",sentido:"Incorrecto: dirección prohibida",giro:"Incorrecto: giro prohibido",cont:"Incorrecto: sin continuidad",largo:"Válido, pero más largo"};
 /* los extremos pueden ser hitos o calles; entre medias, solo calles */
 /* extremo de una pregunta de examen: hito, vía o cruce de dos vías («c»: q.a2/q.b2 con los dos ids y q.axy/q.bxy) */
 function exEP(q,e){const t=q[e+"t"],nm=q[e];if(t==="h")return H.find(h=>h.n===nm);if(t==="c")return byKey["s"+q[e+"2"][0]];return S.find(z=>z.n===nm);}
@@ -2917,7 +2917,9 @@ function exItems(q,o){const sIt=id=>{const x=byKey["s"+id];return {n:x.n,sid:x.i
 let UTK=null;const utk=()=>UTK||(UTK=new Set(lsGet("utk")||[]));
 function utAdd(k){const S_=utk();if(S_.has(k))return;S_.add(k);const L=[...S_].slice(-600);UTK=new Set(L);lsSet("utk",L);}
 const stepNames=o=>{const K=o.join(",");return o.map((id,i)=>{const n=(byKey["s"+id]||{}).n||"?";return i>0&&i<o.length-1&&o[i-1]===o[i+1]&&o[i-1]!==id&&utk().has(K+"@"+i)?"cambio de sentido en "+n:n;});};
-function exText(q,o){return (q.at!=="h"?[]:[q.a]).concat(stepNames(o)).concat(q.bt!=="h"?[]:[q.b]).join(" – ")+".";}
+/* preguntas oficiales (q.real): el enunciado (q.st) y las opciones (q.tx) se enseñan tal como las puso el tribunal */
+const exTx=(q,o)=>{const j=q.tx?q.o.indexOf(o):-1;return j>=0?q.tx[j]:null;};
+function exText(q,o){const x=exTx(q,o);if(x!=null)return x;return (q.at!=="h"?[]:[q.a]).concat(stepNames(o)).concat(q.bt!=="h"?[]:[q.b]).join(" – ")+".";}
 const EXDAY=6;
 /* preguntas de examen que ya puedes hacer: todas sus vías e hitos vistos */
 function exKnownEnd(q,e){if(q[e+"t"]==="c")return q[e+"2"].every(id=>byKey["s"+id]&&introduced(byKey["s"+id]));const o=exEP(q,e);return !!o&&introduced(o);}
@@ -2925,24 +2927,30 @@ function exReady(q){if(q.del)return false;if(q._r!=null&&q._rd===ST.meta.dNew+"|
   /* la buena y los extremos, todo visto; en las incorrectas como mucho una vía sin ver */
   let ok=exKnownEnd(q,"a")&&exKnownEnd(q,"b"),unk=0;
   if(ok)q.o.forEach((o,j)=>{for(const id of o){const x=byKey["s"+id];if(x&&(x.tun?knows(x):introduced(x)))continue;if(j===q.c||!x)ok=false;else unk++;}});
-  if(unk>1)ok=false;
+  if(unk>(q.real?0:1))ok=false;if(ok&&q.hg)for(const n of q.hg){const h=n&&H.find(z=>z.n===n);if(h&&!introduced(h))ok=false;}
   q._rd=ST.meta.dNew+"|"+dayNum()+"|"+EXV;return q._r=ok;}
 function exPick(){if(!EX||!EX.length)return null;const h=lsGet("exh")||{},t=dayNum(),cg=focusGroup(),g=BG[cg>=0?cg:0],cur=new Set((g?g.items:[]).map(o=>o.i)),mst=cg>0&&gMastered(cg);
   /* de un distrito que no es el que estudias ahora (para ver si lo de hace tiempo sigue ahí): 1 de cada 10 mientras aprendes la zona, 4 de cada 10 cuando ya la dominas */
   const cd=g&&g.dist,oldP=cd&&Math.random()<(mst?.4:.1);
+  /* preguntas de exámenes oficiales: en cuanto has dado todas sus vías salen en Hoy antes que las demás, como mucho 2 nuevas al día */
+  let rn=0;for(const i in h)if(h[i]===t&&EX[i]&&EX[i].real)rn++;
   const L=[];EX.forEach((q,i)=>{if(q.del)return;if(session&&session.exSeen&&session.exSeen.has(i))return;const due=exDue(q);{const hd=Math.max(h[i]||0,q.h||0);if(!due&&hd&&t-hd<21)return;}if(!due&&!exReady(q))return;
-    const near=oldP?(qDist(q)&&qDist(q)!==cd?8:0):q.o[q.c].filter(id=>cur.has(id)).length+(cg>0&&qGroup(q)===cg?6:0);L.push([(due?1000:0)+near+Math.random()*2,i]);});
-  if(!L.length||(L[0][0]<1000&&!(oldP&&L.some(x=>x[0]>=8))&&GENQ.length&&Math.random()<.6)){if(GENQ.length){const q=GENQ.shift();rdMaybe(q);const i=gxAdd(q);(session.exSeen=session.exSeen||new Set()).add(i);genKick();return i;}if(!L.length)return null;}
-  L.sort((a,b)=>b[0]-a[0]);const i=L[0][1];(session.exSeen=session.exSeen||new Set()).add(i);return i;}
+    const near=oldP?(qDist(q)&&qDist(q)!==cd?8:0):q.o[q.c].filter(id=>cur.has(id)).length+(cg>0&&qGroup(q)===cg?6:0);L.push([(due?1000:0)+(q.real&&!h[i]&&rn<2?500:0)+near+Math.random()*2,i]);});
+  L.sort((a,b)=>b[0]-a[0]);
+  if(!L.length||(L[0][0]<500&&!(oldP&&L.some(x=>x[0]>=8))&&GENQ.length&&Math.random()<.6)){if(GENQ.length){const q=GENQ.shift();rdMaybe(q);const i=gxAdd(q);(session.exSeen=session.exSeen||new Set()).add(i);genKick();return i;}if(!L.length)return null;}
+  const i=L[0][1];(session.exSeen=session.exSeen||new Set()).add(i);return i;}
 /* diferencias entre opciones: tachar lo que sobra y resaltar lo que faltaba, y explicar la trampa */
-const exNames=(q,o)=>(q.at!=="h"?[]:[q.a]).concat(stepNames(o)).concat(q.bt!=="h"?[]:[q.b]);
-function exDiff(q,k,pn){const C=exNames(q,q.o[q.c]),CS=new Set(C),K=exNames(q,q.o[k]),KS=new Set(K);
+const exNames=(q,o)=>exTx(q,o)!=null?exTx(q,o).replace(/\.\s*$/,"").split(/\s+[–-]\s*|\s*[–-]\s+/):(q.at!=="h"?[]:[q.a]).concat(stepNames(o)).concat(q.bt!=="h"?[]:[q.b]);
+/* las oficiales abrevian de varias formas (C., C/, Avda., Av. de…): para comparar, solo cuenta el nombre */
+const exNk=n=>n.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/^\s*(calle|c\s*\/|c\.|avenida|avda?\.?|av\.?|paseo|p\s*\.?\s*[ºo]\.?|plaza|plza?\.?|pza?\.?|pl\.|glorieta|gta\.?|ctra\.?|carretera|camino|c[ºo]\.?)(?=[\s.\/])/,"").replace(/\b(de|del|la|las|los|el)\b/g,"").replace(/[^a-z0-9]/g,"");
+const exSet=(q,L)=>{if(!q.real)return new Set(L);const Z=new Set(L.map(exNk));return {has:n=>Z.has(exNk(n))};};
+function exDiff(q,k,pn){const C=exNames(q,q.o[q.c]),CS=exSet(q,C),K=exNames(q,q.o[k]),KS=exSet(q,K);
   pn.querySelectorAll(".exo").forEach((b,j)=>{const N=exNames(q,q.o[j]),sp=b.querySelector(".ext");if(!sp)return;
     sp.innerHTML=N.map(n=>j!==q.c&&!CS.has(n)?'<s class="exd-bad">'+esc(n)+'</s>':j===q.c&&k!==q.c&&!KS.has(n)?'<mark class="exd-ok">'+esc(n)+'</mark>':esc(n)).join(" – ")+".";});
   if(k===q.c)return;const extra=K.filter(n=>!CS.has(n)),miss=C.filter(n=>!KS.has(n));const ls=a=>a.length<=2?a.join(" y "):a.slice(0,2).join(", ")+" y "+(a.length-2)+" más";
   let t="";const w=q.w[k];
   if(extra.length&&miss.length)t="Va por "+ls(extra)+" en lugar de por "+ls(miss)+".";else if(miss.length)t="Se salta "+ls(miss)+".";else if(extra.length)t="Añade "+ls(extra)+", que sobra.";else t="Mismas calles en otro orden.";
-  t+=w==="largo"?" Es válida, pero más larga.":w==="sentido"?" Además entra en dirección prohibida.":w==="giro"?" Además hace un giro prohibido.":w==="cont"?" Además hay calles que no se cruzan.":"";
+  t+=w==="trib"?" Con el mapa de la app se puede hacer, pero el tribunal la dio por mala.":w==="largo"?" Es válida, pero más larga.":w==="sentido"?" Además entra en dirección prohibida.":w==="giro"?" Además hace un giro prohibido.":w==="cont"?" Además hay calles que no se cruzan.":"";
   const d=document.createElement("div");d.className="note exd-why";d.textContent="La trampa: "+t;pn.appendChild(d);}
 /* recorridos fallados: vuelven a los 1, 3, 7, 21 y 60 días */
 const EXINT=[1,3,7,21,60];const exSig=q=>q.a+">"+q.b+">"+q.o[q.c].join(",");
@@ -2961,7 +2969,7 @@ const exDue=q=>{if(q.del)return false;const e=ST.meta.exr&&ST.meta.exr[exSig(q)]
 const exCount=()=>EX?EX.filter(exReady).length:0;
 /* fallar un recorrido refuerza lo que te ha engañado: el giro o el tramo que no vale vuelve pronto a repasarse */
 function softLapse(k){const c=ST.cards[k];if(!c||c[3]===0)return false;const t=dayNum();c[8]=Math.max(1,stepOf(c)-1);c[1]=1;c[0]=Math.min(c[0],t+1);touch(k);return true;}
-async function exLapse(q,j){try{const its=exItems(q,q.o[j]);await ensureTiles(itemsBox(its));const R=await checkRoute(its,false);let n=0;
+async function exLapse(q,j){try{const its=exItems(q,q.o[j]);await ensureTiles(itemsBox(its));const R=await checkRoute(its,!!q.prio,!!q.real);let n=0;
   R.steps.forEach((x,t)=>{if(x.ok)return;const a=R.names[t],b=R.names[t+1];
     for(const c of CN){const A=cnA(c),B=cnB(c);if(A&&B&&A.n===a&&B.n===b&&softLapse("j"+c.i+"j"))n++;}
     for(const nm of [a,b]){const o=S.find(z=>z.n===nm);if(o&&(softLapse(o.key+"u")||softLapse(o.key+"n")))n++;}});
@@ -2982,10 +2990,10 @@ function renderExam(key){
   const hoy=session.cur&&session.cur.type==="exh",sim=session.sim,qT0=Date.now();
   $("st-tag").textContent=hoy?"Recorrido tipo examen":sim?"Simulacro · "+(session.done+(sim.blank||0)+1)+"/"+session.total:"Examen · "+(session.done+1)+"/"+session.total;$("st-tag").className="tag";
   $("v-study").classList.add("exmode");
-  $("prompt").innerHTML='<div class="q" style="font-size:17px">'+(q.real?'<span class="tag" style="margin-right:6px">Examen real '+q.real+'</span>':'')+(q.k==="dist"?'<span class="k">Según el criterio de distancia</span>, indicar el recorrido más corto ':'Indicar el recorrido correcto ')+(q.at==="s"&&q.bt==="s"?"entre las siguientes vías":q.at==="h"&&q.bt==="h"?"entre los siguientes hitos":"entre los siguientes puntos")+': de <b>'+esc(exLbl(q,"a"))+'</b> a <b>'+esc(exLbl(q,"b"))+'</b> (turismo no prioritario):</div>';
+  $("prompt").innerHTML='<div class="q" style="font-size:17px">'+(q.real?esc(q.st)+'<div class="note exreal" style="margin-top:6px;font-size:14px">Examen oficial de '+q.real+' ('+(q.real==="2025"?"60":"68")+' plazas) · pregunta '+q.rn+'</div></div>':(q.k==="dist"?'<span class="k">Según el criterio de distancia</span>, indicar el recorrido más corto ':'Indicar el recorrido correcto ')+(q.at==="s"&&q.bt==="s"?"entre las siguientes vías":q.at==="h"&&q.bt==="h"?"entre los siguientes hitos":"entre los siguientes puntos")+': de <b>'+esc(exLbl(q,"a"))+'</b> a <b>'+esc(exLbl(q,"b"))+'</b> (turismo no prioritario):</div>');
   /* pista: el mapa con el origen y el destino marcados (sin el recorrido) */
   const ep=(nm,t,e)=>{if(t==="c"){const p=q[e+"xy"];return {h:{x:p[0],y:p[1],n:"cruce de "+nm}};}if(t==="s"){const x=S.find(z=>z.n===nm);return x?{s:x}:null;}const h=H.find(z=>z.n===nm);return h?{h}:null;};
-  hideMap(true,()=>{$("v-study").classList.remove("exq");if(mapS.resize)mapS.resize();const a=ep(q.a,q.at,'a'),b=ep(q.b,q.bt,'b'),bb=[1e9,1e9,-1e9,-1e9],add=(x,y)=>{bb[0]=Math.min(bb[0],x);bb[1]=Math.min(bb[1],y);bb[2]=Math.max(bb[2],x);bb[3]=Math.max(bb[3],y);};
+  hideMap(true,()=>{$("v-study").classList.remove("exq");if(mapS.resize)mapS.resize();const hg=q.hg||[],a=hg[0]?ep(hg[0],"h"):ep(q.a,q.at,'a'),b=hg[1]?ep(hg[1],"h"):ep(q.b,q.bt,'b'),bb=[1e9,1e9,-1e9,-1e9],add=(x,y)=>{bb[0]=Math.min(bb[0],x);bb[1]=Math.min(bb[1],y);bb[2]=Math.max(bb[2],x);bb[3]=Math.max(bb[3],y);};
     mapS.pins=[];mapS.hl=[];mapS.showNames=true;
     for(const [e,col,lab] of [[a,"#2f9e44","Salida"],[b,"#c92a2a","Llegada"]]){if(!e)continue;if(e.h){mapS.pins.push({x:e.h.x,y:e.h.y,color:col,label:lab+": "+e.h.n});add(e.h.x,e.h.y);}else{mapS.hl.push({s:e.s,color:col,w:3});add(e.s.c[0],e.s.c[1]);}}
     mapS.fit([bb[0]-500,bb[1]-500,bb[2]+500,bb[3]+500],0);mapS.draw();});
@@ -2997,18 +3005,18 @@ function renderExam(key){
   if(sim){const bl=document.createElement("button");bl.className="btn block";bl.textContent="Dejar en blanco";bl.onclick=()=>{if(session.answered)return;session.answered=true;sim.blank=(sim.blank||0)+1;{const sc=(Date.now()-qT0)/1000;(sim.tm=sim.tm||[]).push([sc,q]);exLog(q,"s","b",sc);}nextCard();};pn.appendChild(bl);}
   /* comprobar las tres opciones con el comprobador actual mientras se lee la pregunta */
   /* (empieza un poco después, para que la pregunta se pinte antes de este cálculo, que en tablet tarda) */
-  const PRE=new Promise(r=>setTimeout(r,600)).then(()=>Promise.all(q.o.map(o=>{const its=exItems(q,o);return ensureTiles(itemsBox(its)).then(()=>checkRoute(its,false)).catch(()=>null);})));
+  const PRE=new Promise(r=>setTimeout(r,600)).then(()=>Promise.all(q.o.map(o=>{const its=exItems(q,o);return ensureTiles(itemsBox(its)).then(()=>checkRoute(its,!!q.prio,!!q.real)).catch(()=>null);})));
   chk.onclick=async()=>{
     if(session.answered||selK<0)return;session.answered=true;const k=selK,secs=(Date.now()-qT0)/1000;chk.disabled=true;chk.textContent="Comprobando…";
-    {const RR=await PRE;q.w=q.w.slice();RR.forEach((R,j)=>{if(!R)return;const bd=R.steps.find(x=>!x.ok);if(bd&&(q.w[j]==="ok"||q.w[j]==="largo"))q.w[j]=bd.why==="giro"||bd.why==="emt"?bd.why:bd.why==="cont"||bd.why==="peatonal"?"cont":"sentido";});
-      if(q.w[q.c]!=="ok"){const v=q.w.map((w,j)=>w==="ok"||w==="largo"?j:-1).filter(j=>j>=0).sort((x,y)=>(q.l[x]||9e9)-(q.l[y]||9e9));if(v.length){q.w=q.w.map((w,j)=>j===v[0]?"ok":w==="ok"?"largo":w);q.c=v[0];}}}
+    {const RR=await PRE;if(!q.real){/* la clave del tribunal no se toca */q.w=q.w.slice();RR.forEach((R,j)=>{if(!R)return;const bd=R.steps.find(x=>!x.ok);if(bd&&(q.w[j]==="ok"||q.w[j]==="largo"))q.w[j]=bd.why==="giro"||bd.why==="emt"?bd.why:bd.why==="cont"||bd.why==="peatonal"?"cont":"sentido";});
+      if(q.w[q.c]!=="ok"){const v=q.w.map((w,j)=>w==="ok"||w==="largo"?j:-1).filter(j=>j>=0).sort((x,y)=>(q.l[x]||9e9)-(q.l[y]||9e9));if(v.length){q.w=q.w.map((w,j)=>j===v[0]?"ok":w==="ok"?"largo":w);q.c=v[0];}}}}
     chk.remove();{const bl=pn.querySelector(".btn.block:not(.primary)");if(bl&&bl.textContent==="Dejar en blanco")bl.remove();}
     const ok=k===q.c;if(hoy)snd(ok?"ok":"bad");try{exTrack(q,k,ok);exLog(q,sim?"s":hoy?"h":"p",ok?"ok":exWy(q.w[k]),secs);if(sim)(sim.tm=sim.tm||[]).push([secs,q]);}catch(_){}
     if(sim){if(ok)sim.ok++;else{sim.bad++;sim.wrong.push(i);}}
     exhMark(i);
     if(!ok&&!session.practice)exLapse(q,k);
-    pn.querySelectorAll(".exo").forEach((b2,j)=>{b2.disabled=true;b2.classList.add(j===q.c?"ok":j===k?"bad":"dim","cmp");b2.onclick=null;b2.insertAdjacentHTML("beforeend",'<span class="exw">'+esc(EXWHY[q.w[j]]+(q.w[j]!=="ok"&&q.w[j]!=="largo"?"":q.l[j]?" · "+(q.l[j]/1000).toFixed(1).replace(".",",")+" km":""))+'</span>');});
-    exDiff(q,k,pn);exSR(q,ok);
+    pn.querySelectorAll(".exo").forEach((b2,j)=>{b2.disabled=true;b2.classList.add(j===q.c?"ok":j===k?"bad":"dim","cmp");b2.onclick=null;b2.insertAdjacentHTML("beforeend",'<span class="exw">'+esc(EXWHY[q.w[j]]+(q.w[j]!=="ok"&&q.w[j]!=="largo"&&q.w[j]!=="trib"?"":q.l[j]?" · "+(q.l[j]/1000).toFixed(1).replace(".",",")+" km":""))+'</span>');});
+    exDiff(q,k,pn);exSR(q,ok);if(q.nt){const d=document.createElement("div");d.className="note exd-why";d.textContent=q.nt;pn.appendChild(d);}
     hideMap(false);$("v-study").classList.remove("exq");$("v-study").classList.add("exdone");
     const res=document.createElement("div");res.innerHTML='<div class="fb '+(ok?"ok":"bad")+'">'+(ok?"✓ Correcto":"✗ La buena era la "+"ABC"[q.c])+(session.hint&&ok?" (con pista: cuenta como casi)":"")+' · '+fmtS(secs)+'</div><div class="seg2 exv">'+q.o.map((_,j)=>'<button data-j="'+j+'">Ver '+"ABC"[j]+'</button>').join("")+'</div><div class="exsteps note">Calculando el recorrido…</div>';
     pn.appendChild(res);
@@ -3018,7 +3026,7 @@ function renderExam(key){
     if(hoy){session.done++;}else grade(key,ok?(session.hint?1:2):0,null);$("st-left").textContent=session.deadline?$("st-left").textContent:"Quedan "+leftTxt(remaining());
     if(sim){nextCard();return;}
     const cache={};const view=async j=>{res.querySelectorAll(".exv button").forEach(b=>b.classList.toggle("on",+b.dataset.j===j));
-      const its=exItems(q,q.o[j]);if(!cache[j]){await ensureTiles(itemsBox(its));cache[j]=await checkRoute(its,false);}
+      const its=exItems(q,q.o[j]);if(!cache[j]){await ensureTiles(itemsBox(its));cache[j]=await checkRoute(its,!!q.prio,!!q.real);}
       const R=cache[j];R.items=its;if(!session||session.cur!==curP)return;if(mapS.resize)mapS.resize();drawChk(mapS,R);setTimeout(()=>{if(session&&session.cur===curP){if(mapS.resize)mapS.resize();drawChk(mapS,R);}},150);
       const bad=R.steps.filter(x=>!x.ok);
       const line=(x,t)=>(x.ok?"✓ ":"✗ ")+esc(R.names[t])+" → "+esc(R.names[t+1])+(x.ok?"":" ("+esc(WHYTXT[x.why]||x.txt||"")+")");
