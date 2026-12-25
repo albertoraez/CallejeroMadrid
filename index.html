@@ -357,7 +357,7 @@ textarea{width:100%;min-height:90px;font:12px/1.3 ui-monospace,Menlo,monospace;b
   <div class="sp-logo"><span class="sp-ring"></span><img src="icon-192.png" alt=""></div>
   <div class="sp-t">Callejero<b>Bomberos Madrid</b></div>
   <div class="sp-bar"><i></i></div>
-  <div class="sp-v" id="sp-v">v0.3.77</div>
+  <div class="sp-v" id="sp-v">v0.3.78</div>
 </div></div>
 <style>
 #splash{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:var(--bg);transition:opacity .45s cubic-bezier(.4,0,.2,1),visibility .45s}
@@ -1423,7 +1423,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.3.77";
+const APPVER="0.3.78";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -2927,8 +2927,9 @@ const EXWHY={trib:"Incorrecto según el tribunal",emt:"Incorrecto: solo EMT y pr
 function exEP(q,e){const t=q[e+"t"],nm=q[e];if(t==="h")return H.find(h=>h.n===nm);if(t==="c")return byKey["s"+q[e+"2"][0]];return S.find(z=>z.n===nm);}
 const exLbl=(q,e)=>(q[e+"t"]==="c"?"el cruce de ":"")+q[e];
 function exItems(q,o){const sIt=id=>{const x=byKey["s"+id];return {n:x.n,sid:x.i,b:x.b,o:x};};
-  const ep=(nm,t,id)=>{if(t!=="h")return sIt(id);const h=H.find(h=>h.n===nm),st=byKey["s"+h.st];return {n:h.n,sid:st.i,b:st.b,o:h,hito:true,via:st.n};};
-  return [ep(q.a,q.at,o[0])].concat(o.slice(1,-1).map(sIt)).concat([ep(q.b,q.bt,o[o.length-1])]);}
+  /* «el cruce de X con Y»: se sale de ese cruce (y se llega a él), no de cualquier punto de la calle */
+  const ep=(nm,t,id,xy)=>{if(t==="c"&&xy)return Object.assign(sIt(id),{cr:{x:+xy[0],y:+xy[1]}});if(t!=="h")return sIt(id);const h=H.find(h=>h.n===nm),st=byKey["s"+h.st];return {n:h.n,sid:st.i,b:st.b,o:h,hito:true,via:st.n};};
+  return [ep(q.a,q.at,o[0],q.axy)].concat(o.slice(1,-1).map(sIt)).concat([ep(q.b,q.bt,o[o.length-1],q.bxy)]);}
 /* «P – X – P»: la vuelta por X (plaza o glorieta) se escribe como cambio de sentido */
 /* «cambio de sentido en X» solo cuando el generador comprobó en el mapa que ahí se da la vuelta (no al cruzar una plaza siguiendo recto) */
 let UTK=null;const utk=()=>UTK||(UTK=new Set(lsGet("utk")||[]));
@@ -3633,7 +3634,7 @@ const TMN=new Set();function routeSearch(items,opt){if(!TMN.size)for(const o of 
   if(opt.rev)for(const [b,L] of ADJ)for(const [a] of L){if((ADJ.get(a)||[]).some(x=>x[0]===b))continue;if(member(it0,a,b))starts.push([a,b,"rev"]);}
   /* si se sale de un hito, hay que salir desde ahí (no desde cualquier punto de su calle): p. ej. un hito en un tramo de sentido único */
   /* (se puede salir en cualquier sentido y por cualquier calle que pase junto al hito) */
-  if(it0.hito&&it0.o&&it0.o.x!=null){const hx=+it0.o.x,hy=+it0.o.y,nr=(n,r)=>{const p=NODE.get(n);return p&&Math.hypot(p[0]-hx,p[1]-hy)<=r;};
+  if(it0.cr||(it0.hito&&it0.o&&it0.o.x!=null)){const hx=it0.cr?it0.cr.x:+it0.o.x,hy=it0.cr?it0.cr.y:+it0.o.y,nr=(n,r)=>{const p=NODE.get(n);return p&&Math.hypot(p[0]-hx,p[1]-hy)<=r;};
     /* su calle cerca del hito (la del Excel; las coordenadas a veces están algo desplazadas) y, además, cualquier calle a menos de 60 m */
     let own=[];for(const r of [80,160,400,900]){own=starts.filter(([a,b])=>nr(a,r)||nr(b,r));if(own.length)break;}
     /* se sale desde el hito por el tramo que tiene al lado: solo los más cercanos (no se puede «aparecer» 80 m más allá) */
@@ -3642,9 +3643,9 @@ const TMN=new Set();function routeSearch(items,opt){if(!TMN.size)for(const o of 
         /* y por la otra calzada, a la altura del hito: se puede salir en los dos sentidos */
         const dir=([a,b])=>{const P=NODE.get(a),Q=NODE.get(b);return [Q[0]-P[0],Q[1]-P[1]];},v=near.map(dir),op=own.filter(z=>{if(near.includes(z)||sd(z[0],z[1])>dm+HTW)return false;const w=dir(z);return v.every(u=>u[0]*w[0]+u[1]*w[1]<0);});
         const d2=op.length?Math.min(...op.map(([a,b])=>sd(a,b))):0;own=near.concat(op.filter(([a,b])=>sd(a,b)<=d2+12));}}
-    const f=[];const gi={pt:[hx,hy]};if(!own.length)for(const [a,b] of candEdges(gi,ADJ))if(nr(a,60)||nr(b,60))f.push([a,b,0]);if(opt.ped)for(const [a,b] of candEdges(gi,PADJ))if(nr(a,60)||nr(b,60))f.push([a,b,"ped"]);
+    const f=[];const gi={pt:[hx,hy]};if(!own.length&&!it0.cr)for(const [a,b] of candEdges(gi,ADJ))if(nr(a,60)||nr(b,60))f.push([a,b,0]);if(opt.ped&&!it0.cr)for(const [a,b] of candEdges(gi,PADJ))if(nr(a,60)||nr(b,60))f.push([a,b,"ped"]);
     const all=own.concat(f);if(all.length){starts.length=0;starts.push(...all);}}
-  for(const [a,b,f] of starts){let [st,c]=adv(0,a,b,0)||[0,0];const k=a+","+b+","+st+","+0;if(!best.has(k)){best.set(k,0);par.set(k,[null,[[a,b,f]]]);push(0,k,[a,b,st,0]);}}
+  for(const [a,b,f] of starts){let [st,c]=adv(0,a,b,0)||[0,0];const k=a+","+b+","+st+","+0,c0=f==="rev"?(pen.rev||0):0;if(f==="rev"&&opt.vs>0)continue;if(!best.has(k)||c0<best.get(k)){best.set(k,c0);par.set(k,[null,[[a,b,f]]]);push(c0,k,[a,b,st,0]);}}
   let it=0,goal=null;
   while(heap.length&&it++<900000){const [cost,k,[a,b,stage,conn]]=pop();if(cost>best.get(k))continue;
     if(stage===n-1||(stage===n-2&&n>1&&TR[n-1]>45&&touch(n-1,b))){goal=k;break;}   /* una plaza final que solo se cruza cuenta como alcanzada */
@@ -3654,9 +3655,9 @@ const TMN=new Set();function routeSearch(items,opt){if(!TMN.size)for(const o of 
     let bx=null;{const H=[b];let kk=k;while(kk&&H.length<9){const pp=par.get(kk);if(!pp)break;const m=pp[1];for(let q=m.length-1;q>=0&&H.length<9;q--)H.push(m[q][0]);kk=pp[0];}
       /* H: nudos recorridos hacia atrás (b, a, …). Si alguna entrada anterior prohíbe un recorrido que empieza por lo ya andado, lo que falta está prohibido */
       for(let j=2;j<H.length;j++){const a0=getApp(H[j]+","+H[j-1]);if(!a0)continue;for(const e of a0.ex){if((e.st!==2&&e.st!==3)||e.p.length<j)continue;let ok=true;for(let q=0;q<j-1;q++)if(e.p[q]!==H[j-2-q]){ok=false;break;}if(ok)(bx||(bx=new Map())).set(e.p.slice(j-1).join(","),e.st);}}}
-    if(app){for(const e0 of app.ex.concat(app.rx)){let bk=null;if(bx&&(e0.st===0||e0.st===4||e0.st===5))for(const [k,v] of bx){const K=k.split(",");if(K.length<=e0.p.length&&K.every((z,i)=>+z===e0.p[i])){bk=v;break;}}const e=bk!=null?{p:e0.p,st:bk}:e0;if(!opt.st.has(e.st))continue;const seq=[b,...e.p];const mv=[];for(let q=1;q<seq.length;q++)mv.push([seq[q-1],seq[q],e.st]);moves.push([mv,pen[e.st]||0]);}}
+    if(app){for(const e0 of app.ex.concat(app.rx)){let bk=null;if(bx&&(e0.st===0||e0.st===4||e0.st===5))for(const [k,v] of bx){const K=k.split(",");if(K.length<=e0.p.length&&K.every((z,i)=>+z===e0.p[i])){bk=v;break;}}const e=bk!=null?{p:e0.p,st:bk}:e0;if(!opt.st.has(e.st)||(opt.vs>stage&&e.st!==0&&e.st!==4&&!(e.st===5&&opt.ped)))continue;const seq=[b,...e.p];const mv=[];for(let q=1;q<seq.length;q++)mv.push([seq[q-1],seq[q],e.st]);moves.push([mv,pen[e.st]||0]);}}
     else{for(const [c] of ADJ.get(b)||[])if(c!==a)moves.push([[[b,c,0]],0]);}
-    if(opt.rev)for(const [c] of PRED.get(b)||[]){if(c===a)continue;if((ADJ.get(b)||[]).some(x=>x[0]===c))continue;moves.push([[[b,c,"rev"]],pen.rev||0]);}
+    if(opt.rev&&!(opt.vs>stage))for(const [c] of PRED.get(b)||[]){if(c===a)continue;if((ADJ.get(b)||[]).some(x=>x[0]===c))continue;moves.push([[[b,c,"rev"]],pen.rev||0]);}
     if(opt.ped)for(const c of PADJ.get(b)||[])if(c!==a)moves.push([[[b,c,"ped"]],0]);
     for(const [mv,pn] of moves){let st=stage,cn=conn,L=0,X=0,ok=true;for(const [x,y] of mv){const r=adv(st,x,y,cn);if(!r){ok=false;break;}[st,cn]=r;const l=eLen(x,y);L+=l;
         /* preferir ir por las vías citadas: los tramos por calles no citadas cuentan más (así no se ataja por una calleja si se puede hacer el giro bueno) */
@@ -3699,11 +3700,14 @@ async function checkRoute(items,prio,lax){RLAX=!!lax;
     for(let i=0;i<fail-2;i++)steps.push({ok:true});
     const pre=sub.slice(0,fail);
     /* ¿solo se puede por un paso o giro reservado a la EMT y a los prioritarios? se dice así, en el sitio de ese paso */
+    /* lo anterior ya se sabe que se puede: el fallo se busca en el último paso (vs) y, solo si no sale, en toda la parte anterior */
+    const rs=(o,vs)=>routeSearch(pre,Object.assign({vs},o)),VS=fail-2;
     const em=!prio?routeSearch(pre,{st:new Set([...base,5]),ped:false}):null,emB=em&&!hasRev(em,pre)?em.find(m=>m[2]===5):null;
-    const g=emB?null:routeSearch(pre,{st:new Set([...base,2,3]),ped:prio,pen:{2:3000,3:3000}});
+    const oG={st:new Set([...base,2,3]),ped:prio,pen:{2:3000,3:3000}},oR={st:new Set([...base,1,2,3]),ped:prio,rev:true,pen:{1:2000,2:3000,3:3000,rev:400}};
+    const g=emB?null:rs(oG,VS)||null,r1=emB||g?null:rs(oR,VS),g2=emB||g||r1?null:rs(oG,0);
     if(emB){addPath(em);steps.push({ok:false,why:"emt",at:xy(emB[0]),txt:"Solo EMT y vehículos prioritarios"});}
-    else if(g){const bad=g.find(m=>m[2]===2||m[2]===3);addPath(g);steps.push({ok:false,why:"giro",at:bad?xy(bad[0]):null,txt:"Giro prohibido"});}
-    else{const r=routeSearch(pre,{st:new Set([...base,1,2,3]),ped:prio,rev:true,pen:{1:2000,2:3000,3:3000,rev:400}});
+    else if(g||g2){const gg=g||g2,bad=gg.find(m=>m[2]===2||m[2]===3);addPath(gg);steps.push({ok:false,why:"giro",at:bad?xy(bad[0]):null,txt:"Giro prohibido"});}
+    else{const r=r1||rs(oR,0);
       if(r){const bad=r.find(m=>m[2]==="rev"||m[2]===1);const giro=!bad&&r.find(m=>m[2]===2||m[2]===3);addPath(r);
         steps.push(bad?{ok:false,why:"sentido",at:xy(bad[0]),txt:"Dirección prohibida"}:{ok:false,why:"giro",at:giro?xy(giro[0]):null,txt:"Giro prohibido"});}
       else{if(lastOk)addPath(lastOk);
@@ -3737,12 +3741,12 @@ function leadPaths(items,firstN,lastN){const res={};if(firstN===null)return res;
     if(best)return best;let n0=null,bd=1e18;for(const [n,d] of M)if(d<bd){bd=d;n0=n;}if(n0===nd)return null;return end?streetDij(E,nd,n0,false):streetDij(E,n0,nd,false);};
   const A=items[0],B=items[items.length-1];
   if(A&&A.sid>=0){const E=sidEdges(A.sid);
-    if(A.hito){const p=lead1(E,A.o,firstN,false);if(p)res.a=[[A.o.x,A.o.y]].concat(p);}
+    if(A.hito||A.cr){const o=A.cr||A.o,p=lead1(E,o,firstN,false);if(p)res.a=[[o.x,o.y]].concat(p);}
     else{/* calle de salida: unos 120 m de esa calle antes de donde empieza el recorrido */
       const inc=new Map();for(const [a,b,lg] of E){if(lg){if(!inc.has(b))inc.set(b,[]);inc.get(b).push(a);}}
       const pts=[];let cur=firstN,acc=0,seen=new Set([cur]);while(acc<120){const ps=(inc.get(cur)||[]).filter(p=>!seen.has(p));if(!ps.length)break;const p=ps[0],P1=NODE.get(p),P2=NODE.get(cur);acc+=Math.hypot(P1[0]-P2[0],P1[1]-P2[1]);pts.unshift([P1[0],P1[1]]);seen.add(p);cur=p;}
       if(pts.length){const f=NODE.get(firstN);pts.push([f[0],f[1]]);res.a=pts;}}}
-  if(B&&B.sid>=0&&B.hito&&lastN!==null){const E=sidEdges(B.sid);const p=lead1(E,B.o,lastN,true);if(p)res.b=p.concat([[B.o.x,B.o.y]]);}
+  if(B&&B.sid>=0&&B.hito&&lastN!==null){const E=sidEdges(B.sid);const o=B.cr||B.o,p=lead1(E,o,lastN,true);if(p)res.b=p.concat([[o.x,o.y]]);}
   return res;}
 const CHK={names:[],veh:"t"};
 const CHKCOL=["#2563eb","#9333ea","#ea580c","#0891b2","#db2777","#65a30d"];
