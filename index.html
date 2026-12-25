@@ -357,7 +357,7 @@ textarea{width:100%;min-height:90px;font:12px/1.3 ui-monospace,Menlo,monospace;b
   <div class="sp-logo"><span class="sp-ring"></span><img src="icon-192.png" alt=""></div>
   <div class="sp-t">Callejero<b>Bomberos Madrid</b></div>
   <div class="sp-bar"><i></i></div>
-  <div class="sp-v" id="sp-v">v0.3.76</div>
+  <div class="sp-v" id="sp-v">v0.3.77</div>
 </div></div>
 <style>
 #splash{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:var(--bg);transition:opacity .45s cubic-bezier(.4,0,.2,1),visibility .45s}
@@ -1423,7 +1423,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.3.76";
+const APPVER="0.3.77";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -2431,7 +2431,12 @@ function renderCard(p){
 /* ---------- conexiones: desde cada vía o hito, a qué vías del temario se puede pasar ---------- */
 /* van en un archivo aparte (cn.json); cada tarjeta se guarda como "j<número>j" */
 let CN=[],CNI=new Map(),CNload=null;
-function loadCN(){if(!CNload)CNload=Promise.all([fetch("cn.json").then(r=>r.json()),fetch("fc.json").then(r=>r.json()).catch(()=>[])]).then(([j,f])=>{CN=j.filter(c=>!c.dd);CNI=new Map(j.map(c=>[c.i,c]));FC=f;try{cxPatchCards();}catch(_){}if(!session)renderHome();}).catch(()=>{CNload=null;});return CNload;}
+/* enlaces (lk.json): al entrar en una calle por un giro, a qué giros de salida se llega de verdad circulando por ella.
+   Hay calles con vías laterales o calzadas que no se comunican: que los dos giros existan no basta para encadenarlos */
+let LKO=new Map(),LKI=new Map();
+function lkInit(d){LKO=new Map();LKI=new Map();for(const o in d||{}){const [G,I,M]=d[o];G.forEach((g,j)=>LKO.set(g,j));I.forEach((c,k)=>LKI.set(c,M[k]));}}
+function lkOk(a,b){const m=LKI.get(a.i),j=LKO.get(b.i);if(m==null||j==null)return false;const x=m[m.length-1-(j>>2)];return x!=null&&!!(parseInt(x,16)>>(j&3)&1);}
+function loadCN(){if(!CNload)CNload=Promise.all([fetch("cn.json").then(r=>r.json()),fetch("fc.json").then(r=>r.json()).catch(()=>[]),fetch("lk.json").then(r=>r.json()).catch(()=>null)]).then(([j,f,lk])=>{lkInit(lk);CN=j.filter(c=>!c.dd);CNI=new Map(j.map(c=>[c.i,c]));FC=f;try{cxPatchCards();}catch(_){}if(!session)renderHome();}).catch(()=>{CNload=null;});return CNload;}
 /* cadenas obligadas (fc.json): calles de sentido único que, si entras por la primera, te llevan sí o sí por las demás; tarjeta "q<n>q" */
 let FC=[];
 const fcStreets=ch=>ch.s.map(i=>byKey["s"+i]).filter(Boolean);
@@ -2699,6 +2704,9 @@ function cardSeg(o,key,p){
   const As=top([...fr.values()]),Cs=top(to);
   for(const A of As)for(const C of Cs){
     if(A===C||A.n===C.n||touches(A,C,30))continue;
+    const cA=CN.filter(c=>c.s===0&&c.k!==4&&c.b===o.i&&c.a[0]==="s"&&cnA(c).n===A.n),cC=CN.filter(c=>c.s===0&&c.k!==4&&c.a==="s"+o.i&&cnB(c)&&cnB(c).n===C.n);
+    const n8=(a,b)=>Math.min((a-b+8)%8,(b-a+8)%8)<=1;
+    if(!cA.some(x=>cC.some(y=>x.e!=null&&y.h!=null&&n8(x.e,y.h)&&lkOk(x,y))))continue;/* sin tener que dar la vuelta */
     return showUne(o,A,C,key,p,'Vas por <b>'+esc(A.n)+'</b> y quieres llegar a <b>'+esc(C.n)+'</b>: ¿por qué vía <span class="k">tienes que seguir</span>?');}
   return false;}
 
@@ -2824,7 +2832,7 @@ function groupRoute(keys,minIn,long){
     const path=[byKey[st]],cs=[];let cur=st;const H=hops[0]+Math.floor(Math.random()*(hops[1]-hops[0]+1));
     for(let d=0;d<H;d++){const pv=cs[cs.length-1];
       /* seguir en el sentido en que saliste: el siguiente giro va en esa dirección y más adelante por esa vía */
-      const L=(G.get(cur)||[]).filter(c=>!isPlz(cnB(c))&&!path.some(o=>o.n===cnB(c).n)&&(!pv||((pv.tb||0)===(c.ta||0))&&(pv.e!=null&&c.h!=null&&n8(c.h,pv.e)&&((c.x-pv.x)*Math.sin(pv.e*Math.PI/4)+(c.y-pv.y)*Math.cos(pv.e*Math.PI/4))>5)));if(!L.length)break;
+      const L=(G.get(cur)||[]).filter(c=>!isPlz(cnB(c))&&!path.some(o=>o.n===cnB(c).n)&&(!pv||(lkOk(pv,c)&&(pv.tb||0)===(c.ta||0))&&(pv.e!=null&&c.h!=null&&n8(c.h,pv.e)&&((c.x-pv.x)*Math.sin(pv.e*Math.PI/4)+(c.y-pv.y)*Math.cos(pv.e*Math.PI/4))>5)));if(!L.length)break;
       const pref=L.filter(c=>keys.has(cnB(c).key)),src=pref.length&&Math.random()<.7?pref:L,c=src[Math.floor(Math.random()*src.length)];
       cs.push(c);path.push(cnB(c));cur=cnB(c).key;}
     if(path.length<(long?5:3))continue;
@@ -2844,7 +2852,10 @@ function reachNames(cur){const out=new Set();for(const d of drFrom(cur)){if(d.s=
   for(const d of CN)if(d.a==="s"+cur.i&&d.s===0&&cnB(d))out.add(cnB(d).n);
   for(const x of S)if(isPlz(x)&&touches(cur,x,25))out.add(x.n);return out;}
 function renderGRoute(r){rtMark(r);if(session)session.lastRt=session.done;
-  const route=r.route,st={i:0,err:0},A=route[0],Z=route[route.length-1];
+  const route=r.route,st={i:0,err:0},A=route[0],Z=route[route.length-1],s1=session;
+  /* última comprobación: la ruta entera tiene que pasar el comprobador en modo estricto; si no, se pasa a otra pregunta */
+  $("prompt").innerHTML='<p class="note">Cargando…</p>';$("panel").innerHTML="";
+  const pre=(async()=>{try{const its=exItems({at:"s",bt:"s"},route.map(o=>o.i));await ensureTiles(itemsBox(its));return (await checkRoute(its,false)).steps.every(x=>x.ok);}catch(_){return true;}})();
   const step=async()=>{
     session.answered=false;const cur=route[st.i],nxt=route[st.i+1],c=r.conns[st.i];
     $("st-tag").textContent=(r.long?"Ruta única":"Ruta corta")+" · paso "+(st.i+1)+"/"+(route.length-1);$("st-tag").className="tag";
@@ -2881,7 +2892,7 @@ function renderGRoute(r){rtMark(r);if(session)session.lastRt=session.done;
         session.done++;
         const nx=document.createElement("button");nx.className="btn primary block";nx.textContent="Siguiente";nx.onclick=nextCard;$("panel").innerHTML="";$("panel").appendChild(nx);};
     });};
-  step();}
+  pre.then(ok=>{if(session!==s1||!s1)return;if(ok)step();else nextCard();});}
 
 /* ---------- recorridos tipo examen: 3 opciones entre dos hitos ---------- */
 /* las preguntas de examen van en un archivo aparte (ex.json) para que la app cargue rápido */
