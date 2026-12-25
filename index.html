@@ -357,7 +357,7 @@ textarea{width:100%;min-height:90px;font:12px/1.3 ui-monospace,Menlo,monospace;b
   <div class="sp-logo"><span class="sp-ring"></span><img src="icon-192.png" alt=""></div>
   <div class="sp-t">Callejero<b>Bomberos Madrid</b></div>
   <div class="sp-bar"><i></i></div>
-  <div class="sp-v" id="sp-v">v0.3.81</div>
+  <div class="sp-v" id="sp-v">v0.3.82</div>
 </div></div>
 <style>
 #splash{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:var(--bg);transition:opacity .45s cubic-bezier(.4,0,.2,1),visibility .45s}
@@ -1425,7 +1425,7 @@ function drawRestr(c,x,y,r){const only=r[2]>=5,col=only?COL.accent:"#d0302b";
   if(!only){c.save();c.translate(x,y);c.beginPath();c.moveTo(-6.7,-6.7);c.lineTo(6.7,6.7);c.strokeStyle=col;c.lineWidth=2.2;c.stroke();c.restore();}}
 
 /* ---------- state + storage ---------- */
-const APPVER="0.3.81";
+const APPVER="0.3.82";
 const LS="cbm1:";
 const ST={cards:{},meta:{min:20,npd:15,cpd:10,dCon:0,zone:-1,dDay:0,dNew:0,dRev:0,extra:0,streak:0,lastDay:0,ts:0}};
 const chunkOf=key=>key[0]+Math.floor(parseInt(key.slice(1))/150);
@@ -4532,16 +4532,19 @@ function tapDots(M,c){const F=NODE.get(M.focus.n);if(!F)return;const R=260/M.k;c
     const ks=nodeApps(n);if(!ks.length||!ks.some(k=>{const a=getApp(k);return a&&relApp(a);}))continue;
     const q=M.toScreen(p[0],p[1]);c.beginPath();c.arc(q[0],q[1],5.5,0,7);c.fillStyle="rgba(255,255,255,.9)";c.fill();c.lineWidth=2;c.strokeStyle="#3b82f6";c.stroke();}
   c.restore();}
+/* llegada que se puede elegir: gira a otra calle del temario o, en una plaza (donde todas las salidas se llaman igual), tiene al menos dos salidas permitidas en un cruce que ya se enseña */
+function selApp(a){return relApp(a)||(a.ex.filter(e=>e.st===0&&!e.hid).length>1&&nodeApps(a.n).some(k=>{const o=getApp(k);return o&&relApp(o);}));}
 function nearApp(x,y,M){const R=30/M.k;let bn=null,bd=1e9;const cur=M.focus?M.focus.n:null;
   for(const n of gridNodes(x-R,y-R,x+R,y+R)){const p=NODE.get(n);if(!p)continue;const d=Math.hypot(p[0]-x,p[1]-y);if(d>R)continue;
     const ks=nodeApps(n);if(!ks.length)continue;if(!ks.some(k=>{const a=getApp(k);return a&&relApp(a);}))continue;
     const dd=n===cur?d*1.35:d;   /* entre el seleccionado y otro, gana el otro */
     if(dd<bd){bd=dd;bn=n;}}
   if(bn==null)return null;const N=NODE.get(bn),vx=x-N[0],vy=y-N[1],vl=Math.hypot(vx,vy);
-  const apps=nodeApps(bn).map(getApp).filter(a=>a&&relApp(a));
-  if(cur===bn&&M.focus&&vl<6/M.k)return M.focus;
+  const apps=nodeApps(bn).map(getApp).filter(a=>a&&selApp(a));
+  const DOT=10/M.k;/* pulsar en el propio punto: se enseña la llegada principal, la que puede seguir recto; pulsando a un lado, la que viene por ese lado */
+  if(cur===bn&&M.focus&&vl<DOT)return M.focus;
   let ba=null,bs=-9;for(const a of apps){const U=NODE.get(a.u);if(!U)continue;const ux=U[0]-N[0],uy=U[1]-N[1],ul=Math.hypot(ux,uy)||1;
-    const sc=vl<6/M.k?a.ex.length/50:(vx*ux+vy*uy)/(vl*ul);if(sc>bs){bs=sc;ba=a;}}
+    const sc=vl<DOT?(a.ex.some(e=>e.st===0&&!e.hid&&e.kind===0)?.5:0)+a.ex.length/50:(vx*ux+vy*uy)/(vl*ul);if(sc>bs){bs=sc;ba=a;}}
   return ba;}
 function laneTap(x,y,M,box0){M=M||mapE;if(!M.showLanes||M.k<0.45||!M.laneTiles)return false;
   const tol=24/M.k;let best=null,bd=tol;
@@ -4554,7 +4557,7 @@ function laneTap(x,y,M,box0){M=M||mapE;if(!M.showLanes||M.k<0.45||!M.laneTiles)r
   const L=best.w[2];let path=best.fwd?L.slice(best.q-1):L.slice(0,best.q+1).reverse();
   for(let q=1;q<path.length&&!app;q++)app=getApp(path[q-1]+","+path[q]);}
   /* cruces solo con calles fuera del temario (o sin nombre): no se muestran; se salta al siguiente cruce con una calle del temario */
-  if(app&&!relApp(app)){const rr=streetRun(app);let nx=null;for(let j=1;j<rr.length&&!nx;j++)if(relApp(rr[j].app))nx=rr[j].app;if(nx)app=nx;}
+  if(app&&!selApp(app)){const rr=streetRun(app);let nx=null;for(let j=1;j<rr.length&&!nx;j++)if(relApp(rr[j].app))nx=rr[j].app;if(nx)app=nx;}
   if(!app){M.focus=null;M.focusRun=null;M.draw();return false;}
   /* segundo toque sobre el MISMO cruce: todos los giros de la calle; tocar otro cruce enseña solo ese */
   if(!M.focus&&M._lastOff===app.n&&Date.now()-(M._tapT||0)<450){M.focus=app;M._tapT=Date.now()-100;}   /* doble toque sobre un cruce ya seleccionado */
